@@ -2589,6 +2589,28 @@ std::vector<SkillRank> SkillsNeeded(const ProjectDefinition &project)
 }
 
 
+std::vector<FacilityKind> WorkedAt(const TuningDefinition &tuning, const ProjectDefinition &project)
+{
+	if (project.facility)
+		return {*project.facility};
+	std::vector<FacilityKind> kinds;
+	const auto ranked =
+	    std::ranges::find(tuning.ranks.skills, project.teachesSkill, &RankedSkill::skillId);
+	if (ranked != tuning.ranks.skills.end())
+		for (const FacilitySelection &facility : ranked->facilities)
+			kinds.push_back(*facility.kind);
+	return kinds;
+}
+
+
+bool Repeats(const TuningDefinition &tuning, const ProjectDefinition &project)
+{
+	return project.builds == FacilityKind::ServerFarm ||
+	       std::ranges::find(tuning.power.plants, project.builds, &PowerPlant::kind) !=
+	           tuning.power.plants.end();
+}
+
+
 const ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId)
 {
 	const auto hull = std::ranges::find(content.hulls, hullId, &ShipClassSpec::hullId);

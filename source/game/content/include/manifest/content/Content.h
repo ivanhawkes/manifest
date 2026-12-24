@@ -175,6 +175,13 @@ const Core::SkillNode *FindSkill(const ContentSet &content, std::string_view ski
 // first, the rank below.
 std::vector<SkillRank> SkillsNeeded(const ProjectDefinition &project);
 
+// What the project is worked at, any one of them: its own facility, or those its skill's ranks raise
+// (L31f); none for one worked on the land.
+std::vector<FacilityKind> WorkedAt(const TuningDefinition &tuning, const ProjectDefinition &project);
+
+// Whether the project is worked again once done, for another power plant or server farm.
+bool Repeats(const TuningDefinition &tuning, const ProjectDefinition &project);
+
 // The hull by its ID, or null for none.
 const ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId);
 

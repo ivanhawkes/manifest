@@ -25,7 +25,7 @@ The user's, 2026-12-24: the skill trees in windows apart from the main one, on a
 
 - [The skill trees' window](../../../client.md#the-skill-trees), `trees.rml`, opened and closed by K, the gamepad's Start or a key
   the player gives it on the controls screen, over any screen or the helm, which come back as they were.
-- The tree view that [a region's](../../02-in-progress/graphical-client/p0-ft-l114-a-regions-development-tree.md) uses too, `SkillTree.h`: the
+- The tree view that [a region's](p0-ft-l114-a-regions-development-tree.md) uses too, `SkillTree.h`: the
   nodes placed by what they need, their lines, states and pips, with no UI in it.
 - The ships' tree: all 26 systems, the four on sale bought a tier at a time for any of the company's ships, with what the next
   tier changes, its price, and why it cannot be bought where it cannot.

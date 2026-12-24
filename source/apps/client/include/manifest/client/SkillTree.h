@@ -85,6 +85,12 @@ struct TreeNode
 	std::int64_t cost{0};
 	bool poor{false};
 	bool offered{false};
+
+	// A region's: how many stand of a facility built again and again, 0 for any other item, and whether
+	// a project of it is in the queue, with the percent of its work done.
+	int standing{0};
+	bool underWay{false};
+	int progress{0};
 	bool chosen{false};
 
 	bool operator==(const TreeNode &) const = default;
@@ -104,15 +110,28 @@ struct TreeLink
 	bool operator==(const TreeLink &) const = default;
 };
 
-// Something a node's next rank needs: an item by its ID, at a rank.
+// Something a node's next rank needs: an item by its ID, at a rank, 0 for a facility; or any one of it
+// and the others. One not met is coming where a project before it in the queue gives it.
 struct TreeNeed
 {
 	std::string id;
 	std::string name;
 	int rank{1};
 	bool met{false};
+	bool coming{false};
+	std::vector<std::string> others{};
 
 	bool operator==(const TreeNeed &) const = default;
+};
+
+// Goods a region's project takes: the totes it holds and those it needs.
+struct TreeGood
+{
+	std::string itemId;
+	std::uint64_t held{0};
+	std::uint64_t totes{0};
+
+	bool operator==(const TreeGood &) const = default;
 };
 
 // The node chosen, in full: what its next tier needs, and what it changes, by the stat's name
@@ -137,6 +156,19 @@ struct TreeDetail
 	std::vector<std::string> refusals;
 	bool buyable{false};
 
+	// A region's: the project that gives its next rank, empty for none, with the rank, its goods, the
+	// most days of its work, and the percent of AI capability it takes and the region has; how many
+	// stand of a facility built again and again; and whether a project of it is in the queue. Buyable
+	// is that the project can be queued.
+	std::string projectId;
+	int nextRank{0};
+	std::vector<TreeGood> goods;
+	std::uint32_t days{0};
+	int capability{0};
+	int capabilityHas{0};
+	int standing{0};
+	bool underWay{false};
+
 	bool operator==(const TreeDetail &) const = default;
 };
 
@@ -147,7 +179,29 @@ inline constexpr std::string_view kTanksStat = "tanks";
 inline constexpr std::string_view kOxygenStat = "oxygen";
 inline constexpr std::string_view kRecyclerStat = "recycler";
 
-// A ship whose tree can be shown.
+// A project of a region's queue: what it gives, by its item's ID, at which of its ranks, 0 for an item
+// of one; its phase, Manifest.World.ProjectPhase's name; the totes it holds of those it needs; the
+// percent of its work done; and whether it can be taken out of the queue.
+struct TreeProject
+{
+	std::string projectId;
+	std::string itemId;
+	std::string name;
+	int rank{0};
+	std::string phase;
+	std::uint64_t held{0};
+	std::uint64_t totes{0};
+	int percent{0};
+	bool cancellable{false};
+
+	bool operator==(const TreeProject &) const = default;
+};
+
+// The kinds of tree (TreeScreen::kind).
+inline constexpr std::string_view kShipTrees = "ships";
+inline constexpr std::string_view kRegionTrees = "regions";
+
+// A ship or a region whose tree can be shown.
 struct TreeSubject
 {
 	std::string id;
@@ -157,10 +211,19 @@ struct TreeSubject
 	bool operator==(const TreeSubject &) const = default;
 };
 
-// The skill trees' window.
+// The skill trees' window: the trees of its kind, and the one chosen. A region's is known, with its
+// treasury and queue, to its governor alone; of another's the window says what any player may see. Its
+// tendering is whether its development policy has its queue's goods tendered for: "on", "off", or why
+// it waits, Manifest.World.DevelopmentWait's name.
 struct TreeScreen
 {
+	std::string kind;
 	std::vector<TreeSubject> subjects;
+	std::string subjectId;
+	bool known{true};
+	std::int64_t treasury{0};
+	std::string tendering;
+	std::vector<TreeProject> queue;
 	std::vector<TreeNode> nodes;
 	std::vector<TreeLink> links;
 	int columns{0};
@@ -200,4 +263,37 @@ int TierOf(const Query::ShipView &ship, std::string_view skillId);
 void ShowShipTree(
     TreeScreen &screen, const ShipTree &tree, const Content::ContentSet &content,
     const Query::CompanyView &company, const Query::ShipView &ship, std::string_view nodeId);
+
+// What the tuning's projects give a region, each item once, placed: a skill, by its projects a rank; a
+// facility, its ID Facility and its kind; or what else a project gives, by the project's ID.
+struct RegionItem
+{
+	std::string id;
+	std::string name;
+	std::string about;
+
+	// By rank, one for all but a skill.
+	std::vector<const Content::ProjectDefinition *> projects;
+	bool repeats{false};
+};
+
+struct RegionTree
+{
+	std::vector<RegionItem> items;
+	TreeLayout layout;
+};
+
+// The remediation is a restorable region's alone (Query::RegionView, L33): no other can queue it.
+RegionTree MakeRegionTree(const Content::ContentSet &content, bool restorable);
+
+// A facility kind's item ID.
+std::string FacilityItem(Content::FacilityKind kind);
+
+// The region's queue, and its tree with the node of the ID in detail, for a region whose knowledge
+// the snapshot has. A project is refused where Procurement::Queue would refuse it, and where nothing
+// known or before it in the queue gives what it needs, since it would hold the queue up.
+void ShowRegionTree(
+    TreeScreen &screen, const RegionTree &tree, const Content::ContentSet &content,
+    const Query::RegionView &region, std::span<const Query::PortView> ports, double fixedStep,
+    std::string_view nodeId);
 } // namespace Manifest::Client

@@ -18,6 +18,7 @@
 #include <manifest/client/ClientModel.h>
 #include <manifest/client/SkillTree.h>
 #include <manifest/host/Start.h>
+#include <manifest/procurement/Procurement.h>
 #include <manifest/remote/Client.h>
 #include <manifest/world/State.h>
 
@@ -37,6 +38,9 @@ namespace
 constexpr const char *kHolds = "SkillShipCargoHolds";
 constexpr const char *kLife = "SkillShipLifeSupport";
 constexpr const char *kAlgae = "SkillShipAlgaeRecycler";
+constexpr const char *kEast = "RegionGlaukosEast";
+constexpr const char *kSmelting = "SkillSmelting";
+constexpr const char *kRemediation = "FacilityRemediation";
 
 
 TreeNode NodeOf(const ClientModel &model, std::string_view id)
@@ -296,4 +300,260 @@ TEST_CASE("Over a server the ships' tree is the scenario's, and buys as it does 
 	REQUIRE(until([&] { return !model.Waiting(); }));
 	CHECK(model.LastResult() == Result::Succeeded);
 	CHECK(until([&] { return NodeOf(model, kLife).rank == 1; }));
+}
+
+
+// A region's tree over the governance world: nothing of one the player does not govern, then, bought,
+// what it knows, builds and could, the queue it is given, and why not.
+TEST_CASE("A region's tree shows its governor what it knows, builds and can queue, and no one else")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "governance"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	entt::registry &registry = world.Registry();
+	ClientModel model{world, services};
+	const auto answer = [&](const Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Receipt::Status::Queued);
+		world.Step();
+		model.Refresh();
+		REQUIRE(model.LastResult());
+		return *model.LastResult();
+	};
+	const auto choose = [&](const char *pNode) -> const TreeDetail &
+	{
+		model.ChooseNode(pNode);
+		model.Refresh();
+		REQUIRE(model.Trees().detail.id == pNode);
+		return model.Trees().detail;
+	};
+	const auto queue = [&](const char *pNode)
+	{
+		REQUIRE(choose(pNode).buyable);
+		return answer(model.QueueProject(choose(pNode).projectId));
+	};
+
+	// Every item the projects give, once, placed, a remediation where one can be built alone.
+	const Manifest::Client::RegionTree tree =
+	    Manifest::Client::MakeRegionTree(services.fleet.Content(), false);
+	CHECK(tree.items.size() == 42);
+	CheckPlaced(tree.layout);
+	const Manifest::Client::RegionTree restorable =
+	    Manifest::Client::MakeRegionTree(services.fleet.Content(), true);
+	CHECK(restorable.items.size() == 43);
+	CheckPlaced(restorable.layout);
+
+	REQUIRE(answer(model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	model.WatchTrees(true);
+	model.ShowTreesOf(std::string{Manifest::Client::kRegionTrees});
+	model.ChooseTree(kEast);
+	model.Refresh();
+	CHECK(model.Trees().subjects.size() == 5);
+	CHECK(model.Trees().subjectId == kEast);
+	CHECK_FALSE(model.Trees().known);
+	CHECK(model.Trees().nodes.empty());
+	CHECK(model.Trees().queue.empty());
+	CHECK(model.Trees().treasury == 0);
+	CHECK(answer(model.QueueProject("ProjectSmelting2")) == Result::NotAuthorised);
+
+	registry
+	    .get<Manifest::World::Account>(
+	        services.identities.Require(Manifest::World::Kind::CompanyAccount, model.View().companyId))
+	    .balance = 100'000'000;
+	model.Refresh();
+	REQUIRE(answer(model.BuyRegion(kEast)) == Result::Succeeded);
+	REQUIRE(model.Trees().known);
+	CHECK(model.Trees().treasury > 0);
+	CHECK(model.Trees().tendering == "off");
+	const entt::entity region = services.identities.Require(Manifest::World::Kind::Region, kEast);
+
+	// The project it had, still first.
+	REQUIRE(model.Trees().queue.size() == 1);
+	CHECK(model.Trees().queue.front().itemId == "ProjectBronzeMetallurgy");
+	CHECK(model.Trees().queue.front().phase == "Tendering");
+	CHECK(model.Trees().queue.front().totes == 10);
+	CHECK(model.Trees().queue.front().cancellable);
+	CHECK(NodeOf(model, "ProjectBronzeMetallurgy").underWay);
+	CHECK(NodeOf(model, "ProjectBronzeMetallurgy").state == "open");
+
+	// A rank at a time, each once the one below it is known or before it in the queue, and what
+	// needs one of them after it.
+	CHECK(NodeOf(model, kSmelting).state == "partial");
+	CHECK(NodeOf(model, kSmelting).pips == std::vector<int>{1, 0, 0, 0, 0});
+	CHECK(choose(kSmelting).nextRank == 2);
+	CHECK_FALSE(choose(kSmelting).goods.empty());
+	CHECK(choose(kSmelting).days > 0);
+	CHECK(choose("FacilitySmelter").refusals == std::vector<std::string>{"regionNeeds"});
+	CHECK(NodeOf(model, "FacilitySmelter").state == "locked");
+	REQUIRE(queue(kSmelting) == Result::Succeeded);
+	CHECK(choose(kSmelting).underWay);
+	CHECK(choose(kSmelting).nextRank == 3);
+	REQUIRE(choose("FacilitySmelter").needs.size() == 1);
+	CHECK(choose("FacilitySmelter").needs.front().coming);
+	CHECK_FALSE(choose("FacilitySmelter").needs.front().met);
+	CHECK(NodeOf(model, "FacilitySmelter").state == "open");
+	REQUIRE(queue("FacilitySmelter") == Result::Succeeded);
+	CHECK(choose("FacilitySmelter").projectId.empty());
+	REQUIRE(model.Trees().queue.size() == 3);
+	CHECK(model.Trees().queue[1].rank == 2);
+	CHECK(model.Trees().queue[1].phase == "Queued");
+	CHECK(model.Trees().queue[2].itemId == "FacilitySmelter");
+	CHECK(model.Trees().queue[2].rank == 0);
+
+	// Taken out again, its rank is the next once more.
+	REQUIRE(answer(model.CancelProject(model.Trees().queue[1].projectId)) == Result::Succeeded);
+	CHECK(model.Trees().queue.size() == 2);
+	CHECK(choose(kSmelting).nextRank == 2);
+
+	// What it lacks: a skill at a rank, any one of some facilities, and AI capability.
+	CHECK(choose("SkillElectrification").refusals == std::vector<std::string>{"regionNeeds"});
+	CHECK(choose("SkillPowerGeneration").needs.back().rank == 0);
+	CHECK(choose("SkillPowerGeneration").needs.back().others.size() > 1);
+	CHECK(choose("SkillAdvancedLithography").capability == 50);
+	CHECK(choose("SkillAdvancedLithography").capabilityHas == 0);
+	CHECK(
+	    choose("SkillAdvancedLithography").refusals ==
+	    std::vector<std::string>{"regionNeeds", "capability"});
+	CHECK(choose("ProjectPublicPort").refusals.size() == 1);
+
+	// Fixture state: a rank let fall, which the next cannot be built on; two plants, the most a
+	// plant's node counts; a project half worked; and a policy.
+	registry.get<Manifest::World::Knowledge>(region).skills.front().kept = 0.25;
+	CHECK(choose(kSmelting).refusals == std::vector<std::string>{"kept"});
+	auto &facilities = registry.get<Manifest::World::Facilities>(region).facilities;
+	facilities.push_back({"One", Manifest::Content::FacilityKind::CoalPlant, true});
+	facilities.push_back({"Two", Manifest::Content::FacilityKind::CoalPlant, true});
+	CHECK(choose("FacilityCoalPlant").standing == 2);
+	CHECK(NodeOf(model, "FacilityCoalPlant").state == "partial");
+	CHECK_FALSE(choose("FacilityCoalPlant").projectId.empty());
+	CHECK(choose("SkillPowerGeneration").needs.back().met);
+	auto &project = registry.get<Manifest::World::Project>(services.identities.Require(
+	    Manifest::World::Kind::Project, Manifest::World::ProjectId(kEast, "ProjectBronzeMetallurgy")));
+	project.phase = Manifest::World::ProjectPhase::Working;
+	project.worked = Manifest::Procurement::Steps(7, world.FixedStep()) / 2;
+	registry.emplace_or_replace<Manifest::World::Development>(region, true, 1);
+	model.Refresh();
+	CHECK(model.Trees().queue.front().percent == 50);
+	CHECK_FALSE(model.Trees().queue.front().cancellable);
+	CHECK(NodeOf(model, "ProjectBronzeMetallurgy").progress == 50);
+	CHECK(model.Trees().tendering == "on");
+}
+
+
+TEST_CASE("A ruined region's tree has the remediation, which no other's has")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	ClientModel model{world, services};
+	const auto answer = [&](const Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Receipt::Status::Queued);
+		world.Step();
+		model.Refresh();
+		REQUIRE(model.LastResult());
+		return *model.LastResult();
+	};
+	REQUIRE(answer(model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	world.Registry()
+	    .get<Manifest::World::Account>(
+	        services.identities.Require(Manifest::World::Kind::CompanyAccount, model.View().companyId))
+	    .balance = 100'000'000;
+	model.WatchTrees(true);
+	model.ShowTreesOf(std::string{Manifest::Client::kRegionTrees});
+	const auto govern = [&](const char *pRegion)
+	{
+		REQUIRE(answer(model.BuyRegion(pRegion)) == Result::Succeeded);
+		model.ChooseTree(pRegion);
+		model.ChooseNode(kRemediation);
+		model.Refresh();
+		REQUIRE(model.Trees().known);
+	};
+
+	govern("RegionBriseisCoast");
+	CHECK(
+	    std::ranges::find(model.Trees().nodes, kRemediation, &TreeNode::id) ==
+	    model.Trees().nodes.end());
+	CHECK(answer(model.QueueProject("ProjectRemediation")) == Result::UnknownTarget);
+
+	// Nothing comes first, so it is built at once, and once.
+	govern("RegionPhestosSteppe");
+	CHECK(NodeOf(model, kRemediation).state == "open");
+	REQUIRE(model.Trees().detail.id == kRemediation);
+	CHECK(model.Trees().detail.needs.empty());
+	CHECK(model.Trees().detail.goods.size() == 2);
+	REQUIRE(model.Trees().detail.buyable);
+	CHECK(answer(model.QueueProject(model.Trees().detail.projectId)) == Result::Succeeded);
+	CHECK(NodeOf(model, kRemediation).underWay);
+	CHECK(model.Trees().detail.projectId.empty());
+	world.Registry()
+	    .get<Manifest::World::Facilities>(
+	        services.identities.Require(Manifest::World::Kind::Region, "RegionPhestosSteppe"))
+	    .facilities.push_back({"One", Manifest::Content::FacilityKind::Remediation, true});
+	model.Refresh();
+	CHECK(NodeOf(model, kRemediation).state == "complete");
+}
+
+
+TEST_CASE("Over a server a region's governor queues and cancels, and another player sees none of it")
+{
+	Manifest::Test::Served served;
+	const auto contents = [&served](std::string_view)
+	{ return Manifest::Host::HostedServices(*served.pSession).fleet.Content(); };
+	const std::unique_ptr<Manifest::Remote::Client> pAda = served.Dial(served.ada);
+	const std::unique_ptr<Manifest::Remote::Client> pBea = served.Dial(served.bea);
+	ClientModel ada{*pAda, {}, contents};
+	ClientModel bea{*pBea, {}, contents};
+	for (ClientModel *pModel : {&ada, &bea})
+	{
+		pModel->WatchTrees(true);
+		pModel->ShowTreesOf(std::string{Manifest::Client::kRegionTrees});
+		pModel->ChooseTree(kEast);
+	}
+	const auto until = [&](auto done)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+		{
+			served.pServer->Poll(std::chrono::milliseconds{1});
+			served.Step();
+			ada.Refresh();
+			bea.Refresh();
+		}
+		return done();
+	};
+	REQUIRE(until([&] { return ada.Principal() == "Ada" && bea.Principal() == "Bea"; }));
+	(void)ada.Provision("Ada", "Ada Co", "Kestrel");
+	(void)bea.Provision("Bea", "Bea Co", "Merlin");
+	REQUIRE(until([&] { return ada.View().provisioned && bea.View().provisioned; }));
+	served.pSession->World()
+	    .Registry()
+	    .get<Manifest::World::Account>(
+	        Manifest::Host::HostedServices(*served.pSession)
+	            .identities.Require(Manifest::World::Kind::CompanyAccount, ada.View().companyId))
+	    .balance = 100'000'000;
+	REQUIRE(until([&] { return ada.View().credits == 100'000'000; }));
+	(void)ada.BuyRegion(kEast);
+	REQUIRE(until([&] { return ada.Trees().known; }));
+	ada.ChooseNode(kSmelting);
+	REQUIRE(until([&] { return ada.Trees().detail.id == kSmelting; }));
+	const std::string projectId = ada.Trees().detail.projectId;
+	(void)ada.QueueProject(projectId);
+	REQUIRE(until([&] { return ada.Trees().queue.size() == 2; }));
+	(void)ada.CancelProject(projectId);
+	CHECK(until([&] { return ada.Trees().queue.size() == 1; }));
+
+	REQUIRE(until(
+	    [&]
+	    {
+		    return std::ranges::any_of(
+		        bea.View().regions, [](const Manifest::Client::RegionRow &region)
+		        { return region.regionId == kEast && !region.forSale; });
+	    }));
+	CHECK(bea.Trees().subjectId == kEast);
+	CHECK_FALSE(bea.Trees().known);
+	CHECK(bea.Trees().nodes.empty());
+	CHECK(bea.Trees().queue.empty());
 }

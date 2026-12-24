@@ -2336,3 +2336,79 @@ TEST_CASE("The skill trees opened at the helm leave the view as it was")
 	CHECK_FALSE(shown(ClientGame::kHelm));
 	CHECK(ui.Problems() == 0);
 }
+
+
+TEST_CASE("The regions' trees queue and cancel for a governor, and keep another's to itself")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "governance"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui, &files);
+	game.Attach(world);
+	const auto frame = [&]
+	{
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	const auto text = [&](std::string_view element)
+	{ return ui.ElementText(game.Document(ClientGame::kTrees), element); };
+	REQUIRE(game.Press("provision"));
+	frame();
+	game.Show(ClientGame::kTrees);
+	frame();
+	REQUIRE(game.Press("trees-regions"));
+	frame();
+	CHECK(text("tree-private") == "Only its governor sees what a region knows and builds.");
+	CHECK(game.Model()->Trees().nodes.empty());
+
+	world.Registry()
+	    .get<Manifest::World::Account>(Manifest::Host::HostedServices(*session).identities.Require(
+	        Manifest::World::Kind::CompanyAccount, game.Model()->View().companyId))
+	    .balance = 100'000'000;
+	frame();
+	(void)game.Model()->BuyRegion("RegionGlaukosEast");
+	frame();
+	game.Model()->ChooseTree("RegionGlaukosEast");
+	frame();
+	REQUIRE(game.Press("node-SkillSmelting"));
+	frame();
+	CHECK(text("tree-name") == "Smelting");
+	REQUIRE(game.Press("tree-queue"));
+	frame();
+	CHECK(text("queued-1").find("Smelting, rank 2") != std::string::npos);
+	REQUIRE(game.Press("cancel-1"));
+	frame();
+	CHECK(game.Model()->Trees().queue.size() == 1);
+	CHECK(ui.Problems() == 0);
+	for (const std::string_view language : {"en", "fr", "de", "ja"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+
+		// A ruined world's alone, and none here is.
+		CHECK(ui.Strings().Find("manifest.trees.name.FacilityRemediation"));
+		CHECK(ui.Strings().Find("manifest.trees.about.FacilityRemediation"));
+		for (const Manifest::Client::TreeNode &node : std::vector{game.Model()->Trees().nodes})
+		{
+			CAPTURE(node.id);
+			CHECK(ui.Strings().Find("manifest.trees.name." + node.id));
+			CHECK(ui.Strings().Find("manifest.trees.about." + node.id));
+			REQUIRE(game.Press("node-" + node.id));
+			game.Model()->Refresh();
+			game.Present();
+			ui.Update(0.0);
+		}
+		CHECK(ui.Problems() == 0);
+	}
+	ui.SetLanguage("en");
+	REQUIRE(game.Press("trees-ships"));
+	frame();
+	CHECK(text("trees-credits").find("Credits") != std::string::npos);
+	CHECK(ui.Problems() == 0);
+}

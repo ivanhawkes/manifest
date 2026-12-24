@@ -1,6 +1,8 @@
 #include <manifest/client/SkillTree.h>
 
 #include <algorithm>
+#include <cmath>
+#include <format>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -9,8 +11,11 @@
 #include <tuple>
 #include <utility>
 
+#include <jettison/reflect/Reflect.h>
+
 #include <manifest/effects/EffectCatalogue.h>
 #include <manifest/effects/ShipStats.h>
+#include <manifest/procurement/Procurement.h>
 #include <manifest/world/LifeSupport.h>
 
 namespace Manifest::Client
@@ -413,6 +418,271 @@ TreeDetail Describe(
 	    StateOf(detail.rank, detail.ranks, detail.buyable, detail.offered && prepared && !complete);
 	return detail;
 }
+
+
+// The node of the ID in detail: the first whose next can be had, or is offered, for an ID the tree has
+// not.
+void Choose(TreeScreen &screen, std::vector<TreeDetail> details, std::string_view nodeId)
+{
+	auto chosen = std::ranges::find(details, nodeId, &TreeDetail::id);
+	if (chosen == details.end())
+		chosen = std::ranges::find(details, true, &TreeDetail::buyable);
+	if (chosen == details.end())
+		chosen = std::ranges::find(details, true, &TreeDetail::offered);
+	if (chosen == details.end())
+		return;
+	screen.nodes[static_cast<std::size_t>(chosen - details.begin())].chosen = true;
+	screen.detail = std::move(*chosen);
+}
+
+
+int Percent(double share)
+{
+	return static_cast<int>(std::llround(share * kFullPercent));
+}
+
+
+std::uint64_t HeldOf(const Query::ProjectView &view, std::string_view itemId)
+{
+	std::uint64_t held = 0;
+	for (const World::Holding &holding : view.stock)
+		if (holding.itemId == itemId)
+			held += holding.available + holding.reserved;
+	return held;
+}
+
+
+// A region whose knowledge the snapshot has, read against the tree of its projects.
+class RegionSeen
+{
+  public:
+	RegionSeen(
+	    const RegionTree &tree, const Content::ContentSet &content, const Query::RegionView &region,
+	    std::span<const Query::PortView> ports, double fixedStep)
+	    : m_tree(tree), m_content(content), m_region(region), m_ports(ports), m_fixedStep(fixedStep)
+	{
+		for (const Query::ProjectView &view : region.queue)
+			if (view.project.phase != World::ProjectPhase::Done &&
+			    view.project.phase != World::ProjectPhase::Cancelled)
+				m_live.push_back(&view);
+	}
+
+
+	std::vector<TreeProject> Queue() const
+	{
+		std::vector<TreeProject> queue;
+		for (const Query::ProjectView *pView : m_live)
+		{
+			const World::Project &project = pView->project;
+			TreeProject &row = queue.emplace_back();
+			row.projectId = project.projectId;
+			row.phase = Jettison::Reflect::EnumName(project.phase);
+			row.cancellable = project.phase == World::ProjectPhase::Queued ||
+			                  project.phase == World::ProjectPhase::Tendering;
+			for (const RegionItem &item : m_tree.items)
+				for (const Content::ProjectDefinition *pProject : item.projects)
+				{
+					if (pProject->projectId != project.projectId)
+						continue;
+					row.itemId = item.id;
+					row.name = item.name;
+					row.rank = item.projects.size() > 1 ? pProject->rank : 0;
+					for (const Content::ItemTotes &input : pProject->inputs)
+					{
+						row.held += HeldOf(*pView, input.itemId);
+						row.totes += input.totes;
+					}
+					row.percent = Percent(
+					    static_cast<double>(project.worked) /
+					    static_cast<double>(Procurement::Steps(pProject->workDays, m_fixedStep)));
+				}
+		}
+		return queue;
+	}
+
+
+	TreeDetail Describe(const RegionItem &item) const
+	{
+		TreeDetail detail;
+		detail.id = item.id;
+		detail.name = item.name;
+		detail.about = item.about;
+		detail.offered = true;
+		detail.rank = RankOf(item);
+		detail.ranks = item.projects.back()->rank;
+		detail.standing = item.repeats ? Standing(item) : 0;
+		const Content::ProjectDefinition *pNext = nullptr;
+		for (const Content::ProjectDefinition *pProject : item.projects)
+		{
+			const bool live = Live(*pProject);
+			detail.underWay = detail.underWay || live;
+			if (!live && (item.repeats || pProject->rank > detail.rank) && pNext == nullptr)
+				pNext = pProject;
+		}
+		if (pNext != nullptr)
+			Plan(detail, *pNext);
+		const bool complete = detail.rank >= detail.ranks;
+		if (complete)
+			detail.state = item.repeats ? kTreePartial : kTreeComplete;
+		else
+			detail.state = StateOf(detail.rank, detail.ranks, detail.buyable || detail.underWay, false);
+		return detail;
+	}
+
+
+	// Whether the region has of the one item what the other's first rank needs of it.
+	bool Leads(const RegionItem &from, const RegionItem &to) const
+	{
+		for (const Content::SkillRank &need : to.projects.front()->requiredSkills)
+			if (need.skillId == from.id)
+				return RankOf(from) >= need.rank;
+		return RankOf(from) > 0;
+	}
+
+  private:
+	bool Live(const Content::ProjectDefinition &project) const
+	{
+		return std::ranges::any_of(
+		    m_live, [&project](const Query::ProjectView *pView)
+		    { return pView->project.projectId == project.projectId; });
+	}
+
+
+	bool Operational(Content::FacilityKind kind) const
+	{
+		return World::Operational(*m_region.facilities, kind);
+	}
+
+
+	int Standing(const RegionItem &item) const
+	{
+		return static_cast<int>(std::ranges::count(
+		    m_region.facilities->facilities, item.projects.front()->builds, &World::Facility::kind));
+	}
+
+
+	// The rank the region has of the item, 1 for one of a single rank it has.
+	int RankOf(const RegionItem &item) const
+	{
+		const Content::ProjectDefinition &first = *item.projects.front();
+		if (!first.teachesSkill.empty())
+			return World::RankOf(*m_region.knowledge, first.teachesSkill);
+		if (first.builds)
+			return Operational(*first.builds) ? 1 : 0;
+		const bool known =
+		    std::ranges::binary_search(m_region.knowledge->recipes, first.unlocksRecipe) ||
+		    std::ranges::any_of(
+		        m_region.queue,
+		        [&first](const Query::ProjectView &view)
+		        {
+			        return view.project.projectId == first.projectId &&
+			               view.project.phase == World::ProjectPhase::Done;
+		        });
+		return known ? 1 : 0;
+	}
+
+
+	// Whether a project in the queue gives the skill at the rank, or builds the facility.
+	template <class Gives> bool Coming(Gives gives) const
+	{
+		for (const Content::ProjectDefinition &project : m_content.tuning.projects)
+			if (gives(project) && Live(project))
+				return true;
+		return false;
+	}
+
+
+	// Why the region's public port cannot be queued, or null: its site is held, or it has none.
+	const char *PortRefused() const
+	{
+		const char *pRefused = "noSite";
+		for (const Content::VenueDefinition &venue : Content::SelectedScenario(m_content).venues)
+			if (venue.site == m_region.regionId)
+				pRefused = std::ranges::find(m_ports, venue.venueId, &Query::PortView::venueId) !=
+				                   m_ports.end()
+				               ? "siteTaken"
+				               : nullptr;
+		return pRefused;
+	}
+
+
+	// The project that gives the item's next rank: what it takes, and whether it can be queued.
+	void Plan(TreeDetail &detail, const Content::ProjectDefinition &project) const
+	{
+		detail.projectId = project.projectId;
+		detail.nextRank = project.rank;
+		detail.days = project.workDays;
+		for (const Content::ItemTotes &input : project.inputs)
+			detail.goods.push_back({input.itemId, HeldFor(project, input.itemId), input.totes});
+		for (const Content::SkillRank &skill : project.requiredSkills)
+		{
+			const Core::SkillNode *pSkill = Content::FindSkill(m_content, skill.skillId);
+			TreeNeed &need = detail.needs.emplace_back();
+			need.id = skill.skillId;
+			need.name = pSkill != nullptr ? pSkill->displayName : skill.skillId;
+			need.rank = skill.rank;
+			need.met = World::RankOf(*m_region.knowledge, skill.skillId) >= skill.rank;
+			need.coming =
+			    !need.met &&
+			    Coming([&skill](const Content::ProjectDefinition &gives)
+			           { return gives.teachesSkill == skill.skillId && gives.rank >= skill.rank; });
+		}
+		if (const std::vector<Content::FacilityKind> kinds =
+		        Content::WorkedAt(m_content.tuning, project);
+		    !kinds.empty())
+		{
+			TreeNeed &need = detail.needs.emplace_back();
+			need.id = FacilityItem(kinds.front());
+			need.name = need.id;
+			need.rank = 0;
+			for (const Content::FacilityKind kind : kinds | std::views::drop(1))
+				need.others.push_back(FacilityItem(kind));
+			need.met = std::ranges::any_of(
+			    kinds, [this](Content::FacilityKind kind) { return Operational(kind); });
+			need.coming =
+			    !need.met &&
+			    Coming(
+			        [&kinds](const Content::ProjectDefinition &gives)
+			        { return gives.builds && std::ranges::find(kinds, *gives.builds) != kinds.end(); });
+		}
+		const double capability = m_region.compute ? m_region.compute->capability : 0.0;
+		detail.capability = Percent(project.capability);
+		detail.capabilityHas = Percent(capability);
+
+		const auto refuse = [&detail](bool refused, const char *pReason)
+		{
+			if (refused)
+				detail.refusals.emplace_back(pReason);
+		};
+		refuse(
+		    std::ranges::any_of(
+		        detail.needs, [](const TreeNeed &need) { return !need.met && !need.coming; }),
+		    "regionNeeds");
+		refuse(capability < project.capability, "capability");
+		const World::SkillRank *pBelow = World::Find(*m_region.knowledge, project.teachesSkill);
+		refuse(pBelow != nullptr && pBelow->kept < m_content.tuning.ranks.climbKept, "kept");
+		if (const char *pPort = project.buildsPort ? PortRefused() : nullptr)
+			detail.refusals.emplace_back(pPort);
+		detail.buyable = detail.refusals.empty();
+	}
+
+
+	// What a project taken out of the queue kept of the goods it was delivered.
+	std::uint64_t HeldFor(const Content::ProjectDefinition &project, std::string_view itemId) const
+	{
+		const auto view = std::ranges::find(
+		    m_region.queue, project.projectId, [](const Query::ProjectView &seen) -> const std::string &
+		    { return seen.project.projectId; });
+		return view == m_region.queue.end() ? 0 : HeldOf(*view, itemId);
+	}
+
+	const RegionTree &m_tree;
+	const Content::ContentSet &m_content;
+	const Query::RegionView &m_region;
+	std::span<const Query::PortView> m_ports;
+	double m_fixedStep;
+	std::vector<const Query::ProjectView *> m_live;
+};
 } // namespace
 
 
@@ -487,14 +757,87 @@ void ShowShipTree(
 	}
 	Lay(screen, tree.layout, lit);
 
-	auto chosen = std::ranges::find(details, nodeId, &TreeDetail::id);
-	if (chosen == details.end())
-		chosen = std::ranges::find(details, true, &TreeDetail::buyable);
-	if (chosen == details.end())
-		chosen = std::ranges::find(details, true, &TreeDetail::offered);
-	if (chosen == details.end())
-		return;
-	screen.nodes[static_cast<std::size_t>(chosen - details.begin())].chosen = true;
-	screen.detail = std::move(*chosen);
+	Choose(screen, std::move(details), nodeId);
+}
+
+
+std::string FacilityItem(Content::FacilityKind kind)
+{
+	return std::format("Facility{}", Jettison::Reflect::EnumName(kind));
+}
+
+
+RegionTree MakeRegionTree(const Content::ContentSet &content, bool restorable)
+{
+	RegionTree tree;
+	for (const Content::ProjectDefinition &project : content.tuning.projects)
+	{
+		if (project.builds == Content::FacilityKind::Remediation && !restorable)
+			continue;
+		const std::string id = !project.teachesSkill.empty() ? project.teachesSkill
+		                       : project.builds              ? FacilityItem(*project.builds)
+		                                                     : project.projectId;
+		auto item = std::ranges::find(tree.items, id, &RegionItem::id);
+		if (item == tree.items.end())
+		{
+			item = tree.items.insert(item, RegionItem{id, id, {}, {}, false});
+			if (const Core::SkillNode *pSkill = Content::FindSkill(content, id))
+			{
+				item->name = pSkill->displayName;
+				item->about = pSkill->description;
+			}
+		}
+		item->projects.push_back(&project);
+		item->repeats = Content::Repeats(content.tuning, project);
+	}
+	std::vector<TreeItem> placed;
+	for (RegionItem &item : tree.items)
+	{
+		std::ranges::sort(item.projects, {}, &Content::ProjectDefinition::rank);
+		const Content::ProjectDefinition &first = *item.projects.front();
+		TreeItem &node = placed.emplace_back(TreeItem{item.id, {}});
+		for (const Content::SkillRank &need : first.requiredSkills)
+			node.needs.push_back({need.skillId});
+		std::vector<std::string> facilities;
+		for (const Content::FacilityKind kind : Content::WorkedAt(content.tuning, first))
+			facilities.push_back(FacilityItem(kind));
+		if (!facilities.empty())
+			node.needs.push_back(std::move(facilities));
+	}
+	tree.layout = PlaceTree(placed);
+	return tree;
+}
+
+
+void ShowRegionTree(
+    TreeScreen &screen, const RegionTree &tree, const Content::ContentSet &content,
+    const Query::RegionView &region, std::span<const Query::PortView> ports, double fixedStep,
+    std::string_view nodeId)
+{
+	const RegionSeen seen{tree, content, region, ports, fixedStep};
+	screen.queue = seen.Queue();
+	std::vector<TreeDetail> details;
+	for (const RegionItem &item : tree.items)
+	{
+		const TreeDetail &detail = details.emplace_back(seen.Describe(item));
+		TreeNode &node = screen.nodes.emplace_back();
+		node.id = detail.id;
+		node.name = detail.name;
+		node.state = detail.state;
+		node.rank = detail.rank;
+		node.ranks = detail.ranks;
+		node.pips = Pips(detail.rank, detail.ranks);
+		node.offered = true;
+		node.standing = detail.standing;
+		node.underWay = detail.underWay;
+		for (const TreeProject &project : screen.queue)
+			if (project.itemId == item.id)
+				node.progress = std::max(node.progress, project.percent);
+	}
+	std::vector<bool> lit;
+	for (const TreeConnector &connector : tree.layout.connectors)
+		lit.push_back(seen.Leads(tree.items[connector.from], tree.items[connector.to]));
+	Lay(screen, tree.layout, lit);
+	Choose(screen, std::move(details), nodeId);
 }
 } // namespace Manifest::Client

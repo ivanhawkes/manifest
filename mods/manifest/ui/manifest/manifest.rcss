@@ -561,13 +561,14 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 #trees-head h1 {
 	display: inline-block;
 	margin-right: 16dp;
+	vertical-align: middle;
 }
 
 #trees-close {
 	float: right;
 }
 
-#trees-credits {
+#trees-credits, #trees-treasury {
 	float: right;
 	margin: 4dp 16dp 0 0;
 }
@@ -585,7 +586,7 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 	margin-bottom: 4dp;
 }
 
-#trees-subjects button.selected {
+#trees-subjects button.selected, #trees-head button.selected {
 	background-color: #89b4fa; /* Primary, blue */
 	color: #11111b;            /* OnPrimary, crust */
 }
@@ -624,10 +625,35 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 	display: block;
 }
 
-#tree-buy {
+#tree-side .act {
 	margin-left: 0;
 	padding: 6dp 16dp;
 	font-size: 16dp;
+}
+
+/* The region's queue, under the node pressed. */
+#tree-queued {
+	margin-top: 16dp;
+	border-top: 1dp #45475a; /* Subtle, surface1 */
+}
+
+.queued {
+	margin-bottom: 8dp;
+}
+
+.queued p {
+	margin: 0;
+}
+
+.queued button {
+	float: right;
+}
+
+/* What any player may see of a region that keeps its tree to itself. */
+#tree-closed {
+	position: absolute;
+	left: 16dp;
+	top: 120dp;
 }
 
 #trees-foot {
@@ -767,6 +793,21 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 	height: 0.9em;
 	border-radius: 0.2em;
 	background-color: #bac2de;
+}
+
+/* The work done of its project in the queue, along the icon's foot. */
+.node .work {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 0.6em;
+	background-color: #45475a; /* Subtle, surface1 */
+}
+
+.node .work .done {
+	height: 100%;
+	background-color: #a6e3a1; /* green */
 }
 
 .node .pips {

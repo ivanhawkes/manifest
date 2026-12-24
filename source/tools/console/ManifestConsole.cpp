@@ -588,6 +588,22 @@ std::string Describe(const Query::RegionView &region)
 		text += std::format(", for sale at {} credits", *region.price);
 	if (region.treasury)
 		text += std::format(", treasury {} credits", *region.treasury);
+	if (region.knowledge)
+	{
+		text += "\n    knows:";
+		for (const World::SkillRank &skill : region.knowledge->skills)
+			text += std::format(" {} {} ({:.0f}% kept)", skill.skillId, skill.rank, skill.kept * 100.0);
+		for (const std::string &recipeId : region.knowledge->recipes)
+			text += " " + recipeId;
+	}
+	if (region.facilities)
+	{
+		text += "\n    facilities:";
+		for (const World::Facility &facility : region.facilities->facilities)
+			text += std::format(
+			    " {}{}", Jettison::Reflect::EnumName(facility.kind),
+			    facility.operational ? "" : " (not working)");
+	}
 	if (region.development)
 		text += std::format(
 		    "\n    development policy: tender {}, limit {} credits{}",

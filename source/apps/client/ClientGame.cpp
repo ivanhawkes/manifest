@@ -697,11 +697,16 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("placeBid", [](ClientModel &model, Arguments arguments) { model.PlaceBid(Text(arguments)); });
 	act("exchange", [](ClientModel &model, Arguments) { model.ExchangeTank(); });
 	data.BindEvent("turnTrees", [this](Arguments) { TurnTrees(); });
-	act("chooseShip",
-	    [](ClientModel &model, Arguments arguments) { model.ChooseShip(Text(arguments)); });
+	act("chooseTree",
+	    [](ClientModel &model, Arguments arguments) { model.ChooseTree(Text(arguments)); });
 	act("chooseNode",
 	    [](ClientModel &model, Arguments arguments) { model.ChooseNode(Text(arguments)); });
 	act("fitSystem", [](ClientModel &model, Arguments arguments) { model.FitSystem(Text(arguments)); });
+	act("treesOf", [](ClientModel &model, Arguments arguments) { model.ShowTreesOf(Text(arguments)); });
+	act("queueProject",
+	    [](ClientModel &model, Arguments arguments) { model.QueueProject(Text(arguments)); });
+	act("cancelProject",
+	    [](ClientModel &model, Arguments arguments) { model.CancelProject(Text(arguments)); });
 
 	// The freight screen's post form, sent only with every number whole, and a contract's actions.
 	act("postFreight",
@@ -1457,7 +1462,16 @@ void ClientGame::PresentTrees()
 	if (const auto about = strings.Find(std::format("manifest.trees.about.{}", detail.id)))
 		detail.about = *about;
 	for (TreeNeed &need : detail.needs)
+	{
 		named(need.id, need.name);
+		for (std::string other : need.others)
+		{
+			named(std::string{other}, other);
+			need.name += " / " + other;
+		}
+	}
+	for (TreeProject &project : trees.queue)
+		named(project.itemId, project.name);
 
 	// How many credits short is said by itself, in the language's number.
 	std::erase(detail.refusals, "credits");
@@ -1475,7 +1489,7 @@ std::string ClientGame::PictureOf(const TreeNode &node)
 	if (m_pAssets == nullptr)
 		return {};
 	std::string picture =
-	    std::format("icons/{}-{}.png", node.id, node.state == kTreeComplete ? "full" : "start");
+	    std::format("icons/{}-{}.png", node.id, node.rank >= node.ranks ? "full" : "start");
 	const auto [known, added] = m_pictures.try_emplace(picture, false);
 	if (added)
 		known->second = m_pAssets->Exists("ui/manifest/" + picture);

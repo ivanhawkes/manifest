@@ -114,6 +114,11 @@ class Identities final : public Jettison::Sim::WorldService
 	// from them is made again (FromContent). A load grows it so too.
 	void Grow(const entt::registry &registry);
 
+	// Whether the region is a ruined world's with its market open, so its remediation can be built
+	// (L33), as Procurement::Queue has it: one in the grown content's scenario. None is with no content
+	// set.
+	bool Restorable(std::string_view regionId) const;
+
 	// Moves as the content set grows and as a save is loaded.
 	std::uint64_t ContentVersion() const
 	{

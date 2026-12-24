@@ -787,6 +787,9 @@ void RegisterTypes()
 		    .Field<&TreeNode::cost>("cost", kSaved)
 		    .Field<&TreeNode::poor>("poor", kSaved)
 		    .Field<&TreeNode::offered>("offered", kSaved)
+		    .Field<&TreeNode::standing>("standing", kSaved)
+		    .Field<&TreeNode::underWay>("underWay", kSaved)
+		    .Field<&TreeNode::progress>("progress", kSaved)
 		    .Field<&TreeNode::chosen>("chosen", kSaved);
 		RegisterType<TreeLink>("Manifest.Client.TreeLink")
 		    .Field<&TreeLink::fromColumn>("fromColumn", kSaved)
@@ -800,7 +803,22 @@ void RegisterTypes()
 		    .Field<&TreeNeed::id>("id", kSaved)
 		    .Field<&TreeNeed::name>("name", kSaved)
 		    .Field<&TreeNeed::rank>("rank", kSaved)
-		    .Field<&TreeNeed::met>("met", kSaved);
+		    .Field<&TreeNeed::met>("met", kSaved)
+		    .Field<&TreeNeed::coming>("coming", kSaved);
+		RegisterType<TreeGood>("Manifest.Client.TreeGood")
+		    .Field<&TreeGood::itemId>("itemId", kSaved)
+		    .Field<&TreeGood::held>("held", kSaved)
+		    .Field<&TreeGood::totes>("totes", kSaved);
+		RegisterType<TreeProject>("Manifest.Client.TreeProject")
+		    .Field<&TreeProject::projectId>("projectId", kSaved)
+		    .Field<&TreeProject::itemId>("itemId", kSaved)
+		    .Field<&TreeProject::name>("name", kSaved)
+		    .Field<&TreeProject::rank>("rank", kSaved)
+		    .Field<&TreeProject::phase>("phase", kSaved)
+		    .Field<&TreeProject::held>("held", kSaved)
+		    .Field<&TreeProject::totes>("totes", kSaved)
+		    .Field<&TreeProject::percent>("percent", kSaved)
+		    .Field<&TreeProject::cancellable>("cancellable", kSaved);
 		RegisterType<TreeDetail>("Manifest.Client.TreeDetail")
 		    .Field<&TreeDetail::id>("id", kSaved)
 		    .Field<&TreeDetail::name>("name", kSaved)
@@ -816,9 +834,23 @@ void RegisterTypes()
 		    .Field<&TreeDetail::cost>("cost", kSaved)
 		    .Field<&TreeDetail::shortOf>("shortOf", kSaved)
 		    .Field<&TreeDetail::refusals>("refusals", kSaved)
-		    .Field<&TreeDetail::buyable>("buyable", kSaved);
+		    .Field<&TreeDetail::buyable>("buyable", kSaved)
+		    .Field<&TreeDetail::projectId>("projectId", kSaved)
+		    .Field<&TreeDetail::nextRank>("nextRank", kSaved)
+		    .Field<&TreeDetail::goods>("goods", kSaved)
+		    .Field<&TreeDetail::days>("days", kSaved)
+		    .Field<&TreeDetail::capability>("capability", kSaved)
+		    .Field<&TreeDetail::capabilityHas>("capabilityHas", kSaved)
+		    .Field<&TreeDetail::standing>("standing", kSaved)
+		    .Field<&TreeDetail::underWay>("underWay", kSaved);
 		RegisterType<TreeScreen>("Manifest.Client.TreeScreen")
+		    .Field<&TreeScreen::kind>("kind", kSaved)
 		    .Field<&TreeScreen::subjects>("subjects", kSaved)
+		    .Field<&TreeScreen::subjectId>("subjectId", kSaved)
+		    .Field<&TreeScreen::known>("known", kSaved)
+		    .Field<&TreeScreen::treasury>("treasury", kSaved)
+		    .Field<&TreeScreen::tendering>("tendering", kSaved)
+		    .Field<&TreeScreen::queue>("queue", kSaved)
 		    .Field<&TreeScreen::nodes>("nodes", kSaved)
 		    .Field<&TreeScreen::links>("links", kSaved)
 		    .Field<&TreeScreen::columns>("columns", kSaved)
@@ -975,18 +1007,71 @@ void ClientModel::MakeTrees()
 {
 	m_trees = {};
 	const Content::ContentSet *pContent = m_treesShown ? Loaded() : nullptr;
-	const Query::ShipView *pShip = TreeShip();
-	if (pContent == nullptr || pShip == nullptr)
+	if (pContent == nullptr || m_snapshot.companies.empty())
 		return;
+	m_trees.kind = m_treeKind;
+	if (m_treeKind == kRegionTrees)
+		MakeRegionTrees(*pContent);
+	else
+		MakeShipTrees(*pContent);
+
+	// Kept, so the window does not move to another as a request changes what can be had.
+	m_treeNode = m_trees.detail.id;
+}
+
+
+void ClientModel::MakeShipTrees(const Content::ContentSet &content)
+{
+	const Query::ShipView *pShip = TreeShip();
+	if (pShip == nullptr)
+		return;
+	m_trees.subjectId = pShip->shipId;
 	const Query::CompanyView &company = m_snapshot.companies.front();
 	for (const Query::ShipView &ship : company.ships)
 		m_trees.subjects.push_back({ship.shipId, ship.displayName, &ship == pShip});
 	if (!m_shipTree)
-		m_shipTree = MakeShipTree(*pContent);
-	ShowShipTree(m_trees, *m_shipTree, *pContent, company, *pShip, m_treeNode);
+		m_shipTree = MakeShipTree(content);
+	ShowShipTree(m_trees, *m_shipTree, content, company, *pShip, m_treeNode);
+}
 
-	// Kept, so the window does not move to another as a purchase changes what can be bought.
-	m_treeNode = m_trees.detail.id;
+
+void ClientModel::MakeRegionTrees(const Content::ContentSet &content)
+{
+	const Query::RegionView *pRegion = TreeRegion();
+	if (pRegion == nullptr)
+		return;
+	m_trees.subjectId = pRegion->regionId;
+	for (const RegionRow &region : m_screen.regions)
+		m_trees.subjects.push_back(
+		    {region.regionId, region.regionId, region.regionId == pRegion->regionId});
+	m_trees.known = pRegion->knowledge && pRegion->facilities;
+	if (!m_trees.known)
+		return;
+	m_trees.treasury = pRegion->treasury.value_or(0);
+	m_trees.tendering = "off";
+	if (pRegion->development && pRegion->development->tender)
+		m_trees.tendering = pRegion->development->wait == World::DevelopmentWait::None
+		                        ? "on"
+		                        : Jettison::Reflect::EnumName(pRegion->development->wait);
+	const auto [tree, added] = m_regionTrees.try_emplace(pRegion->restorable);
+	if (added)
+		tree->second = MakeRegionTree(content, pRegion->restorable);
+	ShowRegionTree(
+	    m_trees, tree->second, content, *pRegion, m_snapshot.ports,
+	    m_pWorld != nullptr ? m_pWorld->FixedStep() : Host::kFixedStep, m_treeNode);
+}
+
+
+const Query::RegionView *ClientModel::TreeRegion() const
+{
+	const std::vector<Query::RegionView> &regions = m_snapshot.regions;
+	auto chosen = std::ranges::find(regions, m_treeRegion, &Query::RegionView::regionId);
+	if (chosen == regions.end())
+		chosen = std::ranges::find_if(
+		    regions, [](const Query::RegionView &region) { return region.knowledge.has_value(); });
+	if (chosen == regions.end())
+		chosen = regions.begin();
+	return chosen == regions.end() ? nullptr : &*chosen;
 }
 
 
@@ -1012,6 +1097,27 @@ Receipt ClientModel::FitSystem(std::string_view skillId)
 	    Company::kUpgrade, Company::kVersion,
 	    Company::Upgrade{
 	        pShip->shipId, pOffer->offerId, static_cast<std::uint32_t>(TierOf(*pShip, skillId)) + 1});
+}
+
+
+Receipt ClientModel::QueueProject(const std::string &projectId)
+{
+	const Query::RegionView *pRegion = TreeRegion();
+	if (pRegion == nullptr)
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Procurement::kQueue, Procurement::kVersion, Procurement::Queue{pRegion->regionId, projectId});
+}
+
+
+Receipt ClientModel::CancelProject(const std::string &projectId)
+{
+	const Query::RegionView *pRegion = TreeRegion();
+	if (pRegion == nullptr)
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Procurement::kCancelProject, Procurement::kVersion,
+	    Procurement::CancelProject{pRegion->regionId, projectId});
 }
 
 

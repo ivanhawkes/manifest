@@ -86,6 +86,17 @@ void Identities::Grow(const entt::registry &registry)
 }
 
 
+bool Identities::Restorable(std::string_view regionId) const
+{
+	if (m_pBase == nullptr)
+		return false;
+	const std::vector<Content::RegionDefinition> &regions =
+	    Content::SelectedScenario(m_content).regions;
+	const auto region = std::ranges::find(regions, regionId, &Content::RegionDefinition::regionId);
+	return region != regions.end() && region->kind == Content::WorldKind::Ruined;
+}
+
+
 std::size_t Identities::NameHash::operator()(Name name) const
 {
 	// The ID's hash, its kind mixed in by the 64-bit golden ratio so two kinds' alike IDs part.

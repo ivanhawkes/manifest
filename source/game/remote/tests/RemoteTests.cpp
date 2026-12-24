@@ -172,6 +172,10 @@ TEST_CASE(
 	region.pardons = {{"Company2", 40, 9}};
 	region.owed = {{"Company1", 80}};
 	region.credit = {{"Company2", 5'000, 1'000, 1'200, 7, 60, 1'100, true}};
+	region.restorable = true;
+	region.knowledge = World::Knowledge{{{"SkillSmelting", 2, 0.75}}, {"RecipeBronze"}};
+	region.facilities =
+	    World::Facilities{{{"FacilityVale", Manifest::Content::FacilityKind::Smelter, true}}};
 	snapshot.regions = {region};
 	const Jettison::Serialise::FormatVersion version{kVersion};
 	CHECK(

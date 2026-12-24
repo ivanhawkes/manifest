@@ -1628,13 +1628,7 @@ Rules MakeRules(
 		    project.inputs,
 		    [&](const Content::ItemTotes &input) { return made.contains(input.itemId); });
 		plan.skills = Content::SkillsNeeded(project);
-		if (project.facility)
-			plan.facilities.push_back(*project.facility);
-		else if (const auto ranked = std::ranges::find(
-		             content.tuning.ranks.skills, project.teachesSkill, &Content::RankedSkill::skillId);
-		         ranked != content.tuning.ranks.skills.end())
-			for (const Content::FacilitySelection &facility : ranked->facilities)
-				plan.facilities.push_back(*facility.kind);
+		plan.facilities = Content::WorkedAt(content.tuning, project);
 		plan.capability = project.capability;
 		plan.recipeId = project.unlocksRecipe;
 		plan.skillId = project.teachesSkill;
@@ -1652,9 +1646,8 @@ Rules MakeRules(
 			plan.supplied =
 			    plan.supplied && (plant->fuelItem.empty() || made.contains(plant->fuelItem));
 		}
-		const bool farm = project.builds == Content::FacilityKind::ServerFarm;
-		plan.repeats = plan.megawatts > 0.0 || farm;
-		if (farm)
+		plan.repeats = Content::Repeats(content.tuning, project);
+		if (project.builds == Content::FacilityKind::ServerFarm)
 			plan.supplied =
 			    plan.supplied && std::ranges::all_of(
 			                         content.tuning.compute.worn, [&](const Content::ItemTotes &worn)

@@ -455,12 +455,14 @@ The query's `Snapshot` (`Query::Observe`) carries `regions`, one `Query::RegionV
 by ID, and `tenders`, the player's own and every one at the venue they watch
 ([what each actor sees](world.md#how-it-works)). Every player sees a region's planet,
 its governor's ID and name, whether a player directs it, its population, health and happiness, and
-its wage-tax rate, and what companies lend it;
+its wage-tax rate, what companies lend it, and whether it can be restored by a
+[remediation](economy.md#kinds-of-world) (`restorable`: a ruined world's, its market open);
 a region with no governor is open to founding, and one the AI runs shows its price to that player. The principal directing its governor, and the
-Administrator, also see its treasury, its queue (each project's phase, work and stock, in queue
+Administrator, also see its treasury, what it knows and how well each rank is kept up (`knowledge`), its `facilities`
+([D-205](decision-ledger.md#d-205)), its queue (each project's phase, work and stock, in queue
 order, done and cancelled ones included) and its development policy with its reason. A company sees
 its own bids in its `CompanyView` and no one else's. Household and employer accounts, and another
-governor's queue and policy, are not shown.
+governor's knowledge, facilities, queue and policy, are not shown.
 
 ### Saves
 
@@ -474,7 +476,8 @@ or a project holding what it does not take ([what a load refuses](world.md#what-
 The console and the TUI send each command: `found`, `buy`, `project queue` and `cancel`, `development`, `tax`,
 and `tender publish`, `cancel`, `bid`, `withdraw`, `deliver` and `abandon` ([the console](console.md#the-commands)),
 `tenders <venue>` lists a venue's tenders, and `observe` prints the player's own tenders and the regions from the snapshot. A client or a test sends them
-through `Command::Requests`.
+through `Command::Requests`. The graphical client queues and cancels a region's projects in
+[its skill tree](client.md#the-skill-trees).
 
 A project and its recipe, from `data/tuning/balance.yaml`:
 

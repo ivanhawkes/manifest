@@ -246,6 +246,25 @@ TEST_CASE("A player's bought report shows in place of an older published one, no
 }
 
 
+TEST_CASE("Every player sees which regions a remediation can restore: a ruined world's, in the economy")
+{
+	Hosted hosted{"trading"};
+	const auto restorable = [&hosted]
+	{
+		std::vector<std::string> regions;
+		for (const RegionView &region : hosted.Observe(kAda).regions)
+			if (region.restorable)
+				regions.push_back(region.regionId);
+		return regions;
+	};
+	CHECK(restorable().empty());
+
+	// Its content given it, as a host's world has.
+	hosted.identities.SetContent(hosted.content);
+	CHECK(restorable() == std::vector<std::string>{"RegionBriseisReach", "RegionPhestosSteppe"});
+}
+
+
 TEST_CASE("Every player sees each region and its governor, and its governor its treasury and queue")
 {
 	Hosted hosted{"governance"};
@@ -294,10 +313,16 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 	CHECK(north.wageTaxBps == 1500);
 	CHECK_FALSE(north.basicIncomeOn);
 	CHECK(north.treasury == 1'200'000);
+	CHECK(
+	    north.knowledge ==
+	    registry.get<World::Knowledge>(hosted.identities.Find(Kind::Region, "RegionGlaukosNorth")));
+	CHECK(
+	    north.facilities ==
+	    registry.get<World::Facilities>(hosted.identities.Find(Kind::Region, "RegionGlaukosNorth")));
 	CHECK(north.queue.empty());
 	CHECK(north.development == World::Development{true, 50'000});
 
-	// Bea sees whose it is, and none of its treasury, queue or policy.
+	// Bea sees whose it is, and none of its treasury, knowledge, facilities, queue or policy.
 	RegionView seen = region(beas, "RegionGlaukosNorth");
 	CHECK(seen.governorName == "North");
 	CHECK(seen.playerGoverned);
@@ -305,6 +330,9 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 	CHECK(north.credit == std::vector<World::CreditLine>{line});
 	CHECK(seen.credit == north.credit);
 	CHECK_FALSE(seen.treasury.has_value());
+	CHECK_FALSE(seen.knowledge.has_value());
+	CHECK_FALSE(seen.facilities.has_value());
+	CHECK(seen.queue.empty());
 	CHECK_FALSE(seen.development.has_value());
 
 	// Open to founding, and an AI neighbour's, its figures the AI's alone, which the host sees.
@@ -314,9 +342,13 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 	CHECK_FALSE(east.playerGoverned);
 	CHECK(east.wageTaxBps == 1000);
 	CHECK_FALSE(east.treasury.has_value());
+	CHECK_FALSE(east.knowledge.has_value());
+	CHECK_FALSE(east.facilities.has_value());
 	CHECK(east.queue.empty());
 	const RegionView hostsEast = region(hosts, "RegionGlaukosEast");
 	CHECK(hostsEast.treasury == 1'000'000);
+	CHECK(hostsEast.knowledge.has_value());
+	CHECK(hostsEast.facilities.has_value());
 	REQUIRE(hostsEast.queue.size() == 1);
 	CHECK(hostsEast.queue[0].project.projectId == "ProjectBronzeMetallurgy");
 	CHECK(hostsEast.queue[0].stock.empty());

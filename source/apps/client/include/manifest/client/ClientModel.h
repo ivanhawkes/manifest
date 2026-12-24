@@ -888,9 +888,17 @@ class ClientModel
 		return m_trees;
 	}
 
-	void ChooseShip(std::string shipId)
+	// The trees shown, kShipTrees until others are asked for, or kRegionTrees: a region's, the first
+	// the player governs until one is chosen.
+	void ShowTreesOf(std::string kind)
 	{
-		m_treeShip = std::move(shipId);
+		m_treeKind = std::move(kind);
+	}
+
+	// The ship, or the region, of the trees shown.
+	void ChooseTree(std::string id)
+	{
+		(m_treeKind == kRegionTrees ? m_treeRegion : m_treeShip) = std::move(id);
 	}
 
 	void ChooseNode(std::string nodeId)
@@ -901,6 +909,11 @@ class ClientModel
 	// The next tier of the skill bought for the ship chosen, by the offer that sells it
 	// (Company::Upgrade): UnknownTarget for a skill none sells.
 	Command::Receipt FitSystem(std::string_view skillId);
+
+	// The project put at the back of the queue of the region chosen, or taken out of it
+	// (Procurement::Queue and CancelProject).
+	Command::Receipt QueueProject(const std::string &projectId);
+	Command::Receipt CancelProject(const std::string &projectId);
 
 	// The snapshot and the screen made from it again, and the last request's answer taken if it has
 	// come.
@@ -1331,9 +1344,12 @@ class ClientModel
 
 	// The skill trees' window, while it is shown.
 	void MakeTrees();
+	void MakeShipTrees(const Content::ContentSet &content);
+	void MakeRegionTrees(const Content::ContentSet &content);
 
-	// The ship whose tree is shown, null for a company with none.
+	// The ship whose tree is shown, null for a company with none, and the region, null for no regions.
 	const Query::ShipView *TreeShip() const;
+	const Query::RegionView *TreeRegion() const;
 
 	// The routes, made from the snapshot's trips.
 	void MakeRoutes();
@@ -1425,11 +1441,15 @@ class ClientModel
 	bool m_routesShown{false};
 
 	// The skill trees' window: whether it is shown, the ship and the node the player chose, the ships'
-	// tree placed once from the content, and what it shows.
+	// tree and the regions', by whether one can be restored, each placed once from the content, and
+	// what it shows.
 	bool m_treesShown{false};
+	std::string m_treeKind{kShipTrees};
 	std::string m_treeShip;
+	std::string m_treeRegion;
 	std::string m_treeNode;
 	std::optional<ShipTree> m_shipTree;
+	std::map<bool, RegionTree> m_regionTrees;
 	TreeScreen m_trees;
 	Query::TripQuotes m_quotes;
 	Query::Snapshot m_snapshot;

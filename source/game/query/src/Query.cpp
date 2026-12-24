@@ -160,6 +160,7 @@ Snapshot Observe(
 		}
 		if (const auto *pBorrowing = registry.try_get<const World::Borrowing>(entity))
 			view.credit = pBorrowing->lines;
+		view.restorable = identities.Restorable(identity.id);
 		std::string_view director;
 		if (!region.governorId.empty())
 		{
@@ -179,6 +180,8 @@ Snapshot Observe(
 			continue;
 		const entt::entity treasury = identities.Require(World::Kind::PublicAccount, identity.id);
 		view.treasury = registry.get<World::Account>(treasury).balance;
+		view.knowledge = registry.get<const World::Knowledge>(entity);
+		view.facilities = registry.get<const World::Facilities>(entity);
 		view.development = Copied(registry.try_get<World::Development>(entity));
 		for (const auto &[company, owner, debts] :
 		     registry.view<const World::Identity, const World::Debts>().each())

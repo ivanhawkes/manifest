@@ -2514,6 +2514,7 @@ TEST_CASE(
 
 	// Nothing there is ruined, so there is nothing to restore.
 	CHECK(hosted.QueueWork("ProjectRemediation") == Result::UnknownTarget);
+	CHECK_FALSE(hosted.services.identities.Restorable(kFrontierRegion));
 
 	// Two ranks of agriculture and three of irrigation, bought from its treasury alone, feed its
 	// people, more of them by then.
@@ -2544,7 +2545,9 @@ TEST_CASE("A colony on a ruined world stays short, and its remediation wins some
 
 	// In no economy till its port is built, it has nothing to raise.
 	CHECK(hosted.QueueWork("ProjectRemediation") == Result::UnknownTarget);
+	CHECK_FALSE(hosted.services.identities.Restorable(kFrontierRegion));
 	hosted.OpenPort();
+	CHECK(hosted.services.identities.Restorable(kFrontierRegion));
 	hosted.LiveFor(1);
 	const double output = hosted.Contents().tuning.remediation.output;
 	const auto made = [&]

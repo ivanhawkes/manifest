@@ -231,8 +231,16 @@ struct RegionView
 	// What companies lend it and are owed (L30), in the order first offered, every player's to see: a
 	// lender judges by it, and a buyer what stands against it.
 	std::vector<World::CreditLine> credit{};
+
+	// Whether it can be restored by a remediation (World::Identities::Restorable, L33).
+	bool restorable{false};
 	std::optional<std::int64_t> price{};
 	std::optional<std::int64_t> treasury{};
+
+	// What it knows, how well kept up, and its facilities, to its governor and the Administrator alone
+	// (D-205).
+	std::optional<World::Knowledge> knowledge{};
+	std::optional<World::Facilities> facilities{};
 
 	// Its projects in its queue's order, done and cancelled ones among them.
 	std::vector<ProjectView> queue{};
