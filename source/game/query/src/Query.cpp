@@ -241,6 +241,11 @@ Snapshot Observe(
 			    });
 	}
 	std::ranges::sort(snapshot.operations, {}, &OperationView::venueId);
+	for (const auto &[entity, identity, upgrades] :
+	     registry.view<const World::Identity, const World::Systems>().each())
+		if (identity.kind == World::Kind::Market)
+			snapshot.stations.push_back({identity.id, upgrades.fitted});
+	std::ranges::sort(snapshot.stations, {}, &StationView::venueId);
 	for (const auto &[entity, identity, booking] :
 	     registry.view<const World::Identity, const World::Booking>().each())
 		if (booking.Open() && std::ranges::binary_search(snapshot.operated, booking.venueId))

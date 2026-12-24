@@ -1140,13 +1140,16 @@ void ManifestConsole::RegisterCommands()
 	    2, 7, [this](Arguments arguments) { return CommandBooking(arguments); });
 	RegisterCommand(
 	    "port",
-	    "port sites|start|deliver|abandon|bid [principal] [operands]: the scenario's port sites, the "
-	    "port's cost and goods and each site's construction or, at a public port, its operation and "
-	    "your bids on it, from the snapshot (sites); or queues a company's start of a port on a site "
+	    "port sites|start|deliver|abandon|bid|upgrade [principal] [operands]: the scenario's port "
+	    "sites, the port's cost and goods and each site's construction or, at a public port, its "
+	    "operation and your bids on it, and its station's upgrades, from the snapshot (sites); or "
+	    "queues a company's start of a port on a site "
 	    "(start <site> <company>), the delivery of its goods from a ship docked at a venue serving "
 	    "the site's region (deliver <site> <ship>), its abandoning (abandon <site>) or a company's "
 	    "sealed bid for a public port's operation, the share of its takings in basis points it would "
-	    "pay the region (bid <site> <company> <share>); the principal only when not connected",
+	    "pay the region (bid <site> <company> <share>), or its operator's purchase of a tier of a "
+	    "station's offer with goods their company holds there (upgrade <venue> <offer> <tier>); the "
+	    "principal only when not connected",
 	    1, 5, [this](Arguments arguments) { return CommandPort(arguments); });
 	RegisterCommand(
 	    "concession",
@@ -2487,8 +2490,17 @@ std::string ManifestConsole::CommandPort(Arguments arguments)
 		    Company::kBidOperation,
 		    Company::BidOperation{o[0], o[1], ParseCount(o, 2, 0, 0, kMostShareBps)});
 	}
+	if (verb == "upgrade")
+	{
+		constexpr std::array<std::string_view, 3> kNames{"venue", "offer", "tier"};
+		const Arguments o = operands(kNames);
+		return queue(
+		    Company::kUpgradeStation,
+		    Company::UpgradeStation{
+		        o[0], o[1], ParseCount(o, 2, 0, 1, std::numeric_limits<unsigned>::max())});
+	}
 	throw std::runtime_error{
-	    std::format("expected sites, start, deliver, abandon or bid, got '{}'", verb)};
+	    std::format("expected sites, start, deliver, abandon, bid or upgrade, got '{}'", verb)};
 }
 
 
@@ -2514,7 +2526,13 @@ std::string ManifestConsole::Ports(const std::string &principalId)
 		const auto view = std::ranges::find(snapshot.ports, venue.venueId, &Query::PortView::venueId);
 		const auto operation =
 		    std::ranges::find(snapshot.operations, venue.venueId, &Query::OperationView::venueId);
-		text += std::format("\n  {}, {}'s site: ", venue.venueId, venue.site);
+		text += std::format("\n  {}, {}'s site", venue.venueId, venue.site);
+		if (const auto station =
+		        std::ranges::find(snapshot.stations, venue.venueId, &Query::StationView::venueId);
+		    station != snapshot.stations.end())
+			for (const World::Fitting &upgrade : station->upgrades)
+				text += std::format(", {} {}", upgrade.skillId, upgrade.tier);
+		text += ": ";
 		if (operation != snapshot.operations.end())
 		{
 			text += Describe(operation->operation);

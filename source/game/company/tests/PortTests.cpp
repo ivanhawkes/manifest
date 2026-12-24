@@ -714,6 +714,39 @@ World::Operation *Operation(Hosted &hosted, std::string_view venueId = kNorth)
 }
 
 
+std::vector<World::Fitting> Upgrades(Hosted &hosted, std::string_view venueId)
+{
+	const auto *pUpgrades = hosted.world.Registry().try_get<World::Systems>(hosted.Market(venueId));
+	return pUpgrades ? pUpgrades->fitted : std::vector<World::Fitting>{};
+}
+
+
+Result Upgrade(
+    Hosted &hosted, const Actor &actor, std::string_view venueId, const std::string &offerId,
+    std::uint32_t tier = 1)
+{
+	return hosted.Run(
+	    actor, Company::kUpgradeStation, Company::UpgradeStation{std::string{venueId}, offerId, tier});
+}
+
+
+// Fixture bootstrap: the company holds, at the venue, a tier's goods of the station's offer and nothing
+// else anywhere.
+void Stocked(
+    Hosted &hosted, const std::string &companyId, std::string_view venueId, std::string_view offerId)
+{
+	const auto &offers = hosted.services.fleet.Content().offers;
+	const auto offer = std::ranges::find(offers, offerId, &Manifest::Content::OfferDefinition::offerId);
+	REQUIRE(offer != offers.end());
+	std::vector<World::Holding> &holdings =
+	    hosted.world.Registry().get<World::Stock>(hosted.Find(Kind::Company, companyId)).holdings;
+	holdings.clear();
+	for (const Manifest::Content::ItemTotes &good : offer->goods)
+		holdings.push_back({std::string{venueId}, good.itemId, good.totes, 0});
+	std::ranges::sort(holdings, {}, World::KeyOf);
+}
+
+
 std::int64_t &Funds(Hosted &hosted, Kind kind, std::string_view id)
 {
 	return hosted.world.Registry().get<World::Account>(hosted.Find(kind, std::string{id})).balance;
@@ -1240,6 +1273,172 @@ TEST_CASE("A private port's takings are its company's as each day ends, passed o
 	hosted.PassTo(dayEnd + hosted.DaySteps());
 	const std::vector<World::Activity> raised = Stepped(hosted);
 	CHECK(std::ranges::find(raised, "port-takings", &World::Activity::what) == raised.end());
+}
+
+
+TEST_CASE("A port's owner who governs nothing upgrades its station with goods from its warehouse there")
+{
+	Hosted hosted;
+	hosted.StartWorking(kWest);
+
+	// Bea governs the region, and the port is Ada's company's.
+	REQUIRE(
+	    hosted.Run(
+	        kBea, Company::kBuy,
+	        Company::Buy{"RegionGlaukosWest", "Company2", std::numeric_limits<std::int64_t>::max()}) ==
+	    Result::Succeeded);
+	const Company::UpgradeStation lines{std::string{kWest}, "OfferOutfittingLines", 1};
+	CHECK(hosted.Run(kAda, Company::kUpgradeStation, lines) == Result::NotAuthorised);
+	RunUntil(
+	    hosted, [&] { return hosted.Construction(kWest)->phase == PortPhase::Built; },
+	    hosted.Tuning().workDays + 1);
+	CHECK(Upgrades(hosted, kWest).empty());
+
+	// Refused, writing nothing.
+	CHECK(
+	    hosted.Run(
+	        kAda, Company::kUpgradeStation,
+	        Company::UpgradeStation{"VenueNowhere", "OfferOutfittingLines", 1}) ==
+	    Result::UnknownTarget);
+	CHECK(Upgrade(hosted, kAda, kWest, "OfferNothing") == Result::UnknownTarget);
+	CHECK(Upgrade(hosted, kAda, kWest, "OfferCargoHolds") == Result::UnknownTarget);
+	CHECK(Upgrade(hosted, kBea, kWest, "OfferOutfittingLines") == Result::NotAuthorised);
+	CHECK(Upgrade(hosted, kAda, kJorvik, "OfferWarehousing") == Result::NotAuthorised);
+	CHECK(Upgrade(hosted, kAda, kWest, "OfferOutfittingLines", 0) == Result::InvalidQuantity);
+	CHECK(Upgrade(hosted, kAda, kWest, "OfferOutfittingLines", 2) == Result::NotFittable);
+	CHECK(Upgrade(hosted, kAda, kWest, "OfferDryDock") == Result::NotFittable);
+	CHECK(Upgrade(hosted, kAda, kWest, "OfferOutfittingLines") == Result::InsufficientStock);
+
+	// A tote short of one good, one of it being reserved: all the goods stay.
+	Stocked(hosted, "Company1", kWest, "OfferOutfittingLines");
+	World::Holding &steel = *std::ranges::find(
+	    hosted.world.Registry().get<World::Stock>(hosted.Find(Kind::Company, "Company1")).holdings,
+	    "ItemSteel", &World::Holding::itemId);
+	const std::uint64_t needed = steel.available;
+	steel.available = needed - 1;
+	steel.reserved = 1;
+	CHECK(Upgrade(hosted, kAda, kWest, "OfferOutfittingLines") == Result::InsufficientStock);
+	CHECK(hosted.Held("Company1", kWest, "ItemSteel") == needed - 1);
+	CHECK(hosted.Held("Company1", kWest, "ItemMachinery") > 0);
+	CHECK(Upgrades(hosted, kWest).empty());
+
+	// Fitted, the goods are used up, what is over staying, and no credits move. Loaded with the request
+	// pending, it is fitted once, and the retry is answered from the ledger.
+	steel.available = needed + 1;
+	steel.reserved = 0;
+	const std::int64_t before = hosted.Balance("Company1");
+	const auto submitted = hosted.services.requests.Submit(
+	    hosted.world, kAda, Company::kUpgradeStation, Company::kVersion, lines);
+	const std::vector<std::byte> pending = hosted.world.Save();
+	const std::vector<World::Activity> raised = Stepped(hosted);
+	CHECK(hosted.services.requests.Outcome(kAda, submitted.sequence)->result == Result::Succeeded);
+	CHECK(CreditsOf(raised, "station-fitting") == 0);
+	CHECK(Upgrades(hosted, kWest) == std::vector<World::Fitting>{{"SkillYardOutfitting", 1}});
+	CHECK(hosted.Held("Company1", kWest, "ItemSteel") == 1);
+	CHECK(hosted.Held("Company1", kWest, "ItemMachinery") == 0);
+	CHECK(hosted.Balance("Company1") == before);
+	Hosted retried;
+	retried.world.Load(pending);
+	retried.Step();
+	CHECK(retried.world.StateHash() == hosted.world.StateHash());
+	const Receipt again = retried.services.requests.Admit(
+	    retried.world, kAda, submitted.sequence, std::string{Company::kUpgradeStation},
+	    Company::kVersion,
+	    Jettison::Serialise::BinaryArchive::Write(
+	        lines, Jettison::Serialise::FormatVersion{Company::kVersion}));
+	CHECK(again.status == Receipt::Status::Completed);
+	CHECK(again.result == Result::Succeeded);
+	CHECK(Upgrade(hosted, kAda, kWest, "OfferOutfittingLines") == Result::AlreadyFitted);
+
+	// What it opens, each tier at its goods.
+	for (const std::uint32_t tier : {1U, 2U, 3U})
+	{
+		Stocked(hosted, "Company1", kWest, "OfferWarehousing");
+		CHECK(Upgrade(hosted, kAda, kWest, "OfferWarehousing", tier) == Result::Succeeded);
+	}
+	CHECK(Upgrade(hosted, kAda, kWest, "OfferWarehousing", 4) == Result::NotFittable);
+	CHECK(
+	    Upgrades(hosted, kWest) ==
+	    std::vector<World::Fitting>{{"SkillYardOutfitting", 1}, {"SkillYardWarehousing", 3}});
+
+	// Saved, loaded and stepped or passed over a day alike.
+	Hosted stepped;
+	stepped.world.Load(hosted.world.Save());
+	CHECK(Upgrades(stepped, kWest) == Upgrades(hosted, kWest));
+	const std::uint64_t until = hosted.world.Clock().Step() + hosted.DaySteps();
+	hosted.PassTo(until);
+	while (stepped.world.Clock().Step() < until)
+		stepped.Step();
+	CHECK(stepped.world.StateHash() == hosted.world.StateHash());
+
+	// Every player sees them, and a station that has none is in no view.
+	const Manifest::Query::Snapshot seen =
+	    Manifest::Query::Observe(hosted.world, hosted.services.identities, kBea);
+	const auto view = std::ranges::find(seen.stations, kWest, &Manifest::Query::StationView::venueId);
+	REQUIRE(view != seen.stations.end());
+	CHECK(view->upgrades == Upgrades(hosted, kWest));
+	CHECK(
+	    std::ranges::find(seen.stations, kNorth, &Manifest::Query::StationView::venueId) ==
+	    seen.stations.end());
+}
+
+
+TEST_CASE(
+    "A contractor's upgrades stay with the public port as its operation ends, for who runs it next")
+{
+	Hosted hosted;
+	const std::uint64_t awarded = Awarded(hosted, 5000);
+	Stocked(hosted, "Company1", kNorth, "OfferOutfittingLines");
+	Stocked(hosted, "Company2", kNorth, "OfferOutfittingLines");
+
+	// During the term the port is its contractor's to upgrade, and not its region's governor's.
+	CHECK(Upgrade(hosted, kAda, kNorth, "OfferOutfittingLines") == Result::NotAuthorised);
+	REQUIRE(Upgrade(hosted, kBea, kNorth, "OfferOutfittingLines") == Result::Succeeded);
+	SUBCASE("In default mid-term")
+	{
+		const std::uint64_t day = hosted.DaySteps();
+		Till(hosted) = kTakings;
+		hosted.PassTo(awarded + day);
+		hosted.Step();
+		hosted.Balance("Company2") = 0;
+		hosted.PassTo(awarded + 2 * day);
+		hosted.Step();
+	}
+	SUBCASE("At the end of its term")
+	{
+		hosted.PassTo(Operation(hosted)->termEnd);
+		hosted.Step();
+	}
+	REQUIRE(Operation(hosted)->companyId.empty());
+	CHECK(Upgrades(hosted, kNorth) == std::vector<World::Fitting>{{"SkillYardOutfitting", 1}});
+
+	// The former contractor's goods there are still its own, and buy the port nothing.
+	Stocked(hosted, "Company2", kNorth, "OfferRefitDocks");
+	Stocked(hosted, "Company1", kNorth, "OfferRefitDocks");
+	CHECK(Upgrade(hosted, kBea, kNorth, "OfferRefitDocks") == Result::NotAuthorised);
+	CHECK(Upgrade(hosted, kAda, kNorth, "OfferOutfittingLines") == Result::AlreadyFitted);
+	CHECK(Upgrade(hosted, kAda, kNorth, "OfferRefitDocks") == Result::Succeeded);
+	CHECK(
+	    Upgrades(hosted, kNorth) ==
+	    std::vector<World::Fitting>{{"SkillYardOutfitting", 1}, {"SkillYardRefitDocks", 1}});
+	CHECK(hosted.Held("Company2", kNorth, "ItemSteel") > 0);
+}
+
+
+TEST_CASE("A save whose station has upgrades it may not hold does not load")
+{
+	Hosted hosted;
+	const auto refused = [&](std::vector<World::Fitting> upgrades)
+	{
+		hosted.world.Registry().emplace_or_replace<World::Systems>(
+		    hosted.Market(kJorvik), std::move(upgrades));
+		Hosted loaded;
+		CHECK_THROWS(loaded.world.Load(hosted.world.Save()));
+	};
+	refused({{"SkillShipCargoHolds", 1}});
+	refused({{"SkillYardNothing", 1}});
+	refused({{"SkillYardDrydock", 1}});
+	refused({{"SkillYardOutfitting", 9}});
 }
 
 

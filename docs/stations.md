@@ -415,8 +415,27 @@ guesses):
 | `OfferDryDock` | `SkillYardDrydock`, on Outfitting Lines | 150 steel, 40 machinery, 10 robots | 1 |
 | `OfferWarehousing` | `SkillYardWarehousing`, on Outfitting Lines | 60 steel, 5 machinery | 3 |
 
+`Manifest.Company.UpgradeStation` (`Company::UpgradeStation{venueId, offerId, tier}`) buys one, sent by the
+principal who directs the venue's operator, as `SetFees` is: a private port's owner, whoever governs its region; a
+public port's contractor for its term; its region's governor between terms. No player directs the scenarios' own
+operators, and the AI buys none. There is no order to fill a part at a time: the goods wait as the sender's
+company's own holding at the venue, unloaded there like any others, and one request takes all of a tier's, unreserved
+ones alone, and uses them up. It moves no credits. Checked in order, writing nothing when refused:
+
+| Result | When |
+| --- | --- |
+| `UnknownTarget` | No such venue, or no such offer of a station's |
+| `NotAuthorised` | The sender does not direct its operator, a port site not yet built having none, or has no company |
+| `InvalidQuantity` | Tier 0 |
+| `AlreadyFitted` | The station has the tier: a request repeated pays nothing |
+| `NotFittable` | Not the next tier, past the offer's, or without what the skill requires |
+| `InsufficientStock` | The company holds too little of a good there |
+
+A contractor that defaults or whose term ends leaves its upgrades to the region, and its goods in the warehouse stay
+its own. Every player sees every station's upgrades (`Snapshot::stations`); a station with none is not listed.
+
 What a station may hold is one rule, `Content::StationFits`: yard skills of the game mode, each once, within its
-`maxTiers` and with what it requires held too. Modular Hull Production is not for sale.
+`maxTiers` and with what it requires held too. A scenario's venues, a purchase and a save are all held to it. Modular Hull Production is not for sale.
 
 ### Arrears and seizure
 
@@ -474,7 +493,7 @@ floor covers them ([policies](policies.md) owns the floor and the estimate).
 
 ### Saves and the snapshot
 
-`LifeSupport`, the hold's opened totes, `Fees`, `Pricing`, `Arrears`, `Paid`, `Booking`, `Terms`,
+`LifeSupport`, the hold's opened totes, `Fees`, `Pricing`, a station's [upgrades](#station-upgrades), `Arrears`, `Paid`, `Booking`, `Terms`,
 a port site's `Construction`, with the goods delivered to it, and a public port's `Operation`, with its
 bids, are saved with the
 [hosted world](glossary.md#hosted-world) ([world](world.md),
@@ -488,7 +507,7 @@ company, ending before it starts, holding credits below 0 or once built, begun o
 goods other than while it gathers them, and a public port's operation on a market with a construction, of
 an operator or bidder the world does not hold, with bids out of company order, of a share outside 1 to
 10,000 or with no tender open, tendered while it is run, or with an operator's terms when none runs it or
-a term that ends before it starts.
+a term that ends before it starts, and upgrades no station may hold.
 
 A player's snapshot (`Query::ShipView`) carries each of their ships' `lifeSupport` and
 `opened` totes. Each venue they know, the venues they hold a [market report](glossary.md#report-market)

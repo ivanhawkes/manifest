@@ -289,6 +289,15 @@ struct OperationView
 	bool operator==(const OperationView &) const = default;
 };
 
+// A station's upgrades as every player sees them (L115, D-206): its venue and what is fitted, by skill.
+struct StationView
+{
+	std::string venueId;
+	std::vector<World::Fitting> upgrades;
+
+	bool operator==(const StationView &) const = default;
+};
+
 // A ship's booking at a venue the actor operates (L04), other companies' among them, which the venue's
 // owner sees to run it: the ship and its booking, open ones only.
 struct BookingView
@@ -413,6 +422,9 @@ struct Snapshot
 	// operated, by venue, then ship.
 	std::vector<OperationView> operations{};
 	std::vector<BookingView> bookings{};
+
+	// Every station with upgrades, by venue ID (L115).
+	std::vector<StationView> stations{};
 
 	// The world's running clock (L06), in milliseconds; every region with deposits, by ID; and every
 	// extraction project, by ID.

@@ -1582,11 +1582,18 @@ TEST_CASE("Manifest console: the port sites in view, and a company's start, deli
 	for (const std::string command :
 	     {"port bid", "port bid Ada VenueGlaukosNorthPort Company1",
 	      "port bid Ada VenueGlaukosNorthPort Company1 x",
-	      "port bid Ada VenueGlaukosNorthPort Company1 10001"})
+	      "port bid Ada VenueGlaukosNorthPort Company1 10001",
+	      "port upgrade Ada VenueJorvik OfferWarehousing",
+	      "port upgrade Ada VenueJorvik OfferWarehousing 0"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
 	}
+
+	// The AI runs Jorvik's operator, so no principal upgrades its station.
+	Execute(session, "port upgrade Ada VenueJorvik OfferWarehousing 1");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.UpgradeStation: NotAuthorised");
 
 	// No public port is tendered, so a bid is refused as the world refuses it.
 	Execute(session, "port bid Ada VenueGlaukosNorthPort Company1 5000");

@@ -127,6 +127,9 @@ void RegisterTypes()
 		RegisterType<Query::OperationView>("Manifest.Query.OperationView")
 		    .Field<&Query::OperationView::venueId>("venueId", kSaved)
 		    .Field<&Query::OperationView::operation>("operation", kSaved);
+		RegisterType<Query::StationView>("Manifest.Query.StationView")
+		    .Field<&Query::StationView::venueId>("venueId", kSaved)
+		    .Field<&Query::StationView::upgrades>("upgrades", kSaved);
 		RegisterType<Query::BookingView>("Manifest.Query.BookingView")
 		    .Field<&Query::BookingView::shipId>("shipId", kSaved)
 		    .Field<&Query::BookingView::booking>("booking", kSaved);
@@ -187,6 +190,7 @@ void RegisterTypes()
 		    .Field<&Query::Snapshot::ports>("ports", kSaved)
 		    .Field<&Query::Snapshot::operations>("operations", kSaved)
 		    .Field<&Query::Snapshot::bookings>("bookings", kSaved)
+		    .Field<&Query::Snapshot::stations>("stations", kSaved)
 		    .Field<&Query::Snapshot::running>("running", kSaved)
 		    .Field<&Query::Snapshot::deposits>("deposits", kSaved)
 		    .Field<&Query::Snapshot::extractions>("extractions", kSaved)

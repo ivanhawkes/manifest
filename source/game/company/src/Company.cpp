@@ -1249,6 +1249,27 @@ Result RefuelSet(SimWorld &world, const Rules &rules, const Actor &actor, const 
 }
 
 
+// What is fitted once the offer's tier is, the next above the one fitted and at most the offer's; why
+// not, otherwise.
+std::variant<Result, World::Systems> NextTier(
+    const World::Systems *pSystems, const Content::OfferDefinition &offer, std::uint32_t tier)
+{
+	if (tier == 0)
+		return Result::InvalidQuantity;
+	World::Systems systems = pSystems ? *pSystems : World::Systems{};
+	auto at = std::ranges::lower_bound(systems.fitted, offer.skillId, {}, &World::Fitting::skillId);
+	if (at == systems.fitted.end() || at->skillId != offer.skillId)
+		at = systems.fitted.insert(at, {offer.skillId, 0});
+	const auto fitted = static_cast<std::uint32_t>(at->tier);
+	if (tier <= fitted)
+		return Result::AlreadyFitted;
+	if (tier != fitted + 1 || tier > static_cast<std::uint32_t>(offer.maxTier))
+		return Result::NotFittable;
+	at->tier = static_cast<int>(tier);
+	return systems;
+}
+
+
 Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const Upgrade &upgrade)
 {
 	entt::registry &registry = world.Registry();
@@ -1264,30 +1285,11 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 		return Result::NotDocked;
 	if (World::SettingOut(registry, shipEntity))
 		return Result::Travelling;
-	if (upgrade.tier == 0)
-		return Result::InvalidQuantity;
-
 	const Content::OfferDefinition &terms = *offer->second;
-	const Core::SkillNode &skill = *rules.skills.at(terms.skillId);
-	const World::Systems *pSystems = registry.try_get<World::Systems>(shipEntity);
-	World::Systems systems = pSystems ? *pSystems : World::Systems{};
-	const auto tierOf = [&systems](std::string_view skillId)
-	{
-		const auto fitted = std::ranges::find(systems.fitted, skillId, &World::Fitting::skillId);
-		return fitted == systems.fitted.end() ? 0 : fitted->tier;
-	};
-	const auto fitted = static_cast<std::uint32_t>(tierOf(skill.skillId));
-	if (upgrade.tier <= fitted)
-		return Result::AlreadyFitted;
-	if (upgrade.tier != fitted + 1 || upgrade.tier > static_cast<std::uint32_t>(terms.maxTier))
-		return Result::NotFittable;
-
-	const auto at =
-	    std::ranges::lower_bound(systems.fitted, skill.skillId, {}, &World::Fitting::skillId);
-	if (at != systems.fitted.end() && at->skillId == skill.skillId)
-		at->tier = static_cast<int>(upgrade.tier);
-	else
-		systems.fitted.insert(at, {skill.skillId, static_cast<int>(upgrade.tier)});
+	auto next = NextTier(registry.try_get<World::Systems>(shipEntity), terms, upgrade.tier);
+	if (const Result *refused = std::get_if<Result>(&next))
+		return *refused;
+	World::Systems &systems = std::get<World::Systems>(next);
 	const auto hull = rules.hulls.find(ship.hullId);
 	if (hull == rules.hulls.end() || !Fits(rules, *hull->second, systems))
 		return Result::NotFittable;
@@ -1431,6 +1433,76 @@ void BreatheSkip(entt::registry &registry, const Rules &rules, double step, std:
 }
 
 
+// Whether the actor directs the organisation that operates the broker's venue: no one does an AI's, nor
+// a port site's, which has none.
+bool Operates(
+    const entt::registry &registry, const Rules &rules, const Actor &actor, entt::entity broker)
+{
+	const entt::entity organisation =
+	    rules.identities.Find(Kind::Organisation, registry.get<const World::Broker>(broker).operatorId);
+	if (organisation == entt::null)
+		return false;
+	const std::string &director = registry.get<const World::Organisation>(organisation).principalId;
+	return !director.empty() && director == actor.id;
+}
+
+
+// Whether a station of the content may hold the upgrades (Content::StationFits).
+bool StationFits(const Rules &rules, const World::Systems &systems)
+{
+	std::vector<Content::SkillRank> upgrades;
+	for (const World::Fitting &fitting : systems.fitted)
+		upgrades.push_back({fitting.skillId, fitting.tier});
+	return Content::StationFits(rules.content.gameMode.skills, upgrades);
+}
+
+
+// UpgradeStation, checked before it writes.
+Result StationUpgraded(
+    SimWorld &world, const Rules &rules, const Actor &actor, const UpgradeStation &upgrade)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity broker = rules.identities.Find(Kind::Broker, upgrade.venueId);
+	const entt::entity market = rules.identities.Find(Kind::Market, upgrade.venueId);
+	const auto offer = rules.offers.find(upgrade.offerId);
+	if (broker == entt::null || market == entt::null || offer == rules.offers.end() ||
+	    offer->second->target != Content::OfferTarget::Station)
+		return Result::UnknownTarget;
+	const entt::entity company = CompanyOf(registry, actor);
+	if (company == entt::null || !Operates(registry, rules, actor, broker))
+		return Result::NotAuthorised;
+	const Content::OfferDefinition &terms = *offer->second;
+	auto next = NextTier(registry.try_get<World::Systems>(market), terms, upgrade.tier);
+	if (const Result *refused = std::get_if<Result>(&next))
+		return *refused;
+	World::Systems &systems = std::get<World::Systems>(next);
+	if (!StationFits(rules, systems))
+		return Result::NotFittable;
+	std::vector<World::Holding> &holdings = registry.get<World::Stock>(company).holdings;
+	for (const Content::ItemTotes &good : terms.goods)
+		if (const World::Holding *pHeld = World::Find(holdings, upgrade.venueId, good.itemId);
+		    pHeld == nullptr || pHeld->available < good.totes)
+			return Result::InsufficientStock;
+
+	for (const Content::ItemTotes &good : terms.goods)
+	{
+		const World::HoldingKey key{upgrade.venueId, good.itemId};
+		const auto held = std::ranges::lower_bound(holdings, key, {}, World::KeyOf);
+		held->available -= good.totes;
+		if (held->available == 0 && held->reserved == 0)
+			holdings.erase(held);
+		world.Events().Emit(Trade::Consumed{good.itemId, good.totes, upgrade.venueId});
+	}
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "station-fitting",
+	        .companyId = registry.get<World::Identity>(company).id,
+	        .placeId = upgrade.venueId});
+	registry.emplace_or_replace<World::Systems>(market, std::move(systems));
+	return Result::Succeeded;
+}
+
+
 // SetFees, from the principal directing the venue's operator, checked before it writes.
 Result FeesSet(SimWorld &world, const Rules &rules, const Actor &actor, const SetFees &set)
 {
@@ -1439,12 +1511,7 @@ Result FeesSet(SimWorld &world, const Rules &rules, const Actor &actor, const Se
 	const entt::entity market = rules.identities.Find(Kind::Market, set.venueId);
 	if (broker == entt::null || market == entt::null)
 		return Result::UnknownTarget;
-	const entt::entity organisation =
-	    rules.identities.Find(Kind::Organisation, registry.get<const World::Broker>(broker).operatorId);
-	if (organisation == entt::null)
-		return Result::NotAuthorised;
-	const std::string &director = registry.get<const World::Organisation>(organisation).principalId;
-	if (director.empty() || director != actor.id)
+	if (!Operates(registry, rules, actor, broker))
 		return Result::NotAuthorised;
 	World::Fees &posted = registry.get<World::Fees>(market);
 	const World::Fees &fees = set.fees;
@@ -1698,8 +1765,9 @@ std::uint64_t BerthNext(const SimWorld &world, const Rules &rules)
 
 
 // What a save says of companies that the content would not have: a market without the fees of every pad
-// class or past the highest arrears rate, a claim of a grant the scenario has not, or tanks and
-// cartridges a ship's hull has not or more in them; none for a save it bears out.
+// class or past the highest arrears rate or with upgrades no station may hold, a claim of a grant the
+// scenario has not, or tanks and cartridges a ship's hull has not or more in them; none for a save it
+// bears out.
 std::optional<std::string> Unauthored(const Rules &rules, const entt::registry &loaded)
 {
 	const Content::ChargesTuning &charges = rules.content.tuning.charges;
@@ -1716,6 +1784,9 @@ std::optional<std::string> Unauthored(const Rules &rules, const entt::registry &
 		        &Content::ClassChargesTuning::padClass) ||
 		    pFees->arrearsRateBps > charges.maxArrearsRateBps)
 			return "a venue's fees are not of every pad class, or past the highest arrears rate";
+		if (const auto *pUpgrades = loaded.try_get<const World::Systems>(entity);
+		    pUpgrades != nullptr && !StationFits(rules, *pUpgrades))
+			return std::format("the station '{}' has upgrades it may not hold", identity.id);
 	}
 	for (const auto [entity, claims] : loaded.view<const World::Claims>().each())
 		for (const std::string &grant : claims.grants)
@@ -1827,6 +1898,10 @@ void RegisterTypes()
 		    .Field<&Upgrade::shipId>("shipId", kSaved)
 		    .Field<&Upgrade::offerId>("offerId", kSaved)
 		    .Field<&Upgrade::tier>("tier", kSaved);
+		RegisterType<UpgradeStation>("Manifest.Company.UpgradeStation")
+		    .Field<&UpgradeStation::venueId>("venueId", kSaved)
+		    .Field<&UpgradeStation::offerId>("offerId", kSaved)
+		    .Field<&UpgradeStation::tier>("tier", kSaved);
 		RegisterType<SetFees>("Manifest.Company.SetFees")
 		    .Field<&SetFees::venueId>("venueId", kSaved)
 		    .Field<&SetFees::fees>("fees", kSaved);
@@ -2038,6 +2113,10 @@ void RegisterCommands(
 	    std::string{kSetRefuel}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetRefuel &set)
 	    { return RefuelSet(target, *rules, actor, set); });
+	requests.Register<UpgradeStation>(
+	    std::string{kUpgradeStation}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const UpgradeStation &upgrade)
+	    { return StationUpgraded(target, *rules, actor, upgrade); });
 	requests.Register<SetFees>(
 	    std::string{kSetFees}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetFees &set)

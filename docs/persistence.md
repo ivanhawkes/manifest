@@ -380,6 +380,7 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `strike`, `strike-ended` | A region `place`'s workers [strike](economy.md#wages-forced-up), with no company, and the `seconds` the strike lasts; and it ends, on its last step. |
 | `influence` | [Influence](governance.md#corruption-and-influence) paid with a bid on a tender of the region `place`. |
 | `lobby`, `lobby-ended`, `lobby-resisted` | A company's [lobby](governance.md#lobbying-a-government) of the region `place`'s government: its price in `credits`, and its end, by its term or a player's government, or early by its people's resistance. |
+| `station-fitting` | A tier of an upgrade fitted to the station `place` by its operator's company, its goods in the day's `consumed` lines ([stations: station upgrades](stations.md#station-upgrades)). |
 | `start`, `ship`, `fitting`, `licence`, `founding` | A new company's credits, and what it spends on a claimed ship, a ship's systems, a licence or a polity. |
 | `produced`, `consumed` | Each game day's totes by venue and item, as the day ends. Goods used from a ship's hold have no `place`. |
 

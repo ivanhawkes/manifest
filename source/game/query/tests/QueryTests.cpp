@@ -95,6 +95,7 @@ TEST_CASE("A player sees their own company as it was at the completed step, and 
 	loaded.markets.clear();
 	loaded.regions.clear();
 	const auto names = std::exchange(loaded.names, {});
+	loaded.stations.clear();
 	CHECK(
 	    loaded == Snapshot{
 	                  2,

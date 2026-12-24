@@ -103,6 +103,21 @@ struct Upgrade
 	std::uint32_t tier{0};
 };
 
+// The command by which the principal directing a venue's operator organisation, as SetFees tests it,
+// fits a tier of a station's offer (Content::OfferDefinition) to its station (L115, D-206), its goods
+// taken all at once from what the sender's company holds at the venue, unreserved, and used up. The
+// upgrade is the station's (World::Systems on its market), whoever operates it next. It checks before
+// it writes: the venue and the offer (UnknownTarget), that the sender directs its operator and has a
+// company (NotAuthorised), a tier above 0 (InvalidQuantity), not fitted already (AlreadyFitted), the
+// next tier, at most the offer's, with every prerequisite fitted (NotFittable), and the goods
+// (InsufficientStock).
+struct UpgradeStation
+{
+	std::string venueId;
+	std::string offerId;
+	std::uint32_t tier{0};
+};
+
 // The command by which the principal directing a venue's operator organisation (World::Broker's
 // operatorId, Organisation::principalId) posts its venue's whole World::Fees (D-100), charged from the
 // next charge: a docking fee paid and an hour charged stay as they were. It checks before it writes:
@@ -540,6 +555,7 @@ inline constexpr std::string_view kRefill = "Manifest.Company.Refill";
 inline constexpr std::string_view kReplace = "Manifest.Company.Replace";
 inline constexpr std::string_view kExchange = "Manifest.Company.Exchange";
 inline constexpr std::string_view kUpgrade = "Manifest.Company.Upgrade";
+inline constexpr std::string_view kUpgradeStation = "Manifest.Company.UpgradeStation";
 inline constexpr std::string_view kSetFees = "Manifest.Company.SetFees";
 inline constexpr std::string_view kSetRefuel = "Manifest.Company.SetRefuel";
 inline constexpr std::string_view kStartPort = "Manifest.Company.StartPort";
