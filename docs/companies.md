@@ -101,6 +101,7 @@ an [upgrade's](#upgrades) is and moved by no share of upgrades, the share into t
 
 | Hull | At a 5% share | At 20%, its list price | At 35% |
 | --- | --- | --- | --- |
+| `HullCompactSingle` | 29,750 | 35,000 | 40,250 |
 | `HullLoneTraderStarter` | 51,000 | 60,000 | 69,000 |
 | `HullFreighterMedium` | 340,000 | 400,000 | 460,000 |
 | `HullPulseCarrier` | 5,100,000 | 6,000,000 | 6,900,000 |
@@ -409,7 +410,7 @@ chosen is left out, not guessed.
 | Hull | Hold | Notes |
 | --- | --- | --- |
 | `HullLoneTraderStarter` | 160 totes | The starter: one occupant, three 10 kg cylinders of oxygen, one cartridge, 4 t of tanks, a 12.5 kg magazine, 20 t; slots for cargo holds, fuel bunkers, life support and an algae recycler. |
-| `HullCompactSingle` | 32 totes | One occupant in a truck-cab cabin ([D-044](decision-ledger.md#d-044)) and two standard oxygen tanks; its scrubber, fittings and purpose are open. |
+| `HullCompactSingle` | 32 totes | A personal shuttle ([ships plan](ships-plan.md#the-compact-ship)): one occupant, two standard oxygen tanks and four cartridges for 120 days, 1.5 t of tanks, a 12.5 kg magazine, 8 t, on a shuttle's pad; slots for fuel bunkers, life support and an algae recycler, and none for cargo holds. |
 | `HullTraderLongHaul` | 7,200 totes | The hull the full ship skill tree is balanced against, six crew and two standard oxygen tanks; no scenario starts a player in it or sells its tiers. |
 | `HullFreighterMedium` | 4,000 totes | A 2,500 t freighter on the hauler fusion drive, four crew, two standard oxygen tanks; the trading scenario grants one ([Hull grants](#hull-grants)). |
 | `HullPulseCarrier` | 160,000 totes | A 12,000 t bulk carrier on the pulse drive, twelve crew, six standard oxygen tanks, a 25,000-unit magazine and no reaction mass tanks; on a cruiser pad, so it docks only at a dry dock ([ships plan](ships-plan.md#the-pulse-carrier)). |
@@ -499,7 +500,6 @@ hull take it, list the skill's effect in the hull's `fitableEffects`.
   alone; the rest trade by their policies.
 - No command refits or removes a system but with its whole ship, and a system adds no mass.
 - Only tier 1 of two systems is on sale; the long-haul trader's tiers are not offered.
-- The compact ship's purpose, price and scrubber are open ([L119](kanban/01-to-do/ships-and-drives/p9-ft-l119-the-compact-ships-role-and-price.md), [ships plan](ships-plan.md)).
 
 ## Decisions
 

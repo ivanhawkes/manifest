@@ -558,7 +558,7 @@ owner's to see (`Snapshot::bookings`). The graphical client's owners' screens ar
   [what its station starts with](#station-upgrades), none at a site.
 - **Hulls** (`data/ships/hulls.yaml`) author `occupants`, `oxygenBank` (a tank type of
   `data/ships/oxygen-tanks.yaml` and an endurance above 0, at most 64 tanks) and
-  `scrubberCartridges`. A value left out is open, not 0: the compact hull authors no cartridges.
+  `scrubberCartridges`. A value left out is open, not 0: the long-haul trader authors no cartridges.
 - **Tuning** (`data/tuning/balance.yaml`) authors `lifeSupport`, `charges`, `bookings` (windows
   above 0 and at most a year, `priorityBps` at most `maxPriorityBps`, at most 1,000,000), `ports` (a
   cost above 0, `mobilisationBps` up to 10,000, `workDays` above 0 and below `deadlineDays`, at most 36,500,

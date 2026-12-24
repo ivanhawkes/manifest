@@ -327,28 +327,45 @@ TEST_CASE("the_hulls_carry_their_selected_values_and_leave_the_rest_unset")
 	CHECK(hauler.cruise->manned.boostSeconds == 21600.0f);
 
 	const ShipClassSpec &compact = find("HullCompactSingle");
-	CHECK(compact.baseStats == std::map<EffectStat, double>{{EffectStat::CargoVolume, 32.0}});
+	CHECK(
+	    compact.baseStats ==
+	    std::map<EffectStat, double>{{EffectStat::CargoVolume, 32.0}, {EffectStat::FuelCapacity, 1.5}});
 	CHECK(compact.occupants == 1);
 	CHECK(compact.oxygenTanks == std::vector<double>{200.0, 200.0});
-	CHECK_FALSE(compact.scrubberCartridges.has_value());
-	CHECK(compact.fitableEffects.empty());
-	CHECK_FALSE(compact.mass.has_value());
+	CHECK(compact.mass == 8000.0);
+	CHECK(compact.pelletMagazine == 12.5);
+
+	// Its scrubber's four months are its endurance, its oxygen lasting longer; and nothing it takes
+	// adds to its hold (D-044).
+	const auto &lifeSupport = Load("manifest").tuning.lifeSupport;
+	REQUIRE(compact.oxygenBank.has_value());
+	CHECK(
+	    compact.oxygenBank->endurance ==
+	    compact.scrubberCartridges.value_or(0) * lifeSupport.cartridgeOccupantDays);
+	CHECK(400.0 / lifeSupport.oxygenKilogramsPerOccupantDay > compact.oxygenBank->endurance);
+	CHECK(
+	    compact.fitableEffects ==
+	    std::vector<std::string>{"FuelBunkers", "LifeSupport", "AlgaeRecycler"});
 }
 
 
-// What a dry dock sells (D-208): the hulls of the mode with a price, the cheapest first, the compact
-// ship and every hull no drive or crew is selected for left out.
+// What a dry dock sells (D-208): the hulls of the mode with a price, the cheapest first, every hull no
+// drive or crew is selected for left out.
 TEST_CASE("the_hulls_for_sale_are_the_modes_with_a_price")
 {
 	const Manifest::Content::ContentSet &content = Load("manifest");
 	CHECK(
 	    content.hullsForSale ==
-	    std::vector<std::string>{"HullLoneTraderStarter", "HullFreighterMedium", "HullPulseCarrier"});
+	    std::vector<std::string>{
+	        "HullCompactSingle", "HullLoneTraderStarter", "HullFreighterMedium", "HullPulseCarrier"});
 	CHECK(Manifest::Content::FindHull(content, "HullLoneTraderStarter")->price == 60'000);
 	CHECK(Manifest::Content::FindHull(content, "HullFreighterMedium")->price == 400'000);
 	CHECK(Manifest::Content::FindHull(content, "HullPulseCarrier")->price == 6'000'000);
-	CHECK_FALSE(Manifest::Content::FindHull(content, "HullCompactSingle")->price.has_value());
-	CHECK(Load("astralis").hullsForSale == std::vector<std::string>{"HullLoneTraderStarter"});
+	CHECK(Manifest::Content::FindHull(content, "HullCompactSingle")->price == 35'000);
+	CHECK(content.tuning.company.startingCredits < 35'000);
+	CHECK(
+	    Load("astralis").hullsForSale ==
+	    std::vector<std::string>{"HullCompactSingle", "HullLoneTraderStarter"});
 }
 
 

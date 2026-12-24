@@ -1,8 +1,8 @@
 # Ships and life support: open plans
 
 This plan holds the open work on ships themselves: the drives larger hulls will fly, the oxygen
-banks on hulls other than the starter, a recycler that makes a ship's oxygen last longer, and what
-the compact ship is for. It is written for a developer, a designer or a modder deciding what to
+banks on hulls other than the starter, a recycler that makes a ship's oxygen last longer, and the
+compact ship. It is written for a developer, a designer or a modder deciding what to
 build next. What is built is documented elsewhere: hulls, cargo and upgrades in
 [companies](companies.md#hulls), a ship's own life support and its resupply in
 [stations](stations.md#station-life-support), and the torch, its fuels and the burn in
@@ -15,8 +15,8 @@ build next. What is built is documented elsewhere: hulls, cargo and upgrades in
   freighter and the pulse carrier), a type for each [pad class](glossary.md#pad-class) and nine
   civilian types. A game mode selects the hulls and drives a player is shown
   ([content](content.md#game-modes)). The starter is a scenario's starter hull, and a scenario's
-  grants give the freighter and the carrier ([companies](companies.md#hull-grants)); no command buys,
-  sells or transfers a ship.
+  grants give the freighter and the carrier ([companies](companies.md#hull-grants)); a dry dock buys and
+  sells any with a price ([companies](companies.md#buying-a-ship)).
 - **Three drive classes** in `data/ships/drives.yaml`: a clean fusion
   [torch](glossary.md#torch), burning [reaction mass](glossary.md#reaction-mass) and
   [fusion pellets](glossary.md#fusion-pellets), the hauler fusion drive, and the pulse drive,
@@ -435,7 +435,7 @@ hold, and oxygen carried as cargo is not in the bank until it is poured in
 | Hull | Crew | Endurance (days) | Tank | Tanks | Oxygen (kg) |
 | --- | --- | --- | --- | --- | --- |
 | `HullLoneTraderStarter` | 1 | 30 | cylinder | 3 | 30 |
-| `HullCompactSingle` | 1 | 30 | standard | 2, the least | 400 |
+| `HullCompactSingle` | 1 | 120 | standard | 2, the least | 400 |
 | `HullTraderLongHaul` | 6, authored by L07 | 45, its `LifeSupportDays` | standard | 2 | 400 |
 | `HullFreighterMedium` | 4 | 100 | standard | 2 | 400 |
 | `HullPulseCarrier` | 12 | 100 | standard | 6 | 1,200 |
@@ -468,24 +468,37 @@ Not built: any power, mass or volume it takes, and a culture to be bought and re
 
 ## The compact ship
 
-`HullCompactSingle` is a small ship for one occupant on a long journey, its cabin like a modern
-truck's sleeper cab ([D-044](decision-ledger.md#d-044)). It carries at most 32
-[totes](glossary.md#tote) (4 m³), a defining limit: no fitting may silently make it a freighter.
+Built by [L119](kanban/03-done/ships-and-drives/p9-ft-l119-the-compact-ships-role-and-price.md)
+([D-044](decision-ledger.md#d-044)). The user's role for `HullCompactSingle`, 2026-12-24: "a small personal shuttle for
+moving people back and forth from planets, short trips between planets, cruising along living 'van life', smuggling small
+amounts of contraband without being easy to detect, exploration on a budget."
 
-**Built:** the hull (32 totes, one occupant), its dock hull
-(`data/docks/hulls/hull-compact-single.yaml`, a skiff of 6 x 4 x 1.8 m) and the starter's cruise
-drive. The content suite checks it fits all twenty pads of the `highport` layout.
+It has one occupant, a cabin like a modern truck's sleeper cab, and at most 32 [totes](glossary.md#tote) (4 m³), a defining
+limit: it has no slot for cargo holds. A passenger is four totes, so it carries eight. Its dock hull is 6 x 4 x 1.8 m, a
+shuttle's, so it takes the smallest pad and pays the least docking fee, 60 credits to the starter's 100.
 
-**Open** ([L119](kanban/01-to-do/ships-and-drives/p9-ft-l119-the-compact-ships-role-and-price.md)):
+| | Compact | Starter |
+| --- | --- | --- |
+| Price, at a station's usual share | 35,000 | 60,000 |
+| Mass | 8 t | 20 t |
+| Reaction mass tanks | 1.5 t | 4 t |
+| Pellet magazine | 12.5 kg | 12.5 kg |
+| Days aboard for one, scrubbing and oxygen | 120 and 400 | 30 and 30 |
+| Briseis from Phestos's yards by a stargate, at full thrust | 31 to 50 kg of reaction mass | 77 to 125 kg |
+| Another star system's nearest station, likewise | 30 kg | 75 kg |
 
-- **Its purpose.** Trade is not its main use, and it is not the starter. It is not to be made a
-  scout, courier or any other role without the user's decision.
-- **Its price and running cost**, and whether it is especially cheap to run.
-- **Its life support**: tanks, cartridges and how much it is first provisioned with.
-- **Its fittings**, checked against the 32-tote limit.
-- **Its size**, still the provisional one chosen on 2026-11-19, and its berth's approach,
-  clearance and cargo access.
-- **Its mass**, which a hull needs before a scenario can start a player in it.
+It burns 40% of what the starter does on the same trip, empty, and takes as long. Its tanks are in the same proportion as the
+starter's, so it reaches as far: through a stargate and back takes less than a tenth of them. Its magazine is the starter's
+because pellets are bought by the tote of 12.5 kg: one lasts it two and a half times as many trips. Its scrubber is its
+endurance: the least bank of two standard tanks holds far more oxygen than its cartridges scrub, and an algae recycler
+stretches both. Every number is a best guess, for later balance.
+
+A company flies it in the client once it is the first of its ships, so by selling the starter
+([L66](kanban/01-to-do/graphical-client/p9-ft-l66-shipyard-and-fleet-screens.md) lets a player choose).
+
+**Not built:** people who want a ride and pay for it
+([L121](kanban/01-to-do/ships-and-drives/p9-ft-l121-passengers-who-pay-a-fare.md)); passengers today are a good, bought and
+sold. It has no model of its own, and is drawn as any hull without one is.
 
 ## Decisions
 

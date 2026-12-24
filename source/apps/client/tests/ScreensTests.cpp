@@ -2985,13 +2985,13 @@ TEST_CASE("The stations' window says what a station has, and its operator sets t
 
 	// Ships' share has a control of its own there, on either screen, and moves no upgrade's price.
 	CHECK(text("ship-share-now") == "20.0");
-	CHECK(text("ship-share-example").find("60,000") != std::string::npos);
+	CHECK(text("ship-share-example").find("35,000") != std::string::npos);
 	press("ship-share-more");
 	CHECK(text("ship-share-now") == "20.1");
 	slide(("ship-share-slider-" + std::to_string(row)).c_str(), "300");
 	CHECK(text("ship-share-now") == "35.0");
 	slide("ship-share-slider", "0");
-	CHECK(text("ship-share-example").find("51,000") != std::string::npos);
+	CHECK(text("ship-share-example").find("29,750") != std::string::npos);
 	CHECK(text("share-now") == "35.0");
 	CHECK(press("share-apply") == "Done.");
 
@@ -3001,10 +3001,12 @@ TEST_CASE("The stations' window says what a station has, and its operator sets t
 	CHECK(text("tree-share-here").find("35.0%") != std::string::npos);
 	CHECK(text("tree-ship-share-here").find("5.0%") != std::string::npos);
 	direct(game.Model()->Principal());
-	CHECK(text("hull-0").find("Lone-trader starter") != std::string::npos);
-	CHECK(text("hull-0").find("51,000 credits") != std::string::npos);
-	CHECK(text("hull-1").find("credits short") != std::string::npos);
-	CHECK_FALSE(game.Press("buy-ship-1"));
+	CHECK(text("hull-0").find("Compact single-seat") != std::string::npos);
+	CHECK(text("hull-0").find("29,750 credits") != std::string::npos);
+	CHECK(text("hull-1").find("Lone-trader starter") != std::string::npos);
+	CHECK(text("hull-1").find("51,000 credits") != std::string::npos);
+	CHECK(text("hull-2").find("credits short") != std::string::npos);
+	CHECK_FALSE(game.Press("buy-ship-2"));
 	CHECK(text("own-ship-0").find("last ship") != std::string::npos);
 	CHECK_FALSE(game.Press("sell-ship-0"));
 
@@ -3012,11 +3014,11 @@ TEST_CASE("The stations' window says what a station has, and its operator sets t
 	// they had is named anew on the company's screen, until an administrator names it.
 	CHECK(Shown(ui, "new-ship-name") == game.Model()->View().companyName + " 2");
 	Type(ui, "new-ship-name", "Sh1t");
-	CHECK(press("buy-ship-0").find("not allowed") != std::string::npos);
+	CHECK(press("buy-ship-1").find("not allowed") != std::string::npos);
 	CHECK(credits == 100'000);
 	CHECK(Shown(ui, "new-ship-name") == "Sh1t");
 	Type(ui, "new-ship-name", "Skylark");
-	CHECK(press("buy-ship-0") == "Done.");
+	CHECK(press("buy-ship-1") == "Done.");
 	CHECK(credits == 49'000);
 	game.Show("company");
 	frame();

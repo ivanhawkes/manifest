@@ -22,8 +22,7 @@
 #   mass               What it weighs as it flies, in kilograms, which only its collisions feel:
 #                      its thrusters are accelerations. A hull a scenario starts players in has one.
 #   price              Its list price in whole credits, for which a station with a dry dock sells it
-#                      (D-208). One left out is sold nowhere: the military and civilian types, and the
-#                      compact ship until its role is settled (L119).
+#                      (D-208). One left out is sold nowhere: the military and civilian types.
 #
 # A value the design has not selected is left out, not guessed: a stat it does not list is none,
 # no fitableEffects is no upgrade, and occupants, oxygenBank and scrubberCartridges left out are
@@ -139,17 +138,28 @@ hull-base:
       price: 6000000
       driveId: DrivePulse
 
-  # The compact single-occupant ship (D-044): 32 totes of cargo and a truck-cab cabin, and 30 days of
-  # oxygen, which the least bank of two standard tanks more than holds (L07). Its scrubber and its
-  # fittings against the 32-tote limit are open.
+  # The compact single-occupant ship (D-044, L119; docs/ships-plan.md, "The compact ship"): a small
+  # personal shuttle, for people to and from planets, short trips between them, living aboard and
+  # exploring on a budget. 32 totes, which no fitting it has a slot for adds to, a passenger taking four
+  # of them; the largest dock hull of a shuttle's pads. Four months aboard: its least bank of two
+  # standard tanks (L07) holds 400 days of oxygen for one, and its four scrubber cartridges 120. 8 t as
+  # it flies; 1.5 t of reaction mass tanks, which burn about two fifths of the starter's on the same trip;
+  # and the starter's magazine, since pellets are bought by its tote. Every number is a best guess.
   - hull:
       hullId: HullCompactSingle
       className: Compact single-seat
-      description: A one-occupant ship with a tiny long-journey cabin
+      description: A personal shuttle with a cabin to live in
       baseStats:
         CargoVolume: 32
+        FuelCapacity: 1.5
+      fitableEffects: [FuelBunkers, LifeSupport, AlgaeRecycler]
       occupants: 1
-      oxygenBank: {tankId: TankOxygenStandard, endurance: 30}
+      oxygenBank: {tankId: TankOxygenStandard, endurance: 120}
+      scrubberCartridges: 4
+      pelletMagazine: 12.5
+      mass: 8000
+      # Under the starter's, and more than a new company's credits, so that it is a choice and no gift.
+      price: 35000
       driveId: DriveTorch
 
   # The size classes as ship types (data/docks/pads), each a hull of its own on the smallest pad class

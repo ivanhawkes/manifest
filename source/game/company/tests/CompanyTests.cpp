@@ -1293,7 +1293,7 @@ TEST_CASE("A refused purchase of a ship pays nothing and makes none")
 	Credits(hosted, "Company1").balance = 100'000'000;
 	refused("VenueNothing", "HullLoneTraderStarter", 60'000, Result::UnknownTarget);
 	refused("VenueVingolf", "HullNothing", 60'000, Result::UnknownTarget);
-	refused("VenueVingolf", "HullCompactSingle", 60'000, Result::NotForSale);
+	refused("VenueVingolf", "HullTraderLongHaul", 60'000, Result::NotForSale);
 	refused("VenueBreidablik", "HullLoneTraderStarter", 60'000, Result::WrongVenue);
 	refused("VenueKaupangr", "HullPulseCarrier", 6'000'000, Result::NoPadFits);
 

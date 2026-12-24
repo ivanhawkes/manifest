@@ -476,6 +476,12 @@ TEST_CASE("A dry dock's window sells ships and buys them back, refusing what the
 		REQUIRE(model.Trees().detail.id == kDock);
 		return model.Trees().detail;
 	};
+	// The starter as it is sold there, after the compact, which is cheaper.
+	const auto starter = [&]() -> const Manifest::Client::HullForSale &
+	{
+		return *std::ranges::find(
+		    dock().hulls, "HullLoneTraderStarter", &Manifest::Client::HullForSale::hullId);
+	};
 	REQUIRE(answer(model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
 	model.WatchTrees(true);
 	model.ShowTreesOf(std::string{Manifest::Client::kStationTrees});
@@ -489,16 +495,19 @@ TEST_CASE("A dry dock's window sells ships and buys them back, refusing what the
 	// Fixture state: the station has a dry dock.
 	registry.get<Manifest::World::Systems>(entity(Kind::Market, kHome)).fitted = {
 	    {kDock, 1}, {kLines, 1}};
-	credits = 59'990;
+	credits = 34'990;
 	REQUIRE(dock().yard);
 	REQUIRE(dock().hulls.size() == services.fleet.Content().hullsForSale.size());
-	CHECK(dock().hulls.front().hullId == "HullLoneTraderStarter");
-	CHECK(dock().hulls.front().price == 60'000);
+	CHECK(dock().hulls.front().hullId == "HullCompactSingle");
+	CHECK(dock().hulls.front().hold == 32);
 	CHECK(dock().hulls.front().shortOf == 10);
-	CHECK(dock().hulls.front().refusals.empty());
-	CHECK_FALSE(dock().hulls.front().buyable);
-	CHECK(answer(model.BuyShip("HullLoneTraderStarter")) == Result::InsufficientFunds);
 	CHECK(dock().newName.empty());
+	credits = 59'990;
+	CHECK(starter().price == 60'000);
+	CHECK(starter().shortOf == 10);
+	CHECK(starter().refusals.empty());
+	CHECK_FALSE(starter().buyable);
+	CHECK(answer(model.BuyShip("HullLoneTraderStarter")) == Result::InsufficientFunds);
 	REQUIRE(dock().ships.size() == 1);
 	CHECK(dock().ships.front().refusals == Refusals{"last"});
 	CHECK(dock().ships.front().displayName == "Kestrel");
@@ -508,10 +517,10 @@ TEST_CASE("A dry dock's window sells ships and buys them back, refusing what the
 	// Cheaper by its operator's share, and bought at what the window shows.
 	CHECK(
 	    model.Trees().shipShare ==
-	    Manifest::Client::ShareRow{2'000, 150, 300, "HullLoneTraderStarter", 60'000, 12'000});
+	    Manifest::Client::ShareRow{2'000, 150, 300, "HullCompactSingle", 35'000, 7'000});
 	registry.get<Manifest::World::Fees>(entity(Kind::Market, kHome)).shipShareBps = 1'000;
-	CHECK(dock().hulls.front().price == 54'000);
-	CHECK(dock().hulls.front().buyable);
+	CHECK(starter().price == 54'000);
+	CHECK(starter().buyable);
 	CHECK(dock().newName == model.View().companyName + " 2");
 	REQUIRE(answer(model.BuyShip("HullLoneTraderStarter", "Skylark")) == Result::Succeeded);
 	CHECK(credits == 5'990);
@@ -601,6 +610,58 @@ TEST_CASE("A dry dock's window sells ships and buys them back, refusing what the
 		REQUIRE(answer(model.BuyShip("HullLoneTraderStarter")) == Result::Succeeded);
 	CHECK(dock().hulls.front().refusals == Refusals{"fleet"});
 	CHECK(answer(model.BuyShip("HullLoneTraderStarter")) == Result::LimitReached);
+}
+
+
+// The compact is flown as any ship is once it is the first of the company's, which the client flies:
+// bought at a dry dock and the starter sold there, it goes to another station and docks (L119).
+TEST_CASE("The compact is bought, the starter sold, and it flies to another station in the client")
+{
+	using Manifest::World::Kind;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	ClientModel model{world, services};
+	const auto answer = [&](const Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Receipt::Status::Queued);
+		world.Step();
+		model.Refresh();
+		REQUIRE(model.LastResult());
+		return *model.LastResult();
+	};
+	const auto entity = [&](Kind kind, const std::string &id)
+	{ return services.identities.Require(kind, id); };
+	REQUIRE(answer(model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+
+	// Fixture state: a dry dock where the player starts, and credits for the ship and its journey.
+	world.Registry().get<Manifest::World::Systems>(entity(Kind::Market, "VenueKaupangr")).fitted = {
+	    {"SkillYardDrydock", 1}, {"SkillYardOutfitting", 1}};
+	world.Registry()
+	    .get<Manifest::World::Account>(entity(Kind::CompanyAccount, model.View().companyId))
+	    .balance = 40'000;
+	model.WatchTrees(true);
+	model.ShowTreesOf(std::string{Manifest::Client::kStationTrees});
+	model.ChooseNode("SkillYardDrydock");
+	model.Refresh();
+	const std::string starter = model.View().ships.front().shipId;
+	REQUIRE(answer(model.BuyShip("HullCompactSingle", "Snail")) == Result::Succeeded);
+	REQUIRE(answer(model.SellShip(starter)) == Result::Succeeded);
+	REQUIRE(model.View().ships.size() == 1);
+	const Manifest::Client::ShipRow &compact = model.View().ships.front();
+	CHECK(compact.displayName == "Snail");
+	CHECK(compact.hullId == "HullCompactSingle");
+	CHECK(compact.hold == 32);
+
+	REQUIRE(answer(model.Travel("VenueBreidablik")) == Result::Succeeded);
+	CHECK(model.UnderWay());
+	model.SetFastForward(true);
+	for (int frame = 0; frame < 10'000 && model.UnderWay(); ++frame)
+		(void)model.FastForward(std::chrono::milliseconds{50});
+	model.Refresh();
+	CHECK(compact.dockedAt == "VenueBreidablik");
+	CHECK(compact.leg == "Arrived");
 }
 
 

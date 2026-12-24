@@ -12,7 +12,7 @@ params:
 
 A shipyard at a venue, with the hulls it sells and their prices, a ship bought from the company's
 account and one sold back. The compact ship's purpose and price are
-[L119](../../01-to-do/ships-and-drives/p9-ft-l119-the-compact-ships-role-and-price.md)'s.
+[L119](p9-ft-l119-the-compact-ships-role-and-price.md)'s.
 
 <!--more-->
 

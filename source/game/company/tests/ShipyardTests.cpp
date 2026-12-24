@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <jettison/dock/Docks.h>
@@ -51,12 +52,13 @@ constexpr std::int64_t kBid = 100;
 constexpr std::uint64_t kHour = std::uint64_t{60} * 60 * 60;
 
 
-// The trading scenario as the host starts it, Ada and Bea provisioned at the highport, Ada rich, with a
-// second ship of hers, Ship3, bought at the yards.
+// The scenario as the host starts it, the trading one unless told, Ada and Bea provisioned at the
+// highport, Ada rich, with a second ship of hers, Ship3, bought at the yards.
 struct Hosted
 {
+	std::string scenario{"trading"};
 	std::unique_ptr<Jettison::Host::Session> session{
-	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"})};
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, scenario})};
 	Jettison::Sim::SimWorld &world{session->World()};
 	Manifest::Host::Services services{Manifest::Host::HostedServices(*session)};
 
@@ -71,7 +73,7 @@ struct Hosted
 	}
 
 
-	Hosted()
+	explicit Hosted(std::string started = "trading") : scenario{std::move(started)}
 	{
 		for (const std::string name : {"Ada", "Bea"})
 			REQUIRE(
@@ -281,6 +283,46 @@ TEST_CASE(
 		replayed.world.Step();
 	}
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
+}
+
+
+TEST_CASE(
+    "The compact flies the starter's trips on less, through a stargate and back on its tanks (L119)")
+{
+	Hosted hosted{"stargates"};
+	REQUIRE(hosted.Buy("HullCompactSingle", 35'000) == Result::Succeeded);
+	const auto quoted = [&hosted](const std::string &shipId, std::uint32_t thrustBps)
+	{
+		return Travel::Trips(
+		    hosted.world, hosted.services.identities, hosted.services.fleet, kAda,
+		    Travel::Travel{shipId, {}, thrustBps, Travel::kMilliGPerG});
+	};
+	constexpr double kKilogramsPerTonne = 1000.0;
+	const Content::ShipClassSpec *pHull =
+	    Content::FindHull(hosted.services.fleet.Content(), "HullCompactSingle");
+	REQUIRE(pHull != nullptr);
+	const double tanks =
+	    pHull->baseStats.at(Manifest::Core::EffectStat::FuelCapacity) * kKilogramsPerTonne;
+	int away = 0;
+	for (const std::uint32_t thrustBps : {Travel::kFullThrustBps, Travel::kFullThrustBps / 4})
+	{
+		const std::vector<Travel::Trip> starter = quoted("Ship3", thrustBps);
+		const std::vector<Travel::Trip> compact = quoted("Ship4", thrustBps);
+		REQUIRE(starter.size() == compact.size());
+		for (std::size_t at = 0; at < starter.size(); ++at)
+		{
+			CAPTURE(starter[at].venueId);
+			CHECK(compact[at].result == starter[at].result);
+			if (compact[at].result != Result::Succeeded)
+				continue;
+			CHECK(compact[at].needed.reactionMass < 0.42 * starter[at].needed.reactionMass);
+			CHECK(compact[at].charges < starter[at].charges);
+			CHECK(2.0 * compact[at].needed.reactionMass < tanks);
+			CHECK(2.0 * compact[at].needed.pellets < pHull->pelletMagazine);
+			away += compact[at].jumps > 0 ? 1 : 0;
+		}
+	}
+	CHECK(away > 0);
 }
 
 
