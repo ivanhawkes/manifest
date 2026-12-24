@@ -110,7 +110,9 @@ Snapshot Observe(
 	}
 	for (CompanyView &company : snapshot.companies)
 	{
-		std::ranges::sort(company.ships, {}, &ShipView::shipId);
+		std::ranges::sort(
+		    company.ships, {}, [](const ShipView &view)
+		    { return World::IssuedNumber(World::Kind::Ship, view.shipId).value_or(0); });
 		std::ranges::sort(company.bids, {}, &BidView::bidId);
 		std::ranges::sort(
 		    company.orders, {}, [](const OrderView &view) { return view.order.sequence; });

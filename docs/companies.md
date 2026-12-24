@@ -397,8 +397,8 @@ hull take it, list the skill's effect in the hull's `fitableEffects`.
 - One company and one ship a player; no command buys, sells or transfers a ship.
 - No command refits or removes a system, and a system adds no mass.
 - Only tier 1 of two systems is on sale; the long-haul trader's tiers are not offered.
-- The compact ship's purpose, price and scrubber are open ([ships plan](ships-plan.md)).
-- A shipyard that builds and sells hulls ([L48](kanban/01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)); a scenario grants them so far.
+- The compact ship's purpose, price and scrubber are open ([L119](kanban/01-to-do/ships-and-drives/p9-ft-l119-the-compact-ships-role-and-price.md), [ships plan](ships-plan.md)).
+- A shipyard that builds and sells hulls ([L48](kanban/02-in-progress/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)); a scenario grants them so far.
 
 ## Decisions
 

@@ -128,6 +128,24 @@ TEST_CASE("A player sees their own company as it was at the completed step, and 
 }
 
 
+TEST_CASE("A company's ships are in the order they were made, whatever their IDs' text")
+{
+	Hosted hosted{"trading"};
+	for (int player = 1; player <= 9; ++player)
+		REQUIRE(hosted.Provision("P" + std::to_string(player)) == Result::Succeeded);
+	const Actor last{ActorKind::Principal, "P9"};
+	hosted.world.Registry()
+	    .get<World::Account>(hosted.identities.Find(Kind::CompanyAccount, "Company9"))
+	    .balance = 400'000;
+	REQUIRE(
+	    hosted.Run(last, Company::kClaim, Company::Claim{"GrantFreighterMedium"}) == Result::Succeeded);
+	const Snapshot seen = hosted.Observe(last);
+	REQUIRE(seen.companies[0].ships.size() == 2);
+	CHECK(seen.companies[0].ships[0].shipId == "Ship9");
+	CHECK(seen.companies[0].ships[1].shipId == "Ship10");
+}
+
+
 TEST_CASE("Each player sees only their own company and results, and the host sees every company")
 {
 	Hosted hosted{"governance"};

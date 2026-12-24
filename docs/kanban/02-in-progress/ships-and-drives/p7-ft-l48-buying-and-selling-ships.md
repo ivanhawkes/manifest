@@ -11,8 +11,8 @@ params:
 ---
 
 Buying and selling ships: a shipyard at a venue, with the hulls it sells and their prices, a ship
-bought from the company's account and one sold back; and the compact ship's purpose and price
-settled.
+bought from the company's account and one sold back. The compact ship's purpose and price are
+[L119](../../01-to-do/ships-and-drives/p9-ft-l119-the-compact-ships-role-and-price.md)'s.
 
 <!--more-->
 
@@ -22,6 +22,6 @@ venue sells, pays its price, and sells a ship back, through the fast-forward and
 
 ## Must complete first
 
-Settle which venues sell which hulls, the prices, the resale rule and the compact ship's role.
+Settle which venues sell which hulls, the prices and the resale rule.
 
 **Plan:** [Ships plan](../../../ships-plan.md#the-compact-ship)

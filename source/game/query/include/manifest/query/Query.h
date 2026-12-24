@@ -86,7 +86,7 @@ struct CompanyView
 	// Its goods at every venue, by (venue, item).
 	std::vector<World::Holding> holdings;
 
-	// By ID.
+	// In the order they were made, by the number of their ID: Ship9 before Ship61.
 	std::vector<ShipView> ships;
 
 	// Its resting orders, oldest first.

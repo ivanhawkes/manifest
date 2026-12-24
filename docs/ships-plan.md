@@ -283,7 +283,7 @@ chooses the hull and the venue; a player chooses only whether and when to claim.
 - **The trading scenario's two:** `GrantFreighterMedium`, the medium freighter at Kaupangr for
   400,000 credits, and `GrantPulseCarrier` at Vingolf for 6,000,000. A company then owns two or
   more ships; travel, policies and the snapshot already work by ship. The shipyard,
-  [L48](kanban/01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md), may later replace grants or keep them as a scenario's rewards.
+  [L48](kanban/02-in-progress/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md), may later replace grants or keep them as a scenario's rewards.
 
 #### Where deuterium is sold
 
@@ -476,12 +476,11 @@ truck's sleeper cab ([D-044](decision-ledger.md#d-044)). It carries at most 32
 (`data/docks/hulls/hull-compact-single.yaml`, a skiff of 6 x 4 x 1.8 m) and the starter's cruise
 drive. The content suite checks it fits all twenty pads of the `highport` layout.
 
-**Open:**
+**Open** ([L119](kanban/01-to-do/ships-and-drives/p9-ft-l119-the-compact-ships-role-and-price.md)):
 
 - **Its purpose.** Trade is not its main use, and it is not the starter. It is not to be made a
   scout, courier or any other role without the user's decision.
-- **Its price and running cost**, and whether it is especially cheap to run. No command buys a
-  ship, so a price needs a way to sell one.
+- **Its price and running cost**, and whether it is especially cheap to run.
 - **Its life support**: tanks, cartridges and how much it is first provisioned with.
 - **Its fittings**, checked against the 32-tote limit.
 - **Its size**, still the provisional one chosen on 2026-11-19, and its berth's approach,

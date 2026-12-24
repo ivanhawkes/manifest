@@ -449,7 +449,7 @@ What they do:
   port's contractor's as its other takings are; 5,400 credits of a tier of cargo holds.
 - **Refit Docks** sell them `stations.refitDiscountBps`, a tenth, cheaper; the operator's share is of the lower price.
 - **Dry Dock** does nothing yet: selling whole ships is
-  [L48](kanban/01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)'s.
+  [L48](kanban/02-in-progress/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)'s.
 - **Warehousing**, a tier, adds a market's [consignment storage](trading.md#consignment) again: 2,000 totes in all and
   200 for each company, their storage fees paid to the station as ever.
 

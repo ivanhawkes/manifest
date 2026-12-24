@@ -49,4 +49,4 @@ back on its tab and at the helm, buys from its button, and shows every item in f
 1080 and 2560 x 1440, in English and German, with [L116](p0-ft-l116-icons-for-the-tech-trees.md)'s icons.
 
 Hulls for sale stay [L66](../../01-to-do/graphical-client/p9-ft-l66-shipyard-and-fleet-screens.md)'s, on
-[L48](../../01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md).
+[L48](../../02-in-progress/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md).
