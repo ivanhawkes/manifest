@@ -20,6 +20,7 @@
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/procurement/Procurement.h>
 #include <manifest/trade/Economy.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/Social.h>
 #include <manifest/world/World.h>
@@ -38,6 +39,7 @@ struct Rules
 {
 	World::Identities *pIdentities{nullptr};
 	const Command::Requests *pRequests{nullptr};
+	const Content::ContentSet *pContent{nullptr};
 	Content::ProcurementTuning tuning;
 	std::uint64_t stepsPerDay{0};
 };
@@ -423,8 +425,10 @@ Result Collects(SimWorld &world, const Rules &rules, const Actor &actor, const C
 	const std::uint64_t free = rules.pIdentities->Room(registry, shipEntity, freight.itemId);
 	if (free == 0)
 		return Result::CapacityExceeded;
-	freight.collected += std::min(free, freight.totes - freight.collected);
+	const std::uint64_t loaded = std::min(free, freight.totes - freight.collected);
+	freight.collected += loaded;
 	freight.shipId = collect.shipId;
+	World::PayHandling(world, *rules.pIdentities, *rules.pContent, shipEntity, freight.itemId, loaded);
 	return Result::Succeeded;
 }
 
@@ -473,6 +477,8 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 	        .itemId = freight.itemId,
 	        .totes = accepted,
 	        .credits = paid});
+	World::PayHandling(
+	    world, *rules.pIdentities, *rules.pContent, shipEntity, freight.itemId, accepted);
 	if (freight.delivered == freight.totes)
 		Settle(world, rules, freightEntity);
 	return Result::Succeeded;
@@ -600,6 +606,7 @@ void Register(
 	auto rules = std::make_shared<Rules>();
 	rules->pIdentities = &identities;
 	rules->pRequests = &requests;
+	rules->pContent = &content;
 	rules->tuning = content.tuning.procurement;
 	rules->stepsPerDay =
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds).daySteps;

@@ -24,6 +24,7 @@
 #include <manifest/procurement/Procurement.h>
 #include <manifest/query/Query.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -426,7 +427,15 @@ TEST_CASE("A port abandoned or past its deadline opens its site and returns what
 		REQUIRE(hosted.Abandon(kAda, kNorth) == Result::Succeeded);
 		CHECK(hosted.Construction(kNorth) == nullptr);
 		CHECK_FALSE(hosted.world.Registry().all_of<World::Stock>(hosted.Market(kNorth)));
-		CHECK(hosted.Balance("Company1") == kWealth - hosted.Charge());
+
+		// Jorvik's handling of the half delivered, each good's on its own (L49), is spent.
+		const Manifest::Content::ContentSet &content = hosted.services.fleet.Content();
+		std::int64_t handled = 0;
+		for (const Manifest::Content::ItemTotes &input : hosted.Tuning().inputs)
+			handled += World::ChargeOf(
+			    World::BaseWorth(content, input.itemId, input.totes / 2),
+			    content.tuning.haulage.handlingBps);
+		CHECK(hosted.Balance("Company1") == kWealth - hosted.Charge() - handled);
 		CHECK(hosted.Held("Company1", kJorvik, steel) == 200);
 		CHECK(hosted.Abandon(kAda, kNorth) == Result::UnknownTarget);
 

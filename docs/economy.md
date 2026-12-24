@@ -98,9 +98,14 @@ row's batch (`Produce` in `source/game/trade/src/Trade.cpp`).
   it holds more than five batches of it unsold (`production.unsoldBatches`), about five days' output, its own
   recipes' next inputs aside (`Glutted`). So a few days without a ship send no one home; past that its makers earn
   nothing for it until some sells.
-- **Finishing.** A finished batch's totes go into the employer's holding at its venue, the rest of
-  its wages are paid, and the next batch starts with the work left over, in the same step. A
-  finished batch whose totes would overfill the warehouse waits, finished, for room.
+- **Finishing.** A finished batch's totes go into the employer's holding at its venue where a
+  [recipe](#recipes) made them, in the station's works, and onto the region's ground where they were made from
+  the land, to be [hauled up](#the-haul). The rest of its wages are paid, and the next batch starts with the
+  work left over, in the same step. A finished batch whose totes would overfill either waits, finished, for room.
+- **A reserve apart from its rate** ([D-220](decision-ledger.md#d-220)). Where the region's
+  [deposits](#deposits) name a good its employer makes from the land, each batch is taken from the reserve as it
+  starts, and the last is of what is left. With none left it makes no more of it. A good no deposit names has no
+  end.
 - **Staggered.** A new world's first batches start part done (`Trade::Stagger`), each row's by a different
   share of a batch, so goods come in through the day and not all at once. The first turn pays the wages
   of the work done.
@@ -200,21 +205,44 @@ price times `wageShare`, raised as [they are](#wages-forced-up). It never sells 
 goods to offer again next turn. A glut fills the broker and lowers its bids, so the maker sells
 less, later ([prices](pricing.md)).
 
+### The haul
+
+An employer's goods made from the land and a household's goods bought are carried between the ground and the
+venue's warehouse by the station's shuttles (`Haul` in `Trade.cpp`;
+[L49](kanban/03-done/economy/p7-ft-l49-the-physical-chain.md), [D-220](decision-ledger.md#d-220)). Once an hour,
+on the hour's last step, after the payroll and before the sales, each venue has a round:
+
+1. **Landing.** What set out the hour before lands: up, in its employer's holding; down, with its households. So a
+   tote takes from one to two hours.
+2. **Room.** The round has room for `haulage.headroom` times what the venue's market is laid out to make from the
+   land and to eat in an hour, and at least `leastTotesPerHour`. The households' goods go first, then what
+   companies' [extraction projects](#extraction) have waiting, in ID order, then the employers', whose batch is a
+   day's goods at once and may take hours. Where there is not room for all, each load has a like share (`Rationed`).
+   The rest waits where it is, its owner's still.
+3. **Paying.** Each owner pays `haulBps` of the base worth of what sets out, once, as it sets out: the venue's
+   [fee](stations.md#setting-fees-the-operators-command). Of it, `crewBps` are the crew's wages, paid to the region's
+   people less the wage tax, whatever the operator charges. A region's people and its employer pay as far as they
+   can and are carried anyway; a company pays in full or its goods wait.
+
+`World::Haulage`, on the venue's market, keeps the last round's figures: its room, the totes up and down, and the
+totes left waiting. Goods on the ground and on their way are saved with their owner (`World::Hauled`).
+
 ### Households
 
 Then each region's households take each need in turn (`Households` in `Trade.cpp`):
 
 1. **The requirement** is fresh each interval: `perThousandPerDay × population / 1,000 × interval
    / 86,400`, in the need's unit, fractions kept. A missed interval adds no catch-up.
-2. **Buying.** If what they hold of the need's goods, opened and whole, is short of the requirement,
-   they buy whole totes enough for the shortfall, within their funds and their warehouse's room. They
-   take the asks resting on the book now, a broker's or a company's, the cheapest among all the need's
+2. **Buying.** If what they hold of the need's goods, opened, on the ground, on its way down and waiting for a
+   shuttle, is short of `haulage.pantryHours` of the requirement, they buy whole totes enough for the
+   shortfall, within their funds and their warehouse's room. They take the asks resting on the book now, a broker's or a company's, the cheapest among all the need's
    goods first and then the oldest, as the matcher does; an empty broker posts none. Out of funds, they
    buy on [credit](#credit) where a company lends it. Their limit is `a × (1 + 3p)`: `a` is the ask the
    broker posts at its [target stock](glossary.md#target-stock), `p` the need's pressure. A fed
    region pays the going ask, a starving one up to four times it. No household bid rests.
 3. **Consuming.** They consume exactly the requirement, from opened totes first and then by opening
-   whole ones, in the need's item order. What is left of an opened tote stays in the pantry.
+   whole ones [brought down to them](#the-haul), in the need's item order. A new world's people start with
+   `pantryHours` of each need. What is left of an opened tote stays in the pantry.
 4. **Recording.** A shortfall adds to the need's unmet total, and the pressure moves a sixtieth of
    the way toward the interval's unmet share (an hour of 60 s turns). A need's entry appears at its
    first short interval and is updated every interval after, so its pressure falls once it is met.
@@ -739,7 +767,7 @@ whether it is on the frontier, the term of running time its concession is grante
 (`concessions.termHours`, 72, in milliseconds, 0 off the frontier), and its reserves by item, separate from
 what its employer produces. Past exploitation is authored as a depleted reserve. Nothing replenishes a
 reserve, and a deposit is one region's. The governance scenario's Glaukos South is the frontier, 480 totes
-of tin in its ground; Cassiopea's tin is worked out (0).
+of tin in its ground; Cassiopea's, most of it worked out, is 480 its employer digs.
 
 ### The running clock
 
@@ -781,7 +809,8 @@ goods are; all in, it is consumed and the project is `Working`.
 
 `manifest.extraction`, after the ports and before the berths, works each project in ID order as each
 simulation hour ends: the haul in transit goes into the company's `Stock` at its venue (as far as the
-warehouse has room), what is on the surface goes into transit, and up to `extraction.totesPerHour` of the
+warehouse has room), what is on the surface goes into transit as far as the venue's [shuttles](#the-haul) have
+room and its company pays them, and up to `extraction.totesPerHour` of the
 region's reserves go to the surface. A tote so takes two hours from the ground to the warehouse, and what
 left the surface, what is in transit and what was received are each saved (`World::Extraction`). Several
 projects share a region's reserves after expiry, the lower ID first each hour. As each day ends a working
@@ -941,8 +970,8 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 - Money is fixed: only declared starting balances and each new company's `company.startingCredits`
   enter the world. Circulation is shown over the fixture's eight days (`fixture_prices`), not
   over months.
-- Households' goods stay at their venue; carrying goods to and from the surface is the physical
-  chain's ([the economy's open plans](economy-and-development-plan.md)).
+- What a recipe uses, a rank's upkeep, a plant's fuel and a project's goods are taken at the venue's warehouse, not
+  hauled down, and what a recipe makes is not hauled up ([the economy's open plans](economy-and-development-plan.md)).
 - Players can see a region's condition but not its shortages.
 - Wages are the only base taxed; a sales or property tax would be a row of its own
   ([D-120](decision-ledger.md#d-120)). An AI governor's commitments are a reserve a head, not the
@@ -957,7 +986,7 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 ## Decisions
 
 The economy's decisions are in [the decision ledger](decision-ledger.md#the-regional-economy). The
-key ones: aggregate population, with rates per 1,000 people a day
+key ones: the haul between ground and warehouse ([D-220](decision-ledger.md#d-220)); aggregate population, with rates per 1,000 people a day
 ([D-022](decision-ledger.md#d-022)); condition, severity, the work rate and the turn's order
 ([D-024](decision-ledger.md#d-024) to [D-027](decision-ledger.md#d-027)); the employer, its batches
 and the households' buying ([D-092](decision-ledger.md#d-092)); drinking water at a credit a tote

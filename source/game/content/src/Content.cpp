@@ -852,6 +852,13 @@ constexpr double kMostConcessionHours = 876'000.0;
 // world's trade, and far within the counts they are kept in.
 constexpr std::uint64_t kMostReserveTotes = 1'000'000'000'000;
 
+// The most times its market's own flow a station's shuttles may carry, past which they carry all there
+// is; and the hours of goods a region's people may keep: more than the two a tote can take to reach
+// them, an hour to the next round and one on its way, and at most a month.
+constexpr double kMostHaulHeadroom = 1'000.0;
+constexpr std::uint32_t kLeastPantryHours = 3;
+constexpr std::uint32_t kMostPantryHours = 720;
+
 // The most people a colony's founding may bring, and workers an extraction may need: past any world's.
 constexpr double kMostFounders = 1'000'000'000.0;
 constexpr std::uint64_t kMostWorkers = 1'000'000'000;
@@ -1529,6 +1536,24 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        FindAuthored(registry, extraction.robotItem, &Core::ItemNode::itemId) != nullptr,
 		    "extraction",
 		    "needs workers, a wage of 0 or more, a robot item and the workers a robot is");
+		const HaulageTuning &haulage = tuning.haulage;
+		checker.Require(
+		    haulage.handlingBps >= 0 && haulage.handlingBps <= haulage.mostHandlingBps &&
+		        haulage.mostHandlingBps <= Core::kWholeBps,
+		    "haulage", "needs 0 <= handlingBps <= mostHandlingBps <= 10000");
+		checker.Require(
+		    haulage.crewBps >= 0 && haulage.crewBps <= haulage.haulBps &&
+		        haulage.haulBps <= haulage.mostHaulBps && haulage.mostHaulBps <= Core::kWholeBps,
+		    "haulage", "needs 0 <= crewBps <= haulBps <= mostHaulBps <= 10000");
+		checker.Require(
+		    FinitePositive(haulage.headroom) && haulage.headroom <= kMostHaulHeadroom &&
+		        haulage.leastTotesPerHour > 0 && haulage.leastTotesPerHour <= kMostReserveTotes &&
+		        haulage.pantryHours >= kLeastPantryHours && haulage.pantryHours <= kMostPantryHours,
+		    "haulage",
+		    std::format(
+		        "needs a headroom above 0 and at most {}, leastTotesPerHour above 0 and pantryHours "
+		        "in [{}, {}]",
+		        kMostHaulHeadroom, kLeastPantryHours, kMostPantryHours));
 		CheckTotes(checker, registry, tuning.colony.inputs, "colony.inputs");
 		const ExpeditionTuning &expeditions = tuning.expeditions;
 		checker.Require(

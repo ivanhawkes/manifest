@@ -54,15 +54,13 @@ flowchart LR
 
 Goods in Manifest are physical: they exist somewhere, and moving them takes a ship, time and
 capacity. Credits are not: an authorised payment settles at once, at any distance
-([D-020](decision-ledger.md#d-020)). The chain from a planet's ground to its consumers is only
-partly built. Today an employer's finished batch appears in its holding at its venue's warehouse,
-households buy their goods at that venue, and companies carry their own goods between venues
-([the regional economy](economy.md), [companies](companies.md)). There is no extraction, no
-surface or orbital haul, and no charge for handling goods in a warehouse. Queue:
-[L49](kanban/01-to-do/economy/p7-ft-l49-the-physical-chain.md).
+([D-020](decision-ledger.md#d-020)). What is made from the land or mined, and what households buy, goes
+between the ground and the station by [the haul](economy.md#the-haul), companies carry goods between venues
+([companies](companies.md)), and a warehouse charges for [handling](stations.md#fees-by-fee-class). Industry on the ground is still served at the
+station. Built:
+[L49](kanban/03-done/economy/p7-ft-l49-the-physical-chain.md); next, L128 below.
 
-The diagram shows the whole selected chain. The middle three steps (warehouse, ship, warehouse)
-are built; the ends are not.
+The diagram shows the whole selected chain. All of it is built but local delivery to industry and projects.
 
 ```mermaid
 flowchart LR
@@ -102,14 +100,8 @@ flowchart LR
 
 **Open**
 
-- Extraction beyond a frontier concession's project: L06 built its rate, depletion and upkeep, its haul
-  abstracted ([economy](economy.md#frontier-concessions-and-extraction)); labour and a real haul remain.
-- The surface and orbital transport jobs' capacity, timing and cost, and who runs them.
-- Each handling charge's rate, basis and payer for every leg, including a producer's inbound
-  handling and the final local collection. Charges are set by their owner
-  ([D-098](decision-ledger.md#d-098)).
-- Whether a public supply contract's price includes handling, and which delivery point passes
-  ownership to the region and triggers payment.
+- Industry on the ground ([L128](kanban/01-to-do/economy/p8-ft-l128-industry-on-the-ground.md)): a recipe's
+  inputs, a rank's upkeep, a plant's fuel and a project's goods hauled down, and what a recipe makes hauled up.
 - Third-party custody: one company's goods carried in another's ship (freight, built as
   [L18](#l18-freight-contracts)).
 

@@ -656,6 +656,38 @@ inline HoldingKey KeyOf(const Holding &holding)
 	return {holding.venueId, holding.itemId};
 }
 
+// An owner's totes of an item on a region's ground and on the way between it and a venue's warehouse
+// (L49), by HauledKeyOf where they are listed, none of them empty: a region's employer's, made there
+// and going up; or its households', brought down to them. Those under way land at the next hour's
+// round.
+struct Hauled
+{
+	std::string venueId;
+	std::string itemId;
+	std::uint64_t ground{0};
+	std::uint64_t moving{0};
+
+	bool operator==(const Hauled &) const = default;
+};
+
+inline HoldingKey HauledKeyOf(const Hauled &hauled)
+{
+	return {hauled.venueId, hauled.itemId};
+}
+
+// A venue's haul (L49), on its Market, as its last hour's round left it: the totes its shuttles can
+// carry in one, what set out up to its warehouse and down from it, and what was left waiting for room
+// or, a company's, for the credits.
+struct Haulage
+{
+	std::uint64_t capacity{0};
+	std::uint64_t up{0};
+	std::uint64_t down{0};
+	std::uint64_t waiting{0};
+
+	bool operator==(const Haulage &) const = default;
+};
+
 // What is left of the totes of an item opened at a venue's warehouse, in the item's unit, above 0 and
 // less than a tote: the oxygen of the tanks a company's ships exchanged there (L07). Whole totes of it
 // join the owner's Holding.
@@ -965,6 +997,9 @@ struct Production
 	std::int64_t recentGains{0};
 	std::int64_t recentWages{0};
 
+	// What it has made from the land and not yet seen into its venues' warehouses (L49).
+	std::vector<Hauled> made{};
+
 	bool operator==(const Production &) const = default;
 };
 
@@ -1012,6 +1047,9 @@ struct Pantry
 	std::vector<Unmet> unmet;
 	double severity{0.0};
 	std::uint64_t shortIntervals{0};
+
+	// The whole totes brought down to them, which alone they open, and those on their way (L49).
+	std::vector<Hauled> store{};
 
 	bool operator==(const Pantry &) const = default;
 };
@@ -1235,6 +1273,14 @@ struct Fees
 
 	// Its share of a whole ship bought there, of its hull's price, likewise (D-208).
 	int shipShareBps{0};
+
+	// Paid by the company whose ship loads goods from the venue's warehouse or unloads them into it, in
+	// basis points of what they are worth at base prices (L49), 0 to the tuning's most (PayHandling).
+	int handlingBps{0};
+
+	// Paid likewise for the haul between the venue's warehouse and the ground of the regions it serves,
+	// by the goods' owner as they set out (PayHaul), from the tuning's crewBps to its most.
+	int haulBps{0};
 
 	bool operator==(const Fees &) const = default;
 };
@@ -1628,8 +1674,9 @@ inline constexpr std::size_t kExtractionPhaseCount = 3;
 // A company's extraction project in a frontier region (L06, D-160), its own Kind::Extraction entity:
 // the company, the region and the venue serving it whose warehouse its haul goes to. Working, each
 // hour the haul in transit is received into the company's Stock at that venue, what is on the surface
-// goes into transit, and its reserves give up to extraction.totesPerHour to the surface; idle for a
-// day whose upkeep its company could not pay. What it has taken from the reserves and what the venue
+// goes into transit, as far as the venue's shuttles have room and its company pays them (Haulage), and
+// its reserves give up to extraction.totesPerHour to the surface, but not when idle, for a day whose
+// upkeep its company could not pay. What it has taken from the reserves and what the venue
 // has received, all told, in totes; and the totes of robots installed to stand in for its workers
 // (L87).
 struct Extraction

@@ -269,6 +269,28 @@ std::int64_t Earned(std::int64_t wages, double progress, double duration)
 // the grid, unless the work is exactly half a spacing over a whole number of them, when the rounding
 // to even depends on the point. Those additions are made at once; a tie, an addition leaving the
 // range and a subnormal progress are made one at a time.
+std::vector<std::uint64_t> Rationed(std::span<const std::uint64_t> wanted, std::uint64_t room)
+{
+	const std::uint64_t all = std::accumulate(wanted.begin(), wanted.end(), std::uint64_t{0});
+	std::vector<std::uint64_t> given{wanted.begin(), wanted.end()};
+	if (all <= room)
+		return given;
+	std::uint64_t left = room;
+	for (std::uint64_t &each : given)
+	{
+		each = static_cast<std::uint64_t>(static_cast<unsigned __int128>(each) * room / all);
+		left -= each;
+	}
+	for (std::size_t at = 0; at < given.size() && left > 0; ++at)
+	{
+		const std::uint64_t more = std::min(left, wanted[at] - given[at]);
+		given[at] += more;
+		left -= more;
+	}
+	return given;
+}
+
+
 double Added(double progress, double work, std::uint64_t times)
 {
 	while (times > 0)

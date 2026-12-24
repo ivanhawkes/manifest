@@ -14,6 +14,7 @@
 #include <manifest/company/Company.h>
 #include <manifest/query/Query.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::Query;
@@ -101,7 +102,9 @@ TEST_CASE("A player sees their own company as it was at the completed step, and 
 	                  2,
 	                  {{"Company1",
 	                    "Co",
-	                    25000,
+	                    25000 - World::ChargeOf(
+	                                World::BaseWorth(hosted.content, "ItemCopper", 3),
+	                                hosted.content.tuning.haulage.handlingBps),
 	                    {{"VenueKaupangr", "ItemCopper", 0, 2}},
 	                    {{"Ship1",
 	                      "Kestrel",

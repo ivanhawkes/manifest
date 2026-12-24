@@ -162,7 +162,8 @@ Snapshot Observe(
 				const entt::entity market = identities.Require(World::Kind::Market, report.venueId);
 				snapshot.markets.push_back(
 				    {report, report.source == World::Source::Docked, registry.get<World::Fees>(market),
-				     Copied(registry.try_get<World::Terms>(market))});
+				     Copied(registry.try_get<World::Terms>(market)),
+				     registry.get<World::Haulage>(market)});
 			}
 	}
 	const std::size_t governed = World::GovernedBy(registry, identities, actor.id);

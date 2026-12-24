@@ -480,7 +480,8 @@ struct BookingRow
 };
 
 // A venue the player's organisation operates, as the stations screen shows it: its posted fees, the
-// interest on arrears in percent a year and the shares of ships' upgrades and of ships, and, at a
+// interest on arrears in percent a year, what it takes of the worth of goods to handle and to haul
+// them, with its haul's last hour (L49), and the shares of ships' upgrades and of ships, and, at a
 // private one (bookable), its booking terms (L04): the priority premium in percent and the companies it
 // denies; the owner's changes not yet applied among them when edited. The open bookings there are of
 // every company, the owner's to see.
@@ -490,6 +491,9 @@ struct VenueRow
 	std::vector<FeeRow> fees;
 	std::int64_t berthPerOccupantHour{0};
 	std::int64_t arrearsPercent{0};
+	int handlingBps{0};
+	int haulBps{0};
+	World::Haulage haulage{};
 	ShareRow share{};
 	ShareRow shipShare{};
 	bool bookable{false};
@@ -1422,7 +1426,8 @@ class ClientModel
 
 	// A setting of a venue the player's organisation operates changed on the screen alone, by steps:
 	// `docking-<pad class>` and `berth-<pad class>` by a tenth of the fee, at least a credit,
-	// `occupant` by a credit, `arrears` and `priority` by a percent and ten, `share` and `shipShare` by
+	// `occupant` by a credit, `arrears` and `priority` by a percent and ten, `handling` and `haul` by
+	// half a percent within the tuning's bounds, `share` and `shipShare` by
 	// the tuning's step of a station's share of ships' upgrades and of ships; and a company denied or
 	// allowed again. ApplyVenue sends what changed, its fees (Company::SetFees) and its terms
 	// (Travel::SetTerms), each kept as AdjustAutopilot's changes are; UnknownTarget when nothing has.

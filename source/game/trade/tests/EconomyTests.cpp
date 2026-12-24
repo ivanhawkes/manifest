@@ -208,6 +208,28 @@ struct Hosted
 	}
 
 
+	// The region's people without what they had in store of the item, as if it had run out.
+	void Empty(std::string_view region, std::string_view item)
+	{
+		std::erase_if(
+		    world.Registry()
+		        .get<World::Pantry>(identities.Find(Kind::Household, std::string{region}))
+		        .store,
+		    [&](const World::Hauled &each) { return each.itemId == item; });
+	}
+
+
+	// The totes of the item on the ground or on the way up that the region's employer has made.
+	std::uint64_t Unhauled(std::string_view region, std::string_view item) const
+	{
+		std::uint64_t totes = 0;
+		for (const World::Hauled &each : Get<World::Production>(Kind::Employer, region).made)
+			if (each.itemId == item)
+				totes += each.ground + each.moving;
+		return totes;
+	}
+
+
 	double Opened(std::string_view region, std::string_view item) const
 	{
 		for (const World::Opened &opened : Get<World::Pantry>(Kind::Household, region).opened)
@@ -460,7 +482,7 @@ TEST_CASE("A batch reserves its wages, pays them as it works, and sells its good
 	CHECK(hosted.Balance(Kind::PublicAccount, kBriseisCoast) == treasury + 1);
 
 	// At 600 s the tote is made and the rest is paid: 164 gross in all, 16 of it withheld and 0.4
-	// carried, however the payments split. The tote is sold to the broker at its bid that turn.
+	// carried, however the payments split. The tote waits on the ground for the hour's round.
 	hosted.StepTo(599);
 	REQUIRE(production.batches.size() == 1);
 	hosted.world.Step();
@@ -469,12 +491,167 @@ TEST_CASE("A batch reserves its wages, pays them as it works, and sells its good
 	CHECK(hosted.Balance(Kind::HouseholdAccount, kBriseisCoast) == households + 148);
 	CHECK(hosted.Balance(Kind::PublicAccount, kBriseisCoast) == treasury + 16);
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical) == 0);
-	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical) == brokered + 1);
-	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) > 1'000'000 - 164);
+	CHECK(hosted.Unhauled(kBriseisCoast, kMedical) == 1);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical) == brokered);
+
+	// Landed, it is sold to the broker at its bid that turn.
+	hosted.StepTo(7'200);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical) == 0);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical) == brokered + 6);
 
 	// The next batch starts on the next step.
 	hosted.world.Step();
 	CHECK(production.batches.size() == 1);
+}
+
+
+TEST_CASE("Room short of what waits is shared by what each load wants, and none is made or lost")
+{
+	using Loads = std::vector<std::uint64_t>;
+	CHECK(Rationed(Loads{3, 5}, 8) == Loads{3, 5});
+	CHECK(Rationed(Loads{10, 30}, 20) == Loads{5, 15});
+	CHECK(Rationed(Loads{1, 1, 1}, 2) == Loads{1, 1, 0});
+	CHECK(Rationed(Loads{4, 0, 9}, 0) == Loads{0, 0, 0});
+	CHECK(Rationed(Loads{}, 5) == Loads{});
+}
+
+
+TEST_CASE(
+    "What is made from the land waits for the hour's round, is paid for once and lands an hour on")
+{
+	Hosted hosted{OneBatch()};
+	const auto made = [&hosted]
+	{ return hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).made; };
+	const auto haulage = [&hosted] { return hosted.Get<World::Haulage>(Kind::Market, kBriseis); };
+	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical);
+	hosted.StepTo(3'599);
+	CHECK(made() == std::vector<World::Hauled>{{std::string{kBriseis}, std::string{kMedical}, 5, 0}});
+
+	// The turn's payroll comes first, 16 credits of it; six totes of 656.25 credits are 39.4 at 1%, so
+	// 40, half the crew's, 2 of theirs withheld.
+	const std::int64_t employer = hosted.Balance(Kind::EmployerAccount, kBriseisCoast);
+	const std::int64_t venue = hosted.Balance(Kind::VenueAccount, kBriseis);
+	hosted.world.Step();
+	CHECK(made() == std::vector<World::Hauled>{{std::string{kBriseis}, std::string{kMedical}, 0, 6}});
+	CHECK(haulage() == World::Haulage{20, 6, 0, 0});
+	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) == employer - 40);
+	CHECK(hosted.Balance(Kind::VenueAccount, kBriseis) == venue + 20);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical) == brokered);
+
+	// Saved on their way, they land as they would have.
+	Hosted loaded{OneBatch()};
+	loaded.world.Load(hosted.world.Save());
+	hosted.StepTo(7'199);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical) == brokered);
+	CHECK(hosted.Balance(Kind::VenueAccount, kBriseis) == venue + 20);
+	hosted.world.Step();
+	loaded.StepTo(7'200);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical) == brokered + 6);
+
+	// Fast-forwarded, the rounds come at the same steps.
+	Hosted forwarded{OneBatch()};
+	Manifest::Host::ForwardTo(forwarded.world, 7'200);
+	CHECK(forwarded.world.StateHash() == hosted.world.StateHash());
+
+	// A save of goods on the ground out of order is refused.
+	hosted.world.Registry()
+	    .get<World::Production>(hosted.identities.Find(Kind::Employer, std::string{kBriseisCoast}))
+	    .made.assign(2, {std::string{kBriseis}, std::string{kMedical}, 1, 0});
+	CHECK_THROWS_WITH_AS(
+	    loaded.world.Load(hosted.world.Save()), doctest::Contains("on the ground"),
+	    Jettison::Serialise::FormatError);
+}
+
+
+TEST_CASE("Full shuttles leave the rest on the ground, and an employer with nothing is carried anyway")
+{
+	ContentSet content = OneBatch();
+	content.tuning.haulage.leastTotesPerHour = 4;
+	content.tuning.haulage.headroom = 0.01;
+	Hosted hosted{content};
+	hosted.StepTo(3'599);
+	hosted.world.Registry()
+	    .get<World::Account>(hosted.identities.Find(Kind::EmployerAccount, std::string{kBriseisCoast}))
+	    .balance = 0;
+	const std::int64_t venue = hosted.Balance(Kind::VenueAccount, kBriseis);
+	hosted.world.Step();
+	CHECK(hosted.Get<World::Haulage>(Kind::Market, kBriseis) == World::Haulage{4, 4, 0, 2});
+	CHECK(
+	    hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).made ==
+	    std::vector<World::Hauled>{{std::string{kBriseis}, std::string{kMedical}, 2, 4}});
+	CHECK(hosted.Balance(Kind::VenueAccount, kBriseis) == venue);
+	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) == 0);
+}
+
+
+TEST_CASE("What people buy goes down to them at the hour, saved on its way as it was")
+{
+	constexpr std::string_view kWater = "ItemDrinkingWater";
+	Hosted hosted;
+	hosted.StepTo(3'599);
+	const std::uint64_t bought = hosted.Totes(Kind::Household, kPhestosHighlands, kPhestos, kWater);
+	REQUIRE(bought > 0);
+	const auto water = [&hosted, kWater]
+	{
+		const std::vector<World::Hauled> &store =
+		    hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands).store;
+		const auto found = std::ranges::find(store, kWater, &World::Hauled::itemId);
+		REQUIRE(found != store.end());
+		return *found;
+	};
+	CHECK(water().moving == 0);
+	const std::int64_t venue = hosted.Balance(Kind::VenueAccount, kPhestos);
+	hosted.world.Step();
+	CHECK(water().moving == bought);
+	CHECK(hosted.Get<World::Haulage>(Kind::Market, kPhestos).down >= bought);
+	CHECK(hosted.Balance(Kind::VenueAccount, kPhestos) > venue);
+
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	hosted.StepTo(7'199);
+	const std::uint64_t ground = water().ground;
+	CHECK(water().moving == bought);
+	hosted.world.Step();
+	CHECK(water().ground + 1 >= ground + bought);
+	loaded.StepTo(7'200);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+}
+
+
+TEST_CASE("An employer digs its region's reserve of a good and, once it is gone, makes no more")
+{
+	ContentSet content = OneBatch();
+	for (Content::RegionDefinition &region : ScenarioOf(content).regions)
+		if (region.regionId == kBriseisCoast)
+			region.deposits = {{std::string{kMedical}, 3}};
+	Hosted hosted{content};
+	const auto left = [&hosted]
+	{ return hosted.Get<World::Deposits>(Kind::Region, kBriseisCoast).reserves.at(0).totes; };
+	hosted.world.Step();
+	CHECK(left() == 2);
+	hosted.StepTo(3'000);
+	CHECK(left() == 0);
+	CHECK(hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.empty());
+	CHECK(
+	    hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).made ==
+	    std::vector<World::Hauled>{{std::string{kBriseis}, std::string{kMedical}, 3, 0}});
+}
+
+
+TEST_CASE("People eat only what was brought down to them, and go short where no shuttle has the room")
+{
+	const auto shortIntervals = [](double headroom)
+	{
+		ContentSet content = Trading();
+		content.tuning.haulage.headroom = headroom;
+		content.tuning.haulage.leastTotesPerHour = 1;
+		Hosted hosted{content};
+		Manifest::Host::ForwardTo(hosted.world, 8 * 3'600);
+		return hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands).shortIntervals;
+	};
+	CHECK(shortIntervals(Trading().tuning.haulage.headroom) == 0);
+	CHECK(shortIntervals(0.01) > 0);
 }
 
 
@@ -515,8 +692,8 @@ TEST_CASE("An employer keeps what its broker's bids do not pay its wages for")
 	Entry(content, kBriseis, kMedical).demand = 0.0;
 	Hosted hosted{std::move(content)};
 	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical);
-	hosted.StepTo(700);
-	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical) == 1);
+	hosted.StepTo(7'200);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical) > 0);
 	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical) == brokered);
 	for (const auto [entity, order] : hosted.world.Registry().view<const World::Order>().each())
 		CHECK(order.ownerKind != Kind::Employer);
@@ -902,7 +1079,6 @@ TEST_CASE("A tote of drinking water is a credit at base price, to a part in a th
 TEST_CASE("Households buy their essentials through the book and consume each interval's need")
 {
 	Hosted hosted;
-	const std::int64_t funds = hosted.Balance(Kind::HouseholdAccount, kPhestosHighlands);
 	hosted.StepTo(60);
 	const auto &pantry = hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands);
 	CHECK(pantry.severity == 0.0);
@@ -928,9 +1104,15 @@ TEST_CASE("Households buy their essentials through the book and consume each int
 		}
 	CHECK(grains == 1);
 	CHECK(grain > 0.0);
-	CHECK(hosted.Balance(Kind::HouseholdAccount, kPhestosHighlands) < funds);
 
-	// Every essential met, the optional goods are bought too: Phestos's households want its glassware.
+	// Every essential met, the optional goods are bought too, and used once they are brought down:
+	// Phestos's households want its glassware. Not in the first minute, whose essentials were in store:
+	// the class that starts with nothing holds the others to its first wages until it has spent them.
+	hosted.StepTo(180);
+	CHECK(hosted.Totes(Kind::Household, kPhestosHighlands, kPhestos, "ItemGlassware") > 0);
+	CHECK(hosted.Opened(kPhestosHighlands, "ItemGlassware") == 0.0);
+	hosted.StepTo(7'200);
+	CHECK(pantry.unmet.empty());
 	CHECK(hosted.Opened(kPhestosHighlands, "ItemGlassware") > 0.0);
 	CHECK(hosted.Get<World::Region>(Kind::Region, kPhestosHighlands).health == 100.0);
 
@@ -1030,6 +1212,7 @@ TEST_CASE("An essential that cannot be bought is recorded and lowers health, and
 	ContentSet content = Trading();
 	Entry(content, kPhestos, kMedical).stock = 0;
 	Hosted hosted{std::move(content)};
+	hosted.Empty(kPhestosHighlands, kMedical);
 	hosted.StepTo(60);
 	const auto &pantry = hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands);
 
@@ -1044,7 +1227,6 @@ TEST_CASE("An essential that cannot be bought is recorded and lowers health, and
 	CHECK(pantry.unmet[0].pressure == doctest::Approx(1.0 / 60.0));
 	const auto &region = hosted.Get<World::Region>(Kind::Region, kPhestosHighlands);
 	CHECK(region.health == doctest::Approx(100.0 - 16.0 * 0.0133 / 60.0));
-	CHECK(hosted.Opened(kPhestosHighlands, "ItemGlassware") > 0.0);
 
 	// Briseis, supplied, is untouched by Phestos's shortage.
 	CHECK(hosted.Get<World::Region>(Kind::Region, kBriseisCoast).health == 100.0);
@@ -1054,6 +1236,8 @@ TEST_CASE("An essential that cannot be bought is recorded and lowers health, and
 	CHECK(pantry.shortIntervals == 2);
 	CHECK(pantry.unmet[0].quantity == doctest::Approx(2.0 * 125.0 / 1'440.0));
 	CHECK(pantry.unmet[0].pressure == doctest::Approx(1.0 / 60.0 + (1.0 - 1.0 / 60.0) / 60.0));
+	hosted.StepTo(180);
+	CHECK(hosted.Totes(Kind::Household, kPhestosHighlands, kPhestos, "ItemGlassware") > 0);
 }
 
 
@@ -1075,12 +1259,14 @@ TEST_CASE(
 		    std::ranges::find(grains, order.itemId) != grains.end())
 			cheapest = std::min(cheapest, order.limit);
 	hosted.Offer(kPhestos, "ItemBarley", 1, cheapest - 1);
+	hosted.Empty(kPhestosHighlands, kMedical);
+	for (const std::string_view grain : grains)
+		hosted.Empty(kPhestosHighlands, grain);
 	hosted.StepTo(60);
-	CHECK(hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands).unmet.empty());
 	CHECK(hosted.Totes(Kind::Company, "CompanyA", kPhestos, kMedical) == 1);
 	CHECK(hosted.Totes(Kind::Company, "CompanyA", kPhestos, "ItemBarley") == 0);
-	for (const std::string_view grain : grains)
-		CHECK((hosted.Opened(kPhestosHighlands, grain) > 0.0) == (grain == "ItemBarley"));
+	CHECK(hosted.Totes(Kind::Household, kPhestosHighlands, kPhestos, kMedical) == 1);
+	CHECK(hosted.Totes(Kind::Household, kPhestosHighlands, kPhestos, "ItemBarley") == 1);
 }
 
 
@@ -1089,6 +1275,7 @@ TEST_CASE("A need's pressure past a quarter calls a relief tender for the day's 
 	ContentSet content = Trading();
 	Entry(content, kPhestos, kMedical).stock = 0;
 	Hosted hosted{std::move(content)};
+	hosted.Empty(kPhestosHighlands, kMedical);
 
 	// Each short minute adds a sixtieth of the rest: 17 leave the pressure under a quarter, 18 past it.
 	hosted.StepTo(std::uint64_t{60} * 17);
@@ -1120,7 +1307,7 @@ TEST_CASE("A need's pressure past a quarter calls a relief tender for the day's 
 }
 
 
-TEST_CASE("A need's pressure raises the households' bid until they buy what the broker asks")
+TEST_CASE("Households bid more as their store runs down, before they go short of anything")
 {
 	ContentSet content = Trading();
 
@@ -1132,23 +1319,23 @@ TEST_CASE("A need's pressure raises the households' bid until they buy what the 
 	const std::uint64_t seeded = hosted.Totes(Kind::Broker, kPhestos, kPhestos, kMedical);
 	const auto &pantry = hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands);
 
-	// At its target the broker asks the reference, and the households buy.
+	// With three hours in store they buy nothing; a minute later, at its target the broker asks the
+	// reference, and they buy.
 	hosted.StepTo(60);
+	CHECK(hosted.Totes(Kind::Broker, kPhestos, kPhestos, kMedical) == seeded);
+	hosted.StepTo(120);
 	CHECK(hosted.Totes(Kind::Broker, kPhestos, kPhestos, kMedical) == seeded - 1);
 	CHECK(pantry.unmet.empty());
 
-	// Below it the broker asks more, and they go short until their pressure meets its ask.
-	std::uint64_t step = 60;
+	// Below it the broker asks more, and their store falls until what they bid meets its ask.
+	std::uint64_t step = 120;
 	while (hosted.Totes(Kind::Broker, kPhestos, kPhestos, kMedical) == seeded - 1 && step < 6'000)
 		hosted.StepTo(step += 60);
 
-	// Two intervals short: the ask at 9 totes of 10 is about 9% over the reference.
-	CHECK(step == 240);
-	CHECK(pantry.shortIntervals == 2);
-	const auto medical =
-	    std::ranges::find(pantry.unmet, std::string{"NeedBasicMedicalSupplies"}, &World::Unmet::needId);
-	REQUIRE(medical != pantry.unmet.end());
-	CHECK(medical->pressure > 0.029);
+	// The ask at 9 totes of 10 is about 9% over the reference, met with some 3% of the store gone.
+	CHECK(step > 180);
+	CHECK(step < 900);
+	CHECK(pantry.unmet.empty());
 }
 
 
@@ -1594,7 +1781,11 @@ TEST_CASE("An employer stops making, and paying for, what does not sell")
 		    .get<World::Account>(hosted.identities.Find(Kind::BrokerAccount, std::string{kBriseis}))
 		    .balance = 0;
 	};
-	const auto held = [&] { return hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical); };
+	const auto held = [&]
+	{
+		return hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical) +
+		       hosted.Unhauled(kBriseisCoast, kMedical);
+	};
 	const auto working = [&]
 	{ return !hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.empty(); };
 	broke();
@@ -1728,7 +1919,6 @@ TEST_CASE("A region loses the people its employer makes as settlers, and keeps i
 	const auto people = [&]
 	{ return hosted.Get<World::Region>(Kind::Region, kBriseisCoast).population; };
 	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
-	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kPassengers);
 	CHECK(people() == 1'000.0);
 
 	// A batch is four totes of a quarter person, and its people leave as it is made, not before.
@@ -1738,7 +1928,7 @@ TEST_CASE("A region loses the people its employer makes as settlers, and keeps i
 	CHECK(people() == 1'000.0);
 	hosted.StepTo(600);
 	CHECK(people() == 999.0);
-	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kPassengers) > brokered);
+	CHECK(hosted.Unhauled(kBriseisCoast, kPassengers) == 4);
 
 	// The second leaves it at the floor, and a third that would take it below is not started.
 	hosted.StepTo(1'200);
@@ -2037,7 +2227,7 @@ TEST_CASE("A ban stops an employer making and selling the good, and leaves what 
 
 	// The batch under way was finished; no other was begun, and what it made is not sold.
 	CHECK(employed(banned) == 0);
-	CHECK(banned.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical) == 1);
+	CHECK(banned.Unhauled(kBriseisCoast, kMedical) == 1);
 	CHECK(banned.Totes(Kind::Company, "CompanyA", kBriseis, kMedical) == 3);
 	std::uint64_t resting = 0;
 	for (const auto [entity, order] : banned.world.Registry().view<const World::Order>().each())

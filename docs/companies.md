@@ -344,6 +344,8 @@ venue the sender believes it is at, the item and a count. The checks, in order:
    `kMaxWarehouseTotes` less what the holding has and what the company's resting buy orders for the item there may still
    fill.
 
+Moved, the goods are charged the venue's [handling](stations.md#fees-by-fee-class), once at each end.
+
 An emptied holding or lot is removed, so nothing is kept as a record of zero.
 
 The sequence shows a player's first run with these commands and the order book's.

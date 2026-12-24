@@ -159,6 +159,8 @@ Every venue posts its own `World::Fees`, starting at the defaults in `balance.ya
 | --- | --- | --- |
 | Docking fee | As a journey to the venue starts (`Travel::Travel`) | The ship's company to the destination venue's account. It stays paid if the journey fails. |
 | Berth fee | On each simulation hour's last step, for every ship docked then | The company to the venue it is docked at: the class's `berthPerHour`, plus `berthPerOccupantHour` for each of the hull's occupants and passengers while the ship is connected to that venue's life support. |
+| Handling | As a ship loads goods from the venue's warehouse or unloads them into it: `Load`, `Unload`, and goods delivered to a tender, a freight contract, a port, a colony, an expedition or a project | The ship's company to the venue: `handlingBps` of the goods' base worth, rounded up. What it cannot pay is added to the ship's arrears; the move is not held up. Buying and selling inside the warehouse and refuelling pay none. |
+| Haul | As goods set out between the venue's warehouse and the ground it serves | Their owner to the venue and its crew ([the haul](economy.md#the-haul)). |
 | Arrears | First, with each hour's berth fee; in full, before the ship may leave | See [arrears and seizure](#arrears-and-seizure). |
 
 A journey is refused `InsufficientFunds` unless the company's account holds the destination's
@@ -182,14 +184,19 @@ docking fee already paid stay as they were. It checks before it writes:
 | --- | --- |
 | `UnknownTarget` | No such venue. |
 | `NotAuthorised` | The sender does not direct the operator, or no one does (the operator is AI-run). |
-| `InvalidQuantity` | The pad classes are not exactly the venue's, each once and in name order, a fee or rate is below 0, or the share of upgrades or of ships is outside its bounds or off its step. |
-| `RateTooHigh` | The arrears rate is above the game's usury limit, `charges.maxArrearsRateBps`. |
+| `InvalidQuantity` | The pad classes are not exactly the venue's, each once and in name order, a fee or rate is below 0, the haul's is below its crew's wages, or the share of upgrades or of ships is outside its bounds or off its step. |
+| `RateTooHigh` | The arrears rate is above the game's usury limit, `charges.maxArrearsRateBps`, or the handling or haul rate is above its most. |
 
 Two of them are the operator's shares: of [ships' upgrades](companies.md#upgrades) bought there, `upgradeShareBps`
 ([D-206](decision-ledger.md#d-206)), and of [whole ships](companies.md#buying-a-ship), `shipShareBps`
 ([D-208](decision-ledger.md#d-208)), neither moving the other. Each is from `stations.leastShareBps` (5%) to `mostShareBps`
 (35%) in steps of `shareStepBps` (0.1%), `operatorShareBps` (20%) at every venue until its operator posts another. Like the
 other fees they stay with the venue when its operator changes.
+
+Two more are shares of the base worth of goods ([D-220](decision-ledger.md#d-220)): `handlingBps`, from 0 to
+`haulage.mostHandlingBps` (5%), 0.5% until posted; and `haulBps`, from `haulage.crewBps` (0.5%, its crew's wages)
+to `mostHaulBps` (20%), 1% until posted. A company whose own player directs the operator pays no handling, and of
+the haul the crew's wages alone. An AI operator goes back to the tuning's.
 
 ### The AI operator's pricing level
 
@@ -488,7 +495,8 @@ The state diagram shows a docked ship's debt to its venue.
   whose arrears began `charges.seizureGraceDays` (7) days or more before, in entity order. Through
   its owner's own commands (`Company::Unload`, `Trade::Place`), it sells the cargo lot by lot in
   hold order, a tote at a time at the venue's best live bid, until the proceeds cover what is
-  owed or the bids run out. Opened life-support totes are kept. The totes not sold are loaded back.
+  owed or the bids run out. Opened life-support totes are kept. The totes not sold are loaded back, and no
+  [handling](#fees-by-fee-class) is charged for any of it.
   The company's account then pays what it can of the arrears.
 - **Auction.** Cargo enough to cover what is still owed, at the least first bids, then goes to
   [auction](trading.md#auctions) (`Trade::AuctionSeized`), which pays the arrears as it closes and the

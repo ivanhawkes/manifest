@@ -1,25 +1,29 @@
 // manifest-traders <options> [--players <n>] [--hours <h>] [--every <h>] [--activity <directory>]
-// [--established <bps>] [--visits <minutes>] [--jobs <n>]:
-// balances trading without a server (L01, L76), its activity log in the directory where one is given.
-// It provisions the players and puts each one's ship on a standing policy, as manifest-bot does, each
-// standing in for one of the world's own traders (World::Policy's worldTrader) but the jobs, then
-// steps the world, printing each trade as it is chosen and, every few hours, how many ships make for
-// each venue, what the companies hold, what they have hauled and how the regions fare. Established, the
-// world is one well under way (the user's, 2026-12-09): the companies start with 50,000 to 500,000
-// credits, and Bot1 is a magnate who governs the Phestos Highlands, owns the scenario's freighter and
-// pulse carrier and scales every fare of Phestos's gates to the basis points. With visits, each ship
-// stands in for a player who looks in only in an evening of three hours and three visits of so many
-// minutes a day (L76): its policy is on only then, unhandicapped as the world's own traders are. The
-// jobs, spread among them, are players' ships on standing policies, handicapped as players' are and
-// always on, so the two trade side by side in one world. A development tool, not shipped. A start that
-// fails exits 1, a bad command line 2.
+// [--established <bps>] [--visits <minutes>] [--jobs <n>] [--monopoly <venue> [--haul <bps>]
+// [--handling <bps>]]: balances trading without a server (L01, L76), its activity log in the directory
+// where one is given. It provisions the players and puts each one's ship on a standing policy, as
+// manifest-bot does, each standing in for one of the world's own traders (World::Policy's worldTrader)
+// but the jobs, then steps the world, printing each trade as it is chosen and, every few hours, how
+// many ships make for each venue, what the companies hold, what they have hauled and how the regions
+// fare. Established, the world is one well under way (the user's, 2026-12-09): the companies start with
+// 50,000 to 500,000 credits, and Bot1 is a magnate who governs the Phestos Highlands, owns the
+// scenario's freighter and pulse carrier and scales every fare of Phestos's gates to the basis points.
+// With visits, each ship stands in for a player who looks in only in an evening of three hours and
+// three visits of so many minutes a day (L76): its policy is on only then, unhandicapped as the world's
+// own traders are. The jobs, spread among them, are players' ships on standing policies, handicapped as
+// players' are and always on, so the two trade side by side in one world. With a monopoly, a player
+// with no ship on a policy directs the venue's operator and holds its haul and handling (L49) at the
+// rates given, or at the tuning's, so that the two runs differ in nothing else. A development tool, not
+// shipped. A start that fails exits 1, a bad command line 2.
 #include <manifest/company/Company.h>
+#include <manifest/content/Content.h>
 #include <manifest/host/ActivityLog.h>
 #include <manifest/host/Start.h>
 #include <manifest/policy/Policy.h>
 #include <manifest/procurement/Procurement.h>
 #include <manifest/space/Lanes.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/types/Pricing.h>
 #include <manifest/world/State.h>
 
 #include <algorithm>
@@ -75,6 +79,12 @@ struct Arguments
 
 	// How many of the ships are players' on standing policies (L76's measure in one world).
 	std::uint64_t jobs{0};
+
+	// The venue a player holds the haul and handling of, none if empty, at these rates; 0 for the
+	// tuning's.
+	std::string monopoly;
+	std::uint64_t haul{0};
+	std::uint64_t handling{0};
 };
 
 
@@ -83,7 +93,8 @@ int Usage()
 	std::fputs(
 	    std::format(
 	        "usage: manifest-traders {} [--players <n>] [--hours <h>] [--every <h>] "
-	        "[--activity <directory>] [--established <bps>] [--visits <minutes>] [--jobs <n>]\n",
+	        "[--activity <directory>] [--established <bps>] [--visits <minutes>] [--jobs <n>] "
+	        "[--monopoly <venue> [--haul <bps>] [--handling <bps>]]\n",
 	        Manifest::Host::kOptionsUsage)
 	        .c_str(),
 	    stderr);
@@ -103,12 +114,19 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 			arguments.activity = rest[index + 1];
 			continue;
 		}
+		if (rest[index] == "--monopoly")
+		{
+			arguments.monopoly = rest[index + 1];
+			continue;
+		}
 		std::uint64_t *pValue = rest[index] == "--players"       ? &arguments.players
 		                        : rest[index] == "--hours"       ? &arguments.hours
 		                        : rest[index] == "--every"       ? &arguments.every
 		                        : rest[index] == "--established" ? &arguments.established
 		                        : rest[index] == "--visits"      ? &arguments.visits
 		                        : rest[index] == "--jobs"        ? &arguments.jobs
+		                        : rest[index] == "--haul"        ? &arguments.haul
+		                        : rest[index] == "--handling"    ? &arguments.handling
 		                                                         : nullptr;
 		const std::string_view text = rest[index + 1];
 		if (!pValue)
@@ -230,6 +248,98 @@ void Establish(
 	for (const std::string &gateId : gates)
 		act(Manifest::Travel::kSetFareScale, Manifest::Travel::kVersion,
 		    Manifest::Travel::SetFareScale{gateId, static_cast<int>(scaleBps)});
+}
+
+
+// A player who directs the operator of Arguments::monopoly, and the rates they post there.
+void Monopolise(
+    Jettison::Sim::SimWorld &world, const Manifest::Host::Services &services,
+    Manifest::Host::ActivityLog *pActivity, const Arguments &arguments)
+{
+	entt::registry &registry = world.Registry();
+	const std::string name = "Monopolist";
+	Run(world, services, Actor{ActorKind::Administrator, "Host"}, pActivity,
+	    Manifest::Company::kProvision, Manifest::Company::kVersion,
+	    Manifest::Company::Provision{name, name, name + " Co", name + " Ship"});
+	const entt::entity broker = services.identities.Find(Kind::Broker, arguments.monopoly);
+	if (broker == entt::null)
+		throw std::runtime_error{std::format("no venue '{}'", arguments.monopoly)};
+	registry
+	    .get<Manifest::World::Organisation>(services.identities.Require(
+	        Kind::Organisation, registry.get<const Manifest::World::Broker>(broker).operatorId))
+	    .principalId = name;
+	Manifest::World::Fees fees = registry.get<const Manifest::World::Fees>(
+	    services.identities.Require(Kind::Market, arguments.monopoly));
+	if (arguments.haul != 0)
+		fees.haulBps = static_cast<int>(arguments.haul);
+	if (arguments.handling != 0)
+		fees.handlingBps = static_cast<int>(arguments.handling);
+	Run(world, services, Actor{ActorKind::Principal, name}, pActivity, Manifest::Company::kSetFees,
+	    Manifest::Company::kVersion, Manifest::Company::SetFees{arguments.monopoly, std::move(fees)});
+}
+
+
+// Each venue's prices, its best asks over the base prices of what its people need, at the station and
+// brought down to them, and of all it sells, the mean of each, its haul's last hour and its takings,
+// for what one leg's owner does to them (L49).
+void ReportVenues(const entt::registry &registry, const Manifest::Content::ContentSet &content)
+{
+	const auto microcredits = [&content](const std::string &itemId)
+	{
+		constexpr double kMicro = 1e6;
+		return Manifest::Core::BasePrice(Manifest::Content::FindItem(content, itemId)->basePrice)
+		           .value()
+		           .ToDouble() *
+		       kMicro;
+	};
+	std::map<std::string, std::pair<Manifest::World::Haulage, std::int64_t>> venues;
+	std::map<std::string, double> hauls;
+	for (const auto &[entity, identity, haulage, fees] :
+	     registry
+	         .view<
+	             const Manifest::World::Identity, const Manifest::World::Haulage,
+	             const Manifest::World::Fees>()
+	         .each())
+	{
+		venues[identity.id].first = haulage;
+		hauls[identity.id] = fees.haulBps / static_cast<double>(Manifest::Core::kWholeBps);
+	}
+	for (const auto &[entity, identity, account] :
+	     registry.view<const Manifest::World::Identity, const Manifest::World::Account>().each())
+		if (identity.kind == Kind::VenueAccount && venues.contains(identity.id))
+			venues[identity.id].second = account.balance;
+	for (const auto &[entity, reports] : registry.view<const Manifest::World::Reports>().each())
+		for (const Manifest::World::Report &report : reports.reports)
+		{
+			std::map<std::string, double> asked;
+			double all = 0.0;
+			for (const Manifest::World::Line &line : report.lines)
+				if (const double base = microcredits(line.itemId); line.Ask() > 0 && base > 0.0)
+					all += asked[line.itemId] = static_cast<double>(line.Ask()) / base;
+			double needs = 0.0;
+			int met = 0;
+			for (const Manifest::Content::NeedDefinition &need : content.tuning.needs)
+			{
+				double least = 0.0;
+				for (const Manifest::Content::ItemSelection &item : need.items)
+					if (const auto ask = asked.find(item.itemId);
+					    ask != asked.end() && (least == 0.0 || ask->second < least))
+						least = ask->second;
+				needs += least;
+				met += least > 0.0 ? 1 : 0;
+			}
+			const auto &[haulage, takings] = venues[report.venueId];
+			std::fputs(
+			    std::format(
+			        "venue {}: needs {:.3f} of base, {:.3f} brought down ({} on sale), goods {:.3f}, "
+			        "haul {} up {} down of {} {} waiting, account {}\n",
+			        report.venueId, needs / std::max(met, 1),
+			        needs / std::max(met, 1) + (met > 0 ? hauls[report.venueId] : 0.0), met,
+			        all / std::max(1.0, static_cast<double>(asked.size())), haulage.up, haulage.down,
+			        haulage.capacity, haulage.waiting, takings)
+			        .c_str(),
+			    stdout);
+		}
 }
 
 
@@ -477,6 +587,8 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 	}
 	if (arguments.established != 0)
 		Establish(world, services, pActivity, arguments.established);
+	if (!arguments.monopoly.empty())
+		Monopolise(world, services, pActivity, arguments);
 	std::vector<Trader> traders;
 	std::vector<std::pair<std::string, std::string>> ships;
 	for (const auto &[entity, identity, ship] :
@@ -554,7 +666,10 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 			trader.last = job;
 		}
 		if (minute % (arguments.every * kMinutesPerHour) == 0)
+		{
+			ReportVenues(registry, services.fleet.Content());
 			Report(registry, traders, minute, full, hauled, hauledByJobs);
+		}
 	}
 	session->Shutdown();
 }

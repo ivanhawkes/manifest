@@ -224,7 +224,9 @@ changes. They are the tests labelled `balance`.
 ```
 
 The ships are bots trading an established `stargates` world, and the run prints how its regions, classes and
-companies fare. A change that moves a world hash may fail a scenario's pin here that the gate does not see.
+companies fare. `manifest-traders --monopoly <venue> --haul <bps> --handling <bps>` has a player hold one
+station's [haul and handling](economy.md#the-haul) at those rates, to set beside a run at the tuning's. A change
+that moves a world hash may fail a scenario's pin here that the gate does not see.
 
 ### A gate that passed is not run again
 

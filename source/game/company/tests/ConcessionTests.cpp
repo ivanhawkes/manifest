@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <jettison/host/Session.h>
@@ -22,6 +23,7 @@
 #include <manifest/query/Query.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Pricing.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -266,20 +268,32 @@ struct Hosted
 	}
 
 
-	// Fixture bootstrap: the region's households hold plenty of each need's first item at Jorvik, or
-	// none of anything and no funds to buy with.
+	// What the venue takes for the goods as they are unloaded into it, each item's on its own (L49).
+	std::int64_t Handling(const std::vector<Content::ItemTotes> &goods) const
+	{
+		std::int64_t credits = 0;
+		for (const Content::ItemTotes &each : goods)
+			credits += World::ChargeOf(
+			    World::BaseWorth(Contents(), each.itemId, each.totes),
+			    Contents().tuning.haulage.handlingBps);
+		return credits;
+	}
+
+
+	// Fixture bootstrap: the region's households have plenty of each need's first item brought down to
+	// them from Jorvik, or none of anything and no funds to buy with.
 	void Feed(bool fed, const std::string &regionId = kFrontier)
 	{
 		constexpr std::uint64_t kPlenty = 1'000;
-		std::vector<World::Holding> &holdings =
-		    world.Registry().get<World::Stock>(Find(Kind::Household, regionId)).holdings;
-		holdings.clear();
+		const entt::entity household = Find(Kind::Household, regionId);
+		world.Registry().get<World::Stock>(household).holdings.clear();
+		std::vector<World::Hauled> &store = world.Registry().get<World::Pantry>(household).store;
+		store.clear();
 		Funds(Kind::HouseholdAccount, regionId) = 0;
 		if (!fed)
 			return;
 		for (const Content::NeedDefinition &need : Contents().tuning.needs)
-			holdings.push_back({std::string{kJorvik}, need.items.front().itemId, kPlenty, 0});
-		std::ranges::sort(holdings, {}, &World::KeyOf);
+			World::HauledAt(store, kJorvik, need.items.front().itemId).ground = kPlenty;
 	}
 
 
@@ -355,13 +369,16 @@ TEST_CASE(
 {
 	Hosted hosted;
 
-	// Published before anyone builds: the frontier's term and reserves, the core's worked out.
+	// Published before anyone builds: the frontier's term and reserves, the core's left to its
+	// employer.
 	const Query::Snapshot published = Query::Observe(hosted.world, hosted.services.identities, kBea);
 	REQUIRE(published.deposits.size() == 2);
 	const Query::DepositsView &core = published.deposits[0];
 	CHECK(core.regionId == kCore);
 	CHECK_FALSE(core.deposits.frontier);
-	CHECK(core.deposits.reserves == std::vector<World::Lot>{{kTin, 0}});
+	REQUIRE(core.deposits.reserves.size() == 1);
+	CHECK(core.deposits.reserves[0].itemId == kTin);
+	CHECK(core.deposits.reserves[0].totes < 480);
 	const Query::DepositsView &frontier = published.deposits[1];
 	CHECK(frontier.regionId == kFrontier);
 	CHECK(frontier.deposits.frontier);
@@ -445,6 +462,60 @@ TEST_CASE(
 	REQUIRE(seen.extractions.size() == 2);
 	CHECK(seen.extractions[1].extractionId == "Extraction2");
 	CHECK(seen.deposits[1].concession == concession);
+}
+
+
+TEST_CASE("A company that cannot pay the haul leaves its goods on the ground until it can (L49)")
+{
+	Hosted hosted;
+	hosted.BuildPort(kSouth);
+	hosted.StartWorking("Extraction1", kJorvik);
+	const World::Extraction &extraction = hosted.Extraction("Extraction1");
+	std::int64_t &balance = hosted.world.Registry()
+	                            .get<World::Account>(hosted.Find(Kind::CompanyAccount, "Company1"))
+	                            .balance;
+	hosted.PassHour();
+	const std::uint64_t dug = extraction.surface.at(0).totes;
+	REQUIRE(dug > 0);
+	const std::int64_t held = std::exchange(balance, 0);
+	hosted.PassHour();
+	CHECK(extraction.transit.empty());
+	CHECK(extraction.surface.at(0).totes >= dug);
+	const std::uint64_t waiting = extraction.surface.at(0).totes;
+	balance = held;
+	hosted.PassHour();
+	CHECK(extraction.transit == std::vector<World::Lot>{{kTin, waiting}});
+	CHECK(
+	    extraction.extracted == extraction.received + waiting +
+	                                (extraction.surface.empty() ? 0 : extraction.surface.at(0).totes));
+}
+
+
+TEST_CASE("Mined goods wait on the ground while the people's own fill the shuttles (L49)")
+{
+	Hosted hosted;
+	hosted.BuildPort(kSouth);
+	hosted.StartWorking("Extraction1", kJorvik);
+	const World::Extraction &extraction = hosted.Extraction("Extraction1");
+	hosted.PassHour();
+	REQUIRE_FALSE(extraction.surface.empty());
+
+	// Fixture bootstrap: Glaukos East's people have bought hours of the shuttles' room of water.
+	hosted.world.Registry()
+	    .get<World::Stock>(hosted.Find(Kind::Household, "RegionGlaukosEast"))
+	    .holdings = {{std::string{kJorvik}, "ItemDrinkingWater", 10'000, 0}};
+	hosted.PassHour();
+	const auto &haulage =
+	    hosted.world.Registry().get<World::Haulage>(hosted.Find(Kind::Market, std::string{kJorvik}));
+	CHECK(haulage.down == haulage.capacity);
+	CHECK(haulage.up == 0);
+	CHECK(haulage.waiting > 0);
+	CHECK(extraction.transit.empty());
+	const std::uint64_t waiting = extraction.surface.at(0).totes;
+	for (int hour = 0; hour < 24 && extraction.transit.empty(); ++hour)
+		hosted.PassHour();
+	CHECK_FALSE(extraction.transit.empty());
+	CHECK(extraction.transit.at(0).totes >= waiting);
 }
 
 
@@ -809,7 +880,7 @@ TEST_CASE(
 
 	// Its treasury is public money, not the company's: neither moved, and the puppet's policies are
 	// Ada's to set, through its government, not her company.
-	CHECK(hosted.Balance("Company1") == kWealth);
+	CHECK(hosted.Balance("Company1") == kWealth - hosted.Handling(tuning.inputs));
 	CHECK(hosted.Funds(Kind::PublicAccount) == treasury);
 	const Manifest::Trade::SetBasicIncome income{kFrontier, true, 100};
 	CHECK(
@@ -1197,7 +1268,7 @@ TEST_CASE(
 	REQUIRE(hosted.Supply(kAda, "Colony3", "Ship1") == Result::Succeeded);
 	CHECK(hosted.Colony("Colony3").phase == World::ColonyPhase::Founded);
 	CHECK(hosted.Colony("Colony3").deposit == 0);
-	CHECK(hosted.Balance("Company1") == ada);
+	CHECK(hosted.Balance("Company1") == ada - hosted.Handling(tuning.inputs));
 	CHECK(abandon(kAda, "Colony3") == Result::Closed);
 }
 

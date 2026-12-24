@@ -183,8 +183,9 @@ start at 0.
 
 ### Selling and the floor
 
-Docked at the destination, the job unloads the lot and offers it at one limit price, cancels what
-did not fill and loads the rest back. The limit is the lowest at which every sale nets at least its
+Docked at the destination, the job unloads as much of the lot as the bids there take at one limit price,
+offers it at that, cancels what did not fill and loads it back; the rest stays aboard, its
+[handling](economy.md#the-haul) saved. The limit is the lowest at which every sale nets at least its
 share of the floor, however the book splits it into up to `Trade::kMaxFills` fills
 (`Policy::SellLimit`). Each fill's gross rounds to the nearest credit and its fee rounds up, so the
 limit allows 1.5 credits a fill. Where the reported bids reach lower levels that still recover the

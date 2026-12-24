@@ -649,8 +649,9 @@ Result Delivered(
 		return Result::WrongVenue;
 
 	return Unload(
-	           world, rules.tuning.inputs, registry.get<World::Cargo>(ship),
-	           registry.get<World::Stock>(market), record, deliver.shipId, "port-goods")
+	           world, rules.identities, rules.content, rules.tuning.inputs,
+	           registry.get<World::Cargo>(ship), registry.get<World::Stock>(market), record,
+	           deliver.shipId, "port-goods")
 	           ? Result::Succeeded
 	           : Result::InsufficientStock;
 }

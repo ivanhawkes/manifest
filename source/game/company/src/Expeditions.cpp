@@ -272,8 +272,8 @@ Result Delivered(
 
 	World::Stock &stock = registry.get<World::Stock>(project);
 	if (!Unload(
-	        world, rules.tuning.inputs, registry.get<World::Cargo>(ship), stock, record, deliver.shipId,
-	        "expedition-goods"))
+	        world, rules.identities, rules.content, rules.tuning.inputs,
+	        registry.get<World::Cargo>(ship), stock, record, deliver.shipId, "expedition-goods"))
 		return Result::InsufficientStock;
 
 	(void)World::Equip(world, project, rules.tuning.inputs);

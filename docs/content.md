@@ -426,6 +426,7 @@ explains it; the loader holds each value to its range and its references.
 | `procurement`, `projects`, `recipes` | [Regions, governors and public projects](governance.md) |
 | `colony`, `remediation` | [A company's colony](economy.md#a-companys-colony), [kinds of world](economy.md#kinds-of-world) |
 | `concessions`, `extraction` | [Frontier concessions and extraction](economy.md#frontier-concessions-and-extraction) |
+| `haulage` | [The haul](economy.md#the-haul) and the warehouse's [handling](stations.md#fees-by-fee-class) |
 | `frontier` | [A generated frontier](space-plan.md#a-generated-frontier-l12) |
 | `moongates` | [Hauled moongates](travel.md#hauled-moongates) |
 

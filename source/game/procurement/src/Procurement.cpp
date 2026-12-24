@@ -30,6 +30,7 @@
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/FromContent.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/Social.h>
 #include <manifest/world/World.h>
@@ -130,6 +131,7 @@ struct Rules
 	double buildPlantAt{1.0};
 
 	Content::ComputeTuning compute;
+	const Content::ContentSet *pContent{nullptr};
 	const Content::TuningDefinition *pTuning{nullptr};
 
 	// In the scenario's order.
@@ -921,6 +923,7 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 	        .itemId = tender.itemId,
 	        .totes = accepted,
 	        .credits = paid});
+	World::PayHandling(world, *rules.pIdentities, *rules.pContent, shipEntity, tender.itemId, accepted);
 	if (tender.delivered == tender.totes)
 	{
 		const std::string regionId = tender.regionId;
@@ -1624,6 +1627,7 @@ Rules MakeRules(
 	rules.publicFrom = periods.daySteps * content.tuning.ports.publicAfterDays;
 	rules.buildPlantAt = content.tuning.power.buildAt;
 	rules.compute = content.tuning.compute;
+	rules.pContent = &content;
 	rules.pTuning = &content.tuning;
 	std::set<std::string, std::less<>> made;
 	for (const Content::VenueDefinition &venue : scenario.venues)

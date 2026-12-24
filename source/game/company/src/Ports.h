@@ -60,10 +60,13 @@ void RegisterFrontier(
 std::uint64_t RunningOf(const entt::registry &registry, const World::Identities &identities);
 
 // Moves from the ship's cargo into the stock, at the venue it is docked at, as many totes of each of
-// the goods as the stock still needs, each an activity of the kind named; whether any moved.
+// the goods as the stock still needs, each an activity of the kind named and its handling charged the
+// ship's company (World::PayHandling); whether any moved.
 bool Unload(
-    Jettison::Sim::SimWorld &world, const std::vector<Content::ItemTotes> &goods, World::Cargo &cargo,
-    World::Stock &stock, const World::Ship &ship, const std::string &shipId, std::string_view what);
+    Jettison::Sim::SimWorld &world, const World::Identities &identities,
+    const Content::ContentSet &content, const std::vector<Content::ItemTotes> &goods,
+    World::Cargo &cargo, World::Stock &stock, const World::Ship &ship, const std::string &shipId,
+    std::string_view what);
 
 // Whether the stock holds all of the goods.
 bool AllIn(const World::Stock &stock, const std::vector<Content::ItemTotes> &goods);

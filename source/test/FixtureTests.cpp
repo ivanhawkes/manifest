@@ -43,6 +43,7 @@
 #include <manifest/query/Query.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/State.h>
 
 using Jettison::Serialise::BinaryArchive;
@@ -130,14 +131,24 @@ std::map<std::string, std::int64_t> CompanyCredits(const entt::registry &registr
 }
 
 
-// The whole totes of each item the world holds: every owner's holdings, reserved ones among them, and
-// every hold's lots and the totes opened for a ship's life support, each still a tote.
+// The whole totes of each item the world holds: every owner's holdings, reserved ones among them, what
+// lies on the ground or is on its way between it and a warehouse (L49), and every hold's lots and the
+// totes opened for a ship's life support, each still a tote.
 std::map<std::string, std::int64_t> Totes(const entt::registry &registry)
 {
 	std::map<std::string, std::int64_t> totes;
 	for (const auto &[entity, stock] : registry.view<const World::Stock>().each())
 		for (const World::Holding &holding : stock.holdings)
 			totes[holding.itemId] += static_cast<std::int64_t>(holding.available + holding.reserved);
+	const auto hauled = [&totes](const std::vector<World::Hauled> &goods)
+	{
+		for (const World::Hauled &each : goods)
+			totes[each.itemId] += static_cast<std::int64_t>(each.ground + each.moving);
+	};
+	for (const auto &[entity, production] : registry.view<const World::Production>().each())
+		hauled(production.made);
+	for (const auto &[entity, pantry] : registry.view<const World::Pantry>().each())
+		hauled(pantry.store);
 	for (const auto &[entity, cargo] : registry.view<const World::Cargo>().each())
 	{
 		for (const World::Lot &lot : cargo.lots)
@@ -659,7 +670,7 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves with
 	// what a save holds, the fixture's content or stream, or the engine's movement or save format.
-	CHECK(hosted.world.StateHash() == 0x555ffef8b817ea97ULL);
+	CHECK(hosted.world.StateHash() == 0x1019ab7a0f762d02ULL);
 }
 
 
@@ -712,7 +723,7 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	// Served on from the restore, through the journal, it reaches the loop's own world.
 	FromCruise(restored);
 	CheckLedger(restored);
-	CHECK(restored.world.StateHash() == 0x555ffef8b817ea97ULL);
+	CHECK(restored.world.StateHash() == 0x1019ab7a0f762d02ULL);
 }
 
 
@@ -899,7 +910,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0xc14da70a9c70ac36ULL);
+	CHECK(hosted.world.StateHash() == 0x02b2b1a846c576feULL);
 
 	// Loaded mid-job, it went on to the same world, but for how near the last ship to land at a pad now
 	// free came to it: a load drifts a ship near a station by a hair (docs/persistence.md).
@@ -2041,7 +2052,7 @@ TEST_CASE("The ledger finds a tote lost in a step the households consume in")
 	hosted.Bootstrap();
 	const auto turn = static_cast<std::uint64_t>(std::llround(
 	    hosted.services.fleet.Content().tuning.economy.intervalSeconds / hosted.world.FixedStep()));
-	ForwardTo(hosted, turn * 10 - 1);
+	ForwardTo(hosted, turn * 11 - 1);
 	REQUIRE_FALSE(hosted.goodsBreach);
 
 	// A system no sink of the game's: a tote of the first holding with one, taken.
@@ -2074,8 +2085,8 @@ TEST_CASE("The ledger finds a batch's totes lost where its item was held nowhere
 	hosted.Bootstrap();
 	entt::registry &registry = hosted.world.Registry();
 
-	// Fixture bootstrap: copper held nowhere and none of it on order, and a batch of it a tenth of a
-	// step from done.
+	// Fixture bootstrap: copper held nowhere and none of it on order or on the ground, and a batch of
+	// it a tenth of a step from done.
 	std::vector<entt::entity> orders;
 	for (const auto [entity, order] : registry.view<World::Order>().each())
 		if (order.itemId == kGood)
@@ -2087,34 +2098,37 @@ TEST_CASE("The ledger finds a batch's totes lost where its item was held nowhere
 		    stock.holdings, [](const World::Holding &holding) { return holding.itemId == kGood; });
 	bool finishing = false;
 	for (auto [entity, production] : registry.view<World::Production>().each())
+	{
+		std::erase_if(production.made, [](const World::Hauled &made) { return made.itemId == kGood; });
 		for (World::Batch &batch : production.batches)
 			if (batch.itemId == kGood)
 			{
 				batch.progress = batch.duration - hosted.world.FixedStep() * 0.1;
 				finishing = true;
 			}
+	}
 	REQUIRE(finishing);
 	REQUIRE_FALSE(Totes(registry).contains(std::string{kGood}));
 	hosted.credits = Credits(registry);
 	hosted.creditBreach.reset();
 
-	// A system no sink of the game's: the batch's copper, taken as it is delivered.
+	// A system no sink of the game's: the batch's copper, taken from the ground as it is made.
 	std::uint64_t lost = 0;
 	hosted.world.RegisterSystem(
 	    {.name = "test.loseFresh",
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = Jettison::Ecs::Access::Of<World::Stock>().Writing<World::Stock>(),
+	     .access = Jettison::Ecs::Access::Of<World::Production>().Writing<World::Production>(),
 	     .after = {std::string{Trade::kObserve}},
 	     .run = [&](entt::registry &state, double)
 	     {
-		     for (auto [entity, stock] : state.view<World::Stock>().each())
+		     for (auto [entity, production] : state.view<World::Production>().each())
 			     std::erase_if(
-			         stock.holdings,
-			         [&](const World::Holding &holding)
+			         production.made,
+			         [&](const World::Hauled &made)
 			         {
-				         if (holding.itemId != kGood)
+				         if (made.itemId != kGood)
 					         return false;
-				         lost += holding.available + holding.reserved;
+				         lost += made.ground + made.moving;
 				         return true;
 			         });
 	     }});
@@ -2140,12 +2154,33 @@ TEST_CASE("Eight days of two traders keep every broker's stock within half and t
 		for (const World::Holding &holding : stock.holdings)
 			targets[identity.id + "/" + holding.itemId] = holding.available + holding.reserved;
 	REQUIRE_FALSE(targets.empty());
+
+	// Every tote made and used up over the days accounts for each item's change, and no credit is made
+	// or lost, whatever leg of the chain the goods are on (L49).
+	std::map<std::string, std::int64_t> expected = Totes(registry);
+	const std::int64_t credits = Credits(registry);
+	const auto count = [&expected](const std::vector<Jettison::Sim::SimEvent> &events)
+	{
+		for (const Jettison::Sim::SimEvent &raised : events)
+			if (const auto *pMade = raised.event.try_cast<Trade::Produced>())
+				expected[pMade->itemId] += static_cast<std::int64_t>(pMade->totes);
+			else if (const auto *pUsed = raised.event.try_cast<Trade::Consumed>())
+				expected[pUsed->itemId] -= static_cast<std::int64_t>(pUsed->totes);
+	};
+	(void)hosted.world.Events().Take();
 	const std::uint64_t first = hosted.world.Clock().Step();
 	const std::uint64_t day = std::uint64_t{60} * 60 * 24;
 	for (std::uint64_t days = 1; days <= 8; ++days)
 	{
 		const std::uint64_t end = first + days * day;
-		Manifest::Host::ForwardTo(hosted.world, end, Manifest::Host::kDropEvents);
+		Manifest::Host::ForwardTo(hosted.world, end, count);
+		CHECK(Credits(registry) == credits);
+		const std::map<std::string, std::int64_t> totes = Totes(registry);
+		for (const auto &[item, total] : expected)
+		{
+			const auto now = totes.find(item);
+			CHECK_MESSAGE((now == totes.end() ? 0 : now->second) == total, item << " day " << days);
+		}
 		for (const auto &[entity, identity, broker, stock] :
 		     registry.view<const World::Identity, const World::Broker, const World::Stock>().each())
 			for (const World::Holding &holding : stock.holdings)
@@ -2486,6 +2521,7 @@ void FromCassiopea(Hosted &hosted)
 	ForwardTo(hosted, Tendered(hosted, kGood).tender.bidClose + 1);
 	const std::int64_t before = hosted.Seen().credits;
 	std::int64_t paid = 0;
+	std::int64_t handled = 0;
 	for (const std::string_view item : {kGood, kTin})
 	{
 		const Manifest::Query::TenderView awarded = Tendered(hosted, item);
@@ -2500,12 +2536,16 @@ void FromCassiopea(Hosted &hosted)
 		CHECK(fulfilled.state == World::TenderState::Fulfilled);
 		CHECK(fulfilled.delivered == fulfilled.totes);
 		paid += fulfilled.price;
+		const Manifest::Content::ContentSet &content = hosted.services.fleet.Content();
+		handled += World::ChargeOf(
+		    World::BaseWorth(content, item, fulfilled.totes), content.tuning.haulage.handlingBps);
 	}
 
-	// Paid each total, the bonds returned, and the hold empty.
+	// Paid each total less the warehouse's handling of it (L49), the bonds returned, and the hold
+	// empty.
 	CHECK(
-	    hosted.Seen().credits ==
-	    before + paid + Tendered(hosted, kGood).tender.bond + Tendered(hosted, kTin).tender.bond);
+	    hosted.Seen().credits == before + paid - handled + Tendered(hosted, kGood).tender.bond +
+	                                 Tendered(hosted, kTin).tender.bond);
 	CHECK(hosted.Ship1().cargo.empty());
 
 	// The last delivery's step consumed the inputs and began the work; its last step unlocks the
@@ -2582,7 +2622,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0xe3f335fa807e4ccbULL);
+	CHECK(hosted.world.StateHash() == 0x34cd62e7af300dddULL);
 }
 
 
@@ -2941,7 +2981,7 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x13aebc6573308f3dULL);
+	CHECK(hosted.world.StateHash() == 0x6fa97237ec3efe9cULL);
 }
 
 

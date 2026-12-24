@@ -66,6 +66,16 @@
 					<td><span data-attr-id="'arrears-' + i">{{venue.arrearsPercent}}</span>%</td>
 					<td class="actions"><button data-attr-id="'arrears-less-' + i" data-event-click="adjustVenue(venue.venueId, 'arrears', -1)">-</button><button data-attr-id="'arrears-more-' + i" data-event-click="adjustVenue(venue.venueId, 'arrears', 1)">+</button></td>
 				</tr>
+				<tr>
+					<td class="setting">[[manifest.stations.handling]]</td>
+					<td><span data-attr-id="'handling-' + i">{{venue.handlingBps / 100 | decimal(1)}}</span>[[manifest.stations.percent]]</td>
+					<td class="actions"><button data-attr-id="'handling-less-' + i" data-event-click="adjustVenue(venue.venueId, 'handling', -1)">-</button><button data-attr-id="'handling-more-' + i" data-event-click="adjustVenue(venue.venueId, 'handling', 1)">+</button></td>
+				</tr>
+				<tr>
+					<td class="setting">[[manifest.stations.haul]]</td>
+					<td><span data-attr-id="'haul-' + i">{{venue.haulBps / 100 | decimal(1)}}</span>[[manifest.stations.percent]]</td>
+					<td class="actions"><button data-attr-id="'haul-less-' + i" data-event-click="adjustVenue(venue.venueId, 'haul', -1)">-</button><button data-attr-id="'haul-more-' + i" data-event-click="adjustVenue(venue.venueId, 'haul', 1)">+</button></td>
+				</tr>
 				<tr data-if="venue.bookable">
 					<td class="setting">[[manifest.stations.priority]]</td>
 					<td><span data-attr-id="'priority-' + i">{{venue.priorityPercent}}</span>%</td>
@@ -85,6 +95,7 @@
 					<td class="actions"><button data-attr-id="'ship-share-less-' + i" data-event-click="adjustVenue(venue.venueId, 'shipShare', -1)">-</button><button data-attr-id="'ship-share-more-' + i" data-event-click="adjustVenue(venue.venueId, 'shipShare', 1)">+</button></td>
 				</tr>
 			</table>
+			<p data-attr-id="'hauled-' + i">[[manifest.stations.hauled]]</p>
 			<div data-alias-share="venue.share">
 				<p data-if="share.exampleId != ''" data-attr-id="'share-example-' + i">[[manifest.stations.example]]</p>
 			</div>

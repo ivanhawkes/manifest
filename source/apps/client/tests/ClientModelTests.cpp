@@ -607,11 +607,19 @@ TEST_CASE(
 	REQUIRE(kaupangr != model.View().venues.end());
 	CHECK_FALSE(kaupangr->bookable);
 	const std::int64_t arrears = kaupangr->arrearsPercent;
+	CHECK(kaupangr->handlingBps == 50);
+	CHECK(kaupangr->haulBps == 100);
 	model.AdjustVenue("VenueKaupangr", "arrears", 1);
+
+	// What it takes of goods' worth goes by half a percent, within the tuning's bounds (L49).
+	model.AdjustVenue("VenueKaupangr", "handling", 100);
+	model.AdjustVenue("VenueKaupangr", "haul", -100);
 	CHECK(Answer(model, world, model.ApplyVenue("VenueKaupangr")) == Result::Succeeded);
-	CHECK(
-	    std::ranges::find(model.View().venues, "VenueKaupangr", &Manifest::Client::VenueRow::venueId)
-	        ->arrearsPercent == arrears + 1);
+	const auto posted =
+	    std::ranges::find(model.View().venues, "VenueKaupangr", &Manifest::Client::VenueRow::venueId);
+	CHECK(posted->arrearsPercent == arrears + 1);
+	CHECK(posted->handlingBps == 500);
+	CHECK(posted->haulBps == 50);
 	model.Deny("VenueKaupangr", "Company1", true);
 	CHECK(Answer(model, world, model.ApplyVenue("VenueKaupangr")) == Result::NotBookable);
 }

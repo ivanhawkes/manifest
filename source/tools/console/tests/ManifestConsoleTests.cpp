@@ -669,8 +669,10 @@ TEST_CASE(
 	MANIFEST_CHECK_CONTAINS(spawned, "\n    fees: battlecruiser 77000 to dock and 15400 an hour,");
 	MANIFEST_CHECK_CONTAINS(
 	    spawned, ", titan 495000 to dock and 99000 an hour, 2 an hour for each connected occupant, "
-	             "arrears at 1000 bps a year, 2000 bps of a ship's upgrade, 2000 bps of a ship\n    "
-	             "ItemCopper: ");
+	             "arrears at 1000 bps a year, 2000 bps of a ship's upgrade, 2000 bps of a ship, 50 bps "
+	             "of cargo's "
+	             "worth to handle it and 100 to haul it to or from the ground\n    haul, the last "
+	             "hour: ");
 	MANIFEST_CHECK_CONTAINS(
 	    spawned, "VenueBreidablik: stale published report, observed 0.0 simulation minutes ago");
 	CHECK(Execute(session, "observe").text.find("markets") == std::string::npos);
@@ -711,7 +713,7 @@ TEST_CASE(
 
 	// Unloaded and sold a tote at a time at the bid her report of Briseis, live now, shows, the
 	// broker's ladder two totes a level there, both at its first, 1,862 credits each less 8 in
-	// fees; Phestos's is stale.
+	// fees, and less the 17 each warehouse took to handle them; Phestos's is stale.
 	Execute(session, "cargo unload Ada Ship1 VenueBreidablik ItemFurs 2");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.Unload: Succeeded");
 	const std::string arrived = Execute(session, "observe Ada").text;
@@ -730,7 +732,7 @@ TEST_CASE(
 		MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.Place: Succeeded");
 	}
 	const std::string sold = Execute(session, "observe Ada").text;
-	MANIFEST_CHECK_CONTAINS(sold, "Company1 'Ada Co': 26146 credits");
+	MANIFEST_CHECK_CONTAINS(sold, "Company1 'Ada Co': 26112 credits");
 	CHECK(sold.substr(0, sold.find("\nmarkets")).find("ItemFurs") == std::string::npos);
 	MANIFEST_CHECK_CONTAINS(sold, "ItemFurs: bid");
 	MANIFEST_CHECK_CONTAINS(sold, "last sold at");
@@ -748,7 +750,7 @@ TEST_CASE(
 	Execute(session, "cancel Ada " + orderId);
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.Cancel: Succeeded");
 	const std::string cancelled = Execute(session, "observe Ada").text;
-	MANIFEST_CHECK_CONTAINS(cancelled, "26146 credits");
+	MANIFEST_CHECK_CONTAINS(cancelled, "26112 credits");
 	CHECK(cancelled.find("Order") == std::string::npos);
 
 	// Goods held there are consigned; none of it is.
@@ -1640,23 +1642,24 @@ TEST_CASE(
 	HostGovernance(session);
 	for (const std::string command :
 	     {"fees", "fees Ada VenueJorvik 2 100 2000 2000",
-	      "fees Ada VenueJorvik 2 100 2000 2000 shuttle 60",
-	      "fees Ada VenueJorvik 2 100 2000 2000 shuttle 60 12 titan",
-	      "fees Ada VenueJorvik x 100 2000 2000 shuttle 60 12",
-	      "fees Ada VenueJorvik 2 100 2000 2000 shuttle 60 -12",
-	      "fees Ada VenueJorvik 2 3000000000 2000 2000 shuttle 60 12"})
+	      "fees Ada VenueJorvik 2 100 2000 2000 50 100 shuttle 60",
+	      "fees Ada VenueJorvik 2 100 2000 2000 50 100 shuttle 60 12 titan",
+	      "fees Ada VenueJorvik x 100 2000 2000 50 100 shuttle 60 12",
+	      "fees Ada VenueJorvik 2 100 2000 2000 50 100 shuttle 60 -12",
+	      "fees Ada VenueJorvik 2 3000000000 2000 2000 50 100 shuttle 60 12"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
 	}
 	MANIFEST_CHECK_CONTAINS(
-	    Execute(session, "fees Ada VenueJorvik 2 100 2000 2000 shuttle 60").text,
+	    Execute(session, "fees Ada VenueJorvik 2 100 2000 2000 50 100 shuttle 60").text,
 	    "usage: fees <principal> <venue> <occupant fee> <arrears rate bps> <upgrade share "
-	    "bps> <ship share bps> <class> <docking> <berth>");
+	    "bps> <ship share bps> <handling bps> <haul bps> <class> <docking> <berth>");
 
 	// The AI runs the venue's operator, so no principal's fees are authorised.
 	MANIFEST_CHECK_CONTAINS(
-	    Execute(session, "fees Ada VenueJorvik 2 100 2000 2000 shuttle 60 12 titan 495000 99000").text,
+	    Execute(session, "fees Ada VenueJorvik 2 100 2000 2000 50 100 shuttle 60 12 titan 495000 99000")
+	        .text,
 	    "Ada's request 1");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.SetFees: NotAuthorised");
 }
@@ -1760,7 +1763,9 @@ TEST_CASE(
 	// The term is published before anyone builds: no port there, no concession, nothing to exploit.
 	const std::string state = Execute(session, "concession state Ada").text;
 	MANIFEST_CHECK_CONTAINS(state, "Running 0.00 h. An extraction project takes 1 totes an hour");
-	MANIFEST_CHECK_CONTAINS(state, "RegionCassiopeaLowlands, Resource world: 0 ItemTin, the core");
+
+	// Cassiopea's employer has begun on a tote of its own.
+	MANIFEST_CHECK_CONTAINS(state, "RegionCassiopeaLowlands, Resource world: 479 ItemTin, the core");
 	MANIFEST_CHECK_CONTAINS(
 	    state, "RegionGlaukosSouth, Developed world: 480 ItemTin, frontier: its first port's company "
 	           "is granted 72.00 h");

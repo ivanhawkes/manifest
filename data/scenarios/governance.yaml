@@ -115,8 +115,9 @@ regions:
     employerFunds: 1000000
     health: 100
     happiness: 100
-    # The core: its tin worked out long ago (L06), what it still makes its employer's capacity alone.
-    deposits: [{itemId: ItemTin, totes: 0}]
+    # The core: most of its tin worked out long ago (L06), and what is left its employer's to dig, some years'
+    # worth of it (L49).
+    deposits: [{itemId: ItemTin, totes: 480}]
 
 venues:
   # One public station serving all four Glaukos regions, each a separate economy.

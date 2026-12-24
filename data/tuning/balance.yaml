@@ -653,6 +653,29 @@ extraction:
   robotItem: ItemRobots
   workersPerRobot: 5
 
+# A station's warehouse (L49, D-220): what a ship's company pays its operator for each load it takes out and each it
+# brings in, in basis points of the goods' worth at base prices, until the operator posts another rate, up to the
+# most. A share of worth and not of volume, so that water and coal, a few credits a tote, can still be carried. Best
+# guesses: a half of a percent at each end is a tenth of the 10% a good trade makes; 5% at one end is all of a thin
+# one, so ships go elsewhere and the goods the station's people want get dear.
+#
+# Its shuttles, between its warehouse and the ground (the same task). Once an hour a round of them lands what set
+# out the hour before and takes what waits, up what is made from the land and mined, down what the people buy, for
+# haulBps of its worth, which its operator may raise to mostHaulBps; crewBps of it, fixed whatever the charge, are the
+# crew's wages, paid to the region's people. They carry headroom times what the station's market is laid out to
+# make from the land and to eat, so no scenario waits for them until its ranks have doubled it; a new port's at least
+# leastTotesPerHour. People keep pantryHours of each good, as a tote takes up to two hours to reach them. Best
+# guesses: 1% of a day's goods is half a credit in a hundred of a person's day; at 20% the far end plainly pays.
+haulage:
+  handlingBps: 50
+  mostHandlingBps: 500
+  crewBps: 50
+  haulBps: 100
+  mostHaulBps: 2000
+  headroom: 2
+  leastTotesPerHour: 20
+  pantryHours: 3
+
 # A company's colony on a frontier region (L87): its equipment and life support, some 0.31 million at base
 # prices, and its settlers (L13), the people who arrive as it is founded, carried as passengers, four totes a
 # person: 1,000, a hauler's 4,000-tote hold, a million at base prices, so settling costs about half a port; and

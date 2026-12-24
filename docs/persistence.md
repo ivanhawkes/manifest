@@ -354,6 +354,7 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `undock`, `dock`, `journey-failed` | A ship leaves `place` for `to`, docks at `place`, or fails on its way `to` it, the last two with the seconds since its journey started. |
 | `gate-in`, `gate-out` | A ship goes into the gate `place` for the gate `to`, with the seconds the lane takes, and comes out at `place`. |
 | `docking`, `toll`, `fine`, `berth`, `arrears` | What a journey pays as it starts, the hour's berth fee, with any arrears it pays off, arrears paid on leaving or from a seizure, and a fine owed, paid later to `place` with no ship. |
+| `handling`, `haul` | What the venue `place` takes of a ship's load or unload ([fees](stations.md#fees-by-fee-class)), in negative `credits`, the rest owed as arrears; and what a company pays for `totes` of an `item` hauled up from the region `place` to the venue `to`. |
 | `raided` | Raiders take `totes` of an `item` from a ship on its way `to` a venue ([raiders](travel.md#raiders)), its company's or a shipper's. |
 | `seized-by-customs` | [Customs](travel.md#customs) at `place` take `totes` of contraband `item` from a ship; its fine is a `fine`. |
 | `fare`, `passengers-put-off` | A party of [passengers](travel.md#passengers) leaves the ship at `place`: where it was going (`to`), for `credits`, or anywhere else, for none |

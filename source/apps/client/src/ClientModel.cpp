@@ -129,6 +129,7 @@ constexpr std::int64_t kFeeTenth = 10;
 constexpr int kPercentBps = static_cast<int>(kBpsPerPercent);
 constexpr int kArrearsStepBps = kPercentBps;
 constexpr int kPremiumStepBps = 10 * kPercentBps;
+constexpr int kHaulageStepBps = kPercentBps / 2;
 constexpr int kFareStepBps = 10 * kPercentBps;
 constexpr int kTaxStepBps = kPercentBps;
 constexpr int kWageStepBps = 5 * kPercentBps;
@@ -704,6 +705,9 @@ void RegisterTypes()
 		    .Field<&VenueRow::fees>("fees", kSaved)
 		    .Field<&VenueRow::berthPerOccupantHour>("berthPerOccupantHour", kSaved)
 		    .Field<&VenueRow::arrearsPercent>("arrearsPercent", kSaved)
+		    .Field<&VenueRow::handlingBps>("handlingBps", kSaved)
+		    .Field<&VenueRow::haulBps>("haulBps", kSaved)
+		    .Field<&VenueRow::haulage>("haulage", kSaved)
 		    .Field<&VenueRow::share>("share", kSaved)
 		    .Field<&VenueRow::shipShare>("shipShare", kSaved)
 		    .Field<&VenueRow::bookable>("bookable", kSaved)
@@ -2217,6 +2221,9 @@ void ClientModel::MakeOwned(double step)
 				row.fees.push_back({fees.padClass, fees.docking, fees.berthPerHour});
 			row.berthPerOccupantHour = shown.first.berthPerOccupantHour;
 			row.arrearsPercent = shown.first.arrearsRateBps / kPercentBps;
+			row.handlingBps = shown.first.handlingBps;
+			row.haulBps = shown.first.haulBps;
+			row.haulage = market.haulage;
 			if (pContent != nullptr)
 			{
 				const std::span<const World::Fitting> upgrades = UpgradesOf(m_snapshot, venueId);
@@ -3934,6 +3941,16 @@ void ClientModel::AdjustVenue(const std::string &venueId, std::string_view setti
 		rate(fees.arrearsRateBps, kArrearsStepBps);
 	else if (setting == "priority")
 		rate(terms.priorityBps, kPremiumStepBps);
+	else if (const Content::ContentSet *pContent = Loaded();
+	         pContent != nullptr && (setting == "handling" || setting == "haul"))
+	{
+		const Content::HaulageTuning &tuning = pContent->tuning.haulage;
+		const bool haul = setting == "haul";
+		int &value = haul ? fees.haulBps : fees.handlingBps;
+		value = std::clamp<int>(
+		    value + static_cast<int>(steps) * kHaulageStepBps, haul ? tuning.crewBps : 0,
+		    haul ? tuning.mostHaulBps : tuning.mostHandlingBps);
+	}
 	else if (setting == "share" || setting == "shipShare")
 		if (const auto row = std::ranges::find(m_screen.venues, venueId, &VenueRow::venueId);
 		    row != m_screen.venues.end())

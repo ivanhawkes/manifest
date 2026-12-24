@@ -707,6 +707,25 @@ struct ExtractionTuning
 	std::uint64_t workersPerRobot{0};
 };
 
+// What a station charges for the goods that pass through it (L49, D-220), in basis points of their
+// worth at base prices, until its operator posts another rate: handlingBps, from 0 to mostHandlingBps,
+// to the ships that load from its warehouse and unload into it; and haulBps, from crewBps to
+// mostHaulBps, for the haul between it and the ground it serves, of which crewBps are its crew's wages.
+// Its shuttles carry headroom times the totes an hour its market is laid out for, and leastTotesPerHour
+// at the least. A region's people keep pantryHours of each good they use, delivered or on its way to
+// them.
+struct HaulageTuning
+{
+	int handlingBps{0};
+	int mostHandlingBps{0};
+	int crewBps{0};
+	int haulBps{0};
+	int mostHaulBps{0};
+	double headroom{0.0};
+	std::uint64_t leastTotesPerHour{0};
+	std::uint32_t pantryHours{0};
+};
+
 // How much less of a need a person is to have delivered once a stage of terraforming is done, 0 to 1.
 struct NeedRelief
 {
@@ -1333,6 +1352,7 @@ struct TuningDefinition
 	BrokerTuning brokers;
 	ConcessionTuning concessions;
 	ExtractionTuning extraction;
+	HaulageTuning haulage;
 	ColonyTuning colony;
 	ExpeditionTuning expeditions;
 	FrontierTuning frontier;

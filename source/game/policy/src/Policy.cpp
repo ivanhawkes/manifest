@@ -45,6 +45,7 @@
 #include <manifest/types/Units.h>
 #include <manifest/world/Customs.h>
 #include <manifest/world/FromContent.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/Passengers.h>
@@ -90,13 +91,14 @@ struct Rules
 	const Content::ContentSet &content;
 
 	// The scenario's venues and items, in its order, each item with the count of its units a tote holds
-	// and a tote's tonnes, packed, and litres.
+	// and a tote's tonnes, packed, litres and worth at its base price.
 	struct Item
 	{
 		std::string itemId;
 		double unitsPerTote{0.0};
 		double tonnesPerTote{0.0};
 		std::uint64_t litresPerTote{0};
+		double worthPerTote{0.0};
 	};
 	std::vector<std::string> venues;
 
@@ -894,6 +896,16 @@ struct Context
 	}
 
 
+	// What the venue's warehouse charges its company to take or give the totes of the item (L49).
+	std::int64_t Handling(
+	    const std::string &venueId, const std::string &itemId, std::uint64_t totes) const
+	{
+		return World::ChargeOf(
+		    Item(itemId).worthPerTote * static_cast<double>(totes),
+		    World::HandlingBps(Registry(), rules.identities, venueId, Record().companyId));
+	}
+
+
 	double UnitsPerTote(const std::string &itemId) const
 	{
 		return Item(itemId).unitsPerTote;
@@ -1512,6 +1524,8 @@ Choice ChooseTrade(const Context &context)
 		std::optional<Weighed> best;
 		const Rules::Item &item = *candidate.pItem;
 		const std::uint64_t free = freeLitres / item.litresPerTote;
+		const std::string &sourceId = venues[candidate.source];
+		const std::string &destinationId = venues[candidate.destination];
 		const auto priced = [&](std::uint32_t thrustBps, std::uint64_t totes)
 		{
 			return context.Priced(
@@ -1532,7 +1546,12 @@ Choice ChooseTrade(const Context &context)
 			const ChargesOf chargesOf = [&](std::uint64_t totes)
 			{
 				const Route route = priced(thrustBps, totes);
-				return route.fuelled && route.airLasts ? std::optional{route.charges} : std::nullopt;
+				return route.fuelled && route.airLasts
+				           ? std::optional{SaturatingAdd(
+				                 route.charges,
+				                 context.Handling(sourceId, item.itemId, totes) +
+				                     context.Handling(destinationId, item.itemId, totes))}
+				           : std::nullopt;
 			};
 			std::optional<Deal> trade = Estimate(
 			    context, item.itemId, *candidate.pAsk, *candidate.pBid, chargesOf, balance, free);
@@ -1542,8 +1561,8 @@ Choice ChooseTrade(const Context &context)
 			const double rate = static_cast<double>(trade->estimate) / seconds;
 			if (best && rate <= best->rate)
 				continue;
-			trade->sourceId = venues[candidate.source];
-			trade->destinationId = venues[candidate.destination];
+			trade->sourceId = sourceId;
+			trade->destinationId = destinationId;
 			trade->thrustBps = thrustBps;
 			best = Weighed{*std::move(trade), rate, seconds};
 		}
@@ -1629,7 +1648,8 @@ std::optional<Sale> ChooseDestination(const Context &context)
 		const Route route = context.Priced(context.Legs({}, venueId), context.Thrust(), 0.0);
 		if (!route.fuelled || !route.airLasts)
 			continue;
-		const std::int64_t charges = route.charges;
+		const std::int64_t charges =
+		    SaturatingAdd(route.charges, context.Handling(venueId, job.itemId, job.totes));
 		const std::optional<std::int64_t> limit = WalkLimit(
 		    pBid, SaturatingAdd(Floor(job, context.Policy()).first, charges), job.totes, units,
 		    context.rules.feeBps);
@@ -1726,11 +1746,13 @@ std::optional<Supply> SupplyOf(
 		if (!thrust)
 			continue;
 		const Route route = context.Priced(legs, *thrust, tonnes);
-		const std::int64_t spent = SaturatingAdd(buy->total, route.charges);
+		const std::int64_t charges = SaturatingAdd(
+		    route.charges, context.Handling(sourceId, tender.itemId, totes) +
+		                       context.Handling(tender.venueId, tender.itemId, totes));
+		const std::int64_t spent = SaturatingAdd(buy->total, charges);
 		if (!route.airLasts || route.seconds > seconds || (best && spent >= best->spent))
 			continue;
-		const Supply each{
-		    sourceId, spent, SaturatingAdd(*escrow, route.charges), *thrust, route.seconds};
+		const Supply each{sourceId, spent, SaturatingAdd(*escrow, charges), *thrust, route.seconds};
 		if (willDo(each))
 			best = each;
 	}
@@ -2081,12 +2103,12 @@ std::uint64_t TotesAboard(const Context &context, const std::string &itemId)
 }
 
 
-// The totes a side of a book holds within the stop's price.
-std::uint64_t TotesWithin(const std::vector<World::Level> &side, const World::RouteStop &stop)
+// The totes a side of a book holds at the price or better.
+std::uint64_t TotesWithin(const std::vector<World::Level> &levels, World::Side side, std::int64_t price)
 {
 	std::uint64_t totes = 0;
-	for (const World::Level &level : side)
-		if (stop.side == World::Side::Buy ? level.price <= stop.price : level.price >= stop.price)
+	for (const World::Level &level : levels)
+		if (side == World::Side::Buy ? level.price <= price : level.price >= price)
 			totes += level.totes;
 	return totes;
 }
@@ -2112,7 +2134,8 @@ bool BuyAtStop(const Context &context, const World::StandingRoute &route)
 		return false;
 	const World::Line *pLine = LineOf(context.Markets(), stop.venueId, stop.itemId);
 	const auto offered = static_cast<std::uint64_t>(std::ceil(
-	    static_cast<double>(pLine ? TotesWithin(pLine->asks, stop) : 0) * context.Handicap().lotShare));
+	    static_cast<double>(pLine ? TotesWithin(pLine->asks, stop.side, stop.price) : 0) *
+	    context.Handicap().lotShare));
 	const std::uint64_t aboard = TotesAboard(context, stop.itemId);
 	const std::uint64_t most =
 	    std::min({offered, stop.totes - std::min(stop.totes, aboard), context.FreeHold(stop.itemId)});
@@ -2133,7 +2156,9 @@ bool BuyAtStop(const Context &context, const World::StandingRoute &route)
 		    const double tonnes = static_cast<double>(count) * item.tonnesPerTote;
 		    const std::optional<std::uint32_t> thrust =
 		        escrow ? ThrustFor(context, on, tonnes) : std::nullopt;
-		    return thrust && SaturatingAdd(*escrow, context.Priced(on, *thrust, tonnes).charges) <=
+		    return thrust && SaturatingAdd(
+		                         *escrow, context.Priced(on, *thrust, tonnes).charges +
+		                                      context.Handling(stop.venueId, stop.itemId, count)) <=
 		                         context.Balance();
 	    });
 	return totes && BuyAboard(context, stop.itemId, *totes, walked(*totes)->limit) > 0;
@@ -2145,8 +2170,8 @@ bool BuyAtStop(const Context &context, const World::StandingRoute &route)
 bool SellAtStop(const Context &context, const World::RouteStop &stop)
 {
 	const World::Line *pLine = LineOf(context.Markets(), stop.venueId, stop.itemId);
-	const std::uint64_t totes =
-	    std::min(pLine ? TotesWithin(pLine->bids, stop) : 0, TotesAboard(context, stop.itemId));
+	const std::uint64_t totes = std::min(
+	    pLine ? TotesWithin(pLine->bids, stop.side, stop.price) : 0, TotesAboard(context, stop.itemId));
 	if (totes == 0 || context.Banned(stop.venueId, stop.itemId))
 		return false;
 	const auto move = [&](std::string_view command, std::uint64_t count)
@@ -2385,7 +2410,11 @@ void Buy(const Context &context)
 	const ChargesOf chargesOf = [&](std::uint64_t totes)
 	{
 		const Route route = context.Priced(legs, thrustBps, static_cast<double>(totes) * tonnesPerTote);
-		return route.fuelled && route.airLasts ? std::optional{route.charges} : std::nullopt;
+		return route.fuelled && route.airLasts
+		           ? std::optional{SaturatingAdd(
+		                 route.charges, context.Handling(job.sourceId, job.itemId, totes) +
+		                                    context.Handling(job.destinationId, job.itemId, totes))}
+		           : std::nullopt;
 	};
 	const std::int64_t before = context.Balance();
 	const std::optional<Deal> trade = pAsk && bid ? Estimate(
@@ -2432,30 +2461,40 @@ void Buy(const Context &context)
 }
 
 
-// Docked at the destination: the lot unloaded and offered at its walk limit, the rest cancelled and
-// loaded back, and what was sold taking its share of the lot's cost and charges, any shortfall below
-// its share of the whole floor spending the allowance.
+// Docked at the destination: as much of the lot as the bids at its walk limit take unloaded and offered
+// there, what does not sell cancelled and loaded back, and what was sold taking its share of the lot's
+// cost and charges, its handling among them, any shortfall below its share of the whole floor spending
+// the allowance. The rest stays aboard, its handling saved (L49).
 void Sell(const Context &context)
 {
 	World::Job &job = context.Job();
 	const World::Policy &policy = context.Policy();
 	const std::string venueId = context.Record().dockedAt;
-	const auto [least, whole] = Floor(job, policy);
-	const std::optional<std::int64_t> limit = WalkLimit(
-	    LineOf(context.Markets(), venueId, job.itemId), least, job.totes,
-	    context.UnitsPerTote(job.itemId), context.rules.feeBps);
+	World::Job landed = job;
+	landed.charges = SaturatingAdd(landed.charges, context.Handling(venueId, job.itemId, job.totes));
+	const auto [least, whole] = Floor(landed, policy);
+	const World::Line *pBid = LineOf(context.Markets(), venueId, job.itemId);
+	const std::optional<std::int64_t> limit =
+	    WalkLimit(pBid, least, job.totes, context.UnitsPerTote(job.itemId), context.rules.feeBps);
 	if (!limit)
 		return context.Block(World::Blockage::NoTrade);
+	const std::uint64_t offered =
+	    std::min(pBid ? TotesWithin(pBid->bids, World::Side::Sell, *limit) : 0, job.totes);
+	if (offered == 0)
+	{
+		job.phase = Phase::Choosing;
+		return context.Pause(context.Handicap().choosingSteps);
+	}
 	if (context.Act(
 	        Company::kUnload, Company::kVersion,
-	        Company::Move{context.shipId, venueId, job.itemId, job.totes}) != Result::Succeeded)
+	        Company::Move{context.shipId, venueId, job.itemId, offered}) != Result::Succeeded)
 		return context.Block(World::Blockage::Refused);
 
 	const std::int64_t before = context.Balance();
 	const std::uint64_t held = context.Available(venueId, job.itemId);
 	(void)context.Act(
 	    Trade::kPlace, Trade::kVersion,
-	    Trade::Place{venueId, job.itemId, World::Side::Sell, job.totes, *limit});
+	    Trade::Place{venueId, job.itemId, World::Side::Sell, offered, *limit});
 	context.CancelRest(venueId, job.itemId);
 	const std::uint64_t sold = held - context.Available(venueId, job.itemId);
 	const std::int64_t net = context.Balance() - before;
@@ -2472,10 +2511,14 @@ void Sell(const Context &context)
 		job = World::Job{};
 		return context.Pause(context.Handicap().choosingSteps);
 	}
-	if (context.Act(
-	        Company::kLoad, Company::kVersion,
-	        Company::Move{context.shipId, venueId, job.itemId, job.totes}) != Result::Succeeded)
-		return context.Block(World::Blockage::Refused);
+	if (const std::uint64_t unsold = offered - sold; unsold > 0)
+	{
+		if (context.Act(
+		        Company::kLoad, Company::kVersion,
+		        Company::Move{context.shipId, venueId, job.itemId, unsold}) != Result::Succeeded)
+			return context.Block(World::Blockage::Refused);
+		job.charges = SaturatingAdd(job.charges, 2 * context.Handling(venueId, job.itemId, unsold));
+	}
 	job.phase = Phase::Choosing;
 	context.Pause(context.Handicap().choosingSteps);
 }
@@ -2515,12 +2558,13 @@ void BuyOwed(const Context &context)
 		    const std::optional<Walked> buy = walked(count);
 		    const std::optional<std::int64_t> escrow =
 		        buy ? Escrow(buy->limit, count, item.unitsPerTote, context.rules.feeBps) : std::nullopt;
-		    return escrow && SaturatingAdd(
-		                         *escrow, context
-		                                      .Priced(
-		                                          legs, context.Thrust(),
-		                                          static_cast<double>(count) * item.tonnesPerTote)
-		                                      .charges) <= before;
+		    return escrow &&
+		           SaturatingAdd(
+		               *escrow, context.Priced(
+		                                   legs, context.Thrust(),
+		                                   static_cast<double>(count) * item.tonnesPerTote)
+		                                .charges +
+		                            context.Handling(job.sourceId, job.itemId, count)) <= before;
 	    });
 	if (!totes)
 		return context.Block(World::Blockage::Refused);
@@ -2789,6 +2833,11 @@ void Seize(SimWorld &world, const Rules &rules)
 			if (auto *pJob = registry.try_get<World::Job>(ship))
 				World::LeaveLot(*pJob, lot.itemId, gone);
 		};
+
+		// The warehouse's hands take the cargo out and put the rest back for nothing (L49), or a ship
+		// that cannot pay would owe more for each day's try.
+		World::Fees &fees = registry.get<World::Fees>(rules.identities.Require(Kind::Market, venueId));
+		const int handlingBps = std::exchange(fees.handlingBps, 0);
 		const std::int64_t owed = claim();
 		const std::int64_t before = context.Balance();
 		const std::vector<World::Lot> lots = registry.get<const World::Cargo>(ship).lots;
@@ -2851,6 +2900,7 @@ void Seize(SimWorld &world, const Rules &rules)
 				        aboard.totes, claim());
 			    });
 		}
+		fees.handlingBps = handlingBps;
 	}
 }
 
@@ -3196,7 +3246,7 @@ Rules MakeRules(
 		rules.items.push_back(
 		    {selection.itemId, Content::UnitsPerTote(*pItem),
 		     pItem->density * pItem->packFactor * Content::CubicMetresPerTote(*pItem),
-		     Content::LitresPerTote(*pItem)});
+		     Content::LitresPerTote(*pItem), World::BaseWorth(content, selection.itemId, 1)});
 	}
 	rules.feeBps = content.tuning.market.listingFeeBps;
 	const World::Periods periods =

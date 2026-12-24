@@ -15,6 +15,7 @@
 #include <jettison/core/Assert.h>
 
 #include <manifest/world/Customs.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/Passengers.h>
 
 namespace Manifest::World
@@ -36,6 +37,49 @@ void CreateAccount(
     std::int64_t balance)
 {
 	world.Registry().emplace<Account>(CreateOrRefuse(world, identities, kind, ownerId), balance);
+}
+
+
+// What a region's people start with on the ground, as the brokers start with their stock: the
+// haulage.pantryHours of each need, of the first of its goods the scenario trades, in whole totes, of
+// the first venue serving them. None where no one lives or no venue serves.
+std::vector<Hauled> FirstStore(
+    const Content::ContentSet &content, const Content::RegionDefinition &region)
+{
+	constexpr double kPerThousand = 1'000.0;
+	constexpr double kHoursPerDay = 24.0;
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
+	const auto venue = std::ranges::find_if(
+	    scenario.venues,
+	    [&](const Content::VenueDefinition &each)
+	    {
+		    return std::ranges::find(
+		               each.regions, region.regionId, &Content::RegionSelection::regionId) !=
+		           each.regions.end();
+	    });
+	std::vector<Hauled> store;
+	if (venue == scenario.venues.end())
+		return store;
+	for (const Content::NeedDefinition &need : content.tuning.needs)
+	{
+		const auto item = std::ranges::find_if(
+		    need.items,
+		    [&](const Content::ItemSelection &each)
+		    {
+			    return std::ranges::find(
+			               scenario.items, each.itemId, &Content::ItemSelection::itemId) !=
+			           scenario.items.end();
+		    });
+		if (item == need.items.end())
+			continue;
+		const double units = need.perThousandPerDay * region.population / kPerThousand *
+		                     content.tuning.haulage.pantryHours / kHoursPerDay;
+		if (const auto totes = static_cast<std::uint64_t>(
+		        std::ceil(units / Content::UnitsPerTote(*Content::FindItem(content, item->itemId))));
+		    totes > 0)
+			HauledAt(store, venue->venueId, item->itemId).ground += totes;
+	}
+	return store;
 }
 } // namespace
 
@@ -109,6 +153,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<StandingRoute>();
 	world.RegisterComponent<Scouted>();
 	world.RegisterComponent<Parties>();
+	world.RegisterComponent<Haulage>();
 	auto identities = std::make_unique<Identities>();
 	Identities &added = *identities;
 	world.AddService("Manifest.Identities", std::move(identities));
@@ -165,6 +210,7 @@ entt::entity CreateRegion(
 		    {.funds = funds,
 		     .saved = std::min(funds, happiness.saveDays * happiness.spendPerDay * funds)});
 	}
+	pantry.store = FirstStore(content, region);
 	const entt::entity employer = CreateOrRefuse(world, identities, Kind::Employer, region.regionId);
 	registry.emplace<Stock>(employer);
 	registry.emplace<Production>(employer);
@@ -210,7 +256,9 @@ void CreateVenue(
 	Fees &fees = registry.emplace<Fees>(
 	    market, std::vector<ClassFees>{}, content.tuning.charges.berthFeePerOccupantHour,
 	    content.tuning.charges.arrearsRateBps, content.tuning.stations.operatorShareBps,
-	    content.tuning.stations.operatorShareBps);
+	    content.tuning.stations.operatorShareBps, content.tuning.haulage.handlingBps,
+	    content.tuning.haulage.haulBps);
+	registry.emplace<Haulage>(market);
 	for (const Content::ClassChargesTuning &charged : content.tuning.charges.padClasses)
 		fees.classes.push_back({charged.padClass, charged.dockingFee, charged.berthFeePerHour});
 	std::ranges::sort(fees.classes, {}, &ClassFees::padClass);

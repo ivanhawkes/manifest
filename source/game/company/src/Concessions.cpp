@@ -20,6 +20,7 @@
 #include <manifest/space/StarSystem.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -232,6 +233,9 @@ Result Installed(
 	        .placeId = ship.dockedAt,
 	        .itemId = rules.tuning.robotItem,
 	        .totes = installed});
+	World::PayHandling(
+	    world, rules.identities, rules.content, rules.identities.Require(Kind::Ship, shipId),
+	    rules.tuning.robotItem, installed);
 	return Result::Succeeded;
 }
 
@@ -274,7 +278,9 @@ Result Delivered(
 	if (extraction.phase == ExtractionPhase::Working)
 		return Installed(world, rules, extraction, cargo, record, deliver.shipId);
 	World::Stock &stock = registry.get<World::Stock>(project);
-	if (!Unload(world, rules.tuning.inputs, cargo, stock, record, deliver.shipId, "extraction-goods"))
+	if (!Unload(
+	        world, rules.identities, rules.content, rules.tuning.inputs, cargo, stock, record,
+	        deliver.shipId, "extraction-goods"))
 		return Result::InsufficientStock;
 
 	// All in: consumed at once, and worked from this step.
@@ -354,8 +360,53 @@ bool Staffed(
 }
 
 
+// As many of the project's totes on the surface as the venue's shuttles still have room for this round
+// and its company can pay for, sent up; the rest wait (L49).
+void SendUp(SimWorld &world, const ExtractionRules &rules, World::Extraction &extraction)
+{
+	entt::registry &registry = world.Registry();
+	World::Haulage &haulage =
+	    registry.get<World::Haulage>(rules.identities.Require(Kind::Market, extraction.venueId));
+	World::Account &account = registry.get<World::Account>(
+	    rules.identities.Require(Kind::CompanyAccount, extraction.companyId));
+	const int haulBps = World::HaulBps(
+	    registry, rules.identities, rules.content, extraction.venueId, extraction.companyId);
+	for (World::Lot &lot : extraction.surface)
+	{
+		const std::uint64_t room =
+		    haulage.capacity - std::min(haulage.capacity, haulage.up + haulage.down);
+		std::uint64_t sent = std::min(lot.totes, room);
+		const auto charged = [&](std::uint64_t totes)
+		{ return World::ChargeOf(World::BaseWorth(rules.content, lot.itemId, totes), haulBps); };
+		if (const std::int64_t each = charged(1); charged(sent) > account.balance)
+			sent = std::min(sent, static_cast<std::uint64_t>(account.balance / each));
+		haulage.waiting += lot.totes - sent;
+		if (sent == 0)
+			continue;
+		const std::int64_t charge = charged(sent);
+		World::PayHaul(
+		    world, rules.identities, rules.content, extraction.venueId, extraction.regionId, account,
+		    charge, haulBps);
+		haulage.up += sent;
+		lot.totes -= sent;
+		AddLot(extraction.transit, lot.itemId, sent);
+		if (charge > 0)
+			world.Events().Emit(
+			    World::Activity{
+			        .what = "haul",
+			        .companyId = extraction.companyId,
+			        .placeId = extraction.regionId,
+			        .toId = extraction.venueId,
+			        .itemId = lot.itemId,
+			        .totes = sent,
+			        .credits = -charge});
+	}
+	std::erase_if(extraction.surface, [](const World::Lot &lot) { return lot.totes == 0; });
+}
+
+
 // An hour of the project's work: its haul received, its surface sent, and, with its labour and unless
-// it is barred, its reserves taken from.
+// it is idle or barred, its reserves taken from.
 void Work(
     SimWorld &world, const ExtractionRules &rules, World::Extraction &extraction,
     std::map<std::string, std::uint64_t, std::less<>> &hired)
@@ -380,17 +431,16 @@ void Work(
 			        .totes = received});
 	}
 	extraction.transit = std::move(left);
-	for (const World::Lot &lot : std::exchange(extraction.surface, {}))
-		AddLot(extraction.transit, lot.itemId, lot.totes);
+	SendUp(world, rules, extraction);
 
 	World::Deposits &deposits =
 	    registry.get<World::Deposits>(rules.identities.Require(Kind::Region, extraction.regionId));
 	const bool reserved =
 	    std::ranges::any_of(deposits.reserves, [](const World::Lot &lot) { return lot.totes > 0; });
-	std::uint64_t room =
-	    reserved && !Barred(registry, rules, extraction) && Staffed(world, rules, extraction, hired)
-	        ? rules.tuning.totesPerHour
-	        : 0;
+	std::uint64_t room = reserved && !extraction.idle && !Barred(registry, rules, extraction) &&
+	                             Staffed(world, rules, extraction, hired)
+	                         ? rules.tuning.totesPerHour
+	                         : 0;
 	for (World::Lot &reserve : deposits.reserves)
 	{
 		const std::uint64_t taken = std::min(room, reserve.totes);
@@ -593,7 +643,8 @@ bool Provide(
 			for (const Content::ItemTotes &input : stages[at].inputsPerDay)
 				take(input.itemId);
 	return Unload(
-	    world, goods, cargo, stock, registry.get<const World::Ship>(ship), shipId, "colony-provisions");
+	    world, rules.identities, rules.content, goods, cargo, stock,
+	    registry.get<const World::Ship>(ship), shipId, "colony-provisions");
 }
 
 
@@ -631,8 +682,8 @@ Result ColonySupplied(
 	const std::vector<Content::ItemTotes> &inputs = rules.content.tuning.colony.inputs;
 	World::Stock &stock = registry.get<World::Stock>(entity);
 	if (!Unload(
-	        world, inputs, registry.get<World::Cargo>(ship), stock, record, deliver.shipId,
-	        "colony-goods"))
+	        world, rules.identities, rules.content, inputs, registry.get<World::Cargo>(ship), stock,
+	        record, deliver.shipId, "colony-goods"))
 		return Result::InsufficientStock;
 	if (AllIn(stock, inputs))
 		Settle(world, rules, actor, entity);
@@ -877,8 +928,7 @@ void Advance(SimWorld &world, const ExtractionRules &rules)
 		World::Extraction &extraction = registry.get<World::Extraction>(project);
 		if (extraction.phase != ExtractionPhase::Working)
 			continue;
-		if (!extraction.idle)
-			Work(world, rules, extraction, hired);
+		Work(world, rules, extraction, hired);
 		if (!dayEnds || extraction.phase != ExtractionPhase::Working)
 			continue;
 
@@ -950,9 +1000,11 @@ std::uint64_t RunningOf(const entt::registry &registry, const World::Identities 
 
 
 bool Unload(
-    SimWorld &world, const std::vector<Content::ItemTotes> &goods, World::Cargo &cargo,
-    World::Stock &stock, const World::Ship &ship, const std::string &shipId, std::string_view what)
+    SimWorld &world, const World::Identities &identities, const Content::ContentSet &content,
+    const std::vector<Content::ItemTotes> &goods, World::Cargo &cargo, World::Stock &stock,
+    const World::Ship &ship, const std::string &shipId, std::string_view what)
 {
+	const entt::entity carrier = identities.Require(Kind::Ship, shipId);
 	bool delivered = false;
 	for (const Content::ItemTotes &good : goods)
 	{
@@ -974,6 +1026,8 @@ bool Unload(
 		        .placeId = ship.dockedAt,
 		        .itemId = good.itemId,
 		        .totes = accepted});
+		if (accepted > 0)
+			World::PayHandling(world, identities, content, carrier, good.itemId, accepted);
 	}
 	return delivered;
 }
@@ -1059,13 +1113,14 @@ void RegisterConcessions(
 	world.RegisterSystem(
 	    {.name = std::string{kExtractionSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = Access::Of<
-	                   World::Extraction, World::Identity, World::Deposits, World::Stock,
-	                   World::Account, World::Region, World::Company, World::Organisation,
-	                   World::Concession, World::Borrowing>()
-	                   .Writing<
-	                       World::Extraction, World::Deposits, World::Stock, World::Account,
-	                       World::Concession, Jettison::Sim::EventQueue>(),
+	     .access =
+	         Access::Of<
+	             World::Extraction, World::Identity, World::Deposits, World::Stock, World::Account,
+	             World::Region, World::Company, World::Organisation, World::Concession,
+	             World::Borrowing, World::Broker, World::Fees, World::Haulage>()
+	             .Writing<
+	                 World::Extraction, World::Deposits, World::Stock, World::Account,
+	                 World::Concession, World::Haulage, Jettison::Sim::EventQueue>(),
 	     .after = {std::string{kPortSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Advance(world, *rules); },
 	     .before = {std::string{kBerthSystem}}},

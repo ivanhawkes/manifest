@@ -39,6 +39,7 @@
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Pricing.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -3008,14 +3009,17 @@ TEST_CASE("Cancelled before launch, an expedition gives back what it holds and f
 	};
 	const std::uint64_t stocked = steel();
 
-	// Its sponsor's alone: what it holds back to its company, the mobilisation spent, its steel back in
-	// its company's stock at the venue.
+	// Its sponsor's alone: what it holds back to its company, the mobilisation and the steel's handling
+	// (L49) spent, its steel back in its company's stock at the venue.
 	CHECK(hosted.Cancel(kBea) == Result::NotAuthorised);
 	Either(hosted, [](Hosted &world) { return world.Cancel(); });
 	const World::Expedition &expedition = hosted.Expedition();
 	CHECK(expedition.phase == ExpeditionPhase::Cancelled);
 	CHECK(expedition.reserved == 0);
-	CHECK(hosted.Balance("Company1") == kWealth - mobilisation);
+	const std::int64_t handled = World::ChargeOf(
+	    World::BaseWorth(hosted.Contents(), "ItemSteel", 600),
+	    hosted.Contents().tuning.haulage.handlingBps);
+	CHECK(hosted.Balance("Company1") == kWealth - mobilisation - handled);
 	CHECK(steel() == stocked + 600);
 	CHECK_FALSE(registry.all_of<World::Stock>(hosted.Find(Kind::Expedition, "Expedition1")));
 

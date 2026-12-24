@@ -140,7 +140,7 @@ How: [the regional economy](economy.md).
 | Item | Verdict | Why |
 | --- | --- | --- |
 | [Households](glossary.md#household), needs, [condition](glossary.md#condition), production, [payroll](glossary.md#payroll) and [wage tax](glossary.md#wage-tax) | In | A region's people buy what they need and work what they can |
-| The physical chain: extraction, warehouses and transport jobs | Planned | [Economy plans](economy-and-development-plan.md); a frontier's extraction project, its haul abstracted, is built ([L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)) |
+| The physical chain: extraction, warehouses and transport jobs | In | [D-220](decision-ledger.md#d-220), [the haul](economy.md#the-haul); industry's own goods, recipes' inputs among them, still change hands at the station ([L128](kanban/01-to-do/economy/p8-ft-l128-industry-on-the-ground.md)) |
 | Tax rates set by a region's governor | In | A player governor sets the wage tax, an AI one steers it to its budget ([a region's wage tax](economy.md#a-regions-wage-tax)) |
 | Regional debt, lent by players' and NPCs' companies | In | A region feeds its people on [credit](economy.md#credit), and a debt it cannot repay gives its lender a hold on it ([D-204](decision-ledger.md#d-204)) |
 | The power grid, compute and the AI economy | Built, [L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md) | |

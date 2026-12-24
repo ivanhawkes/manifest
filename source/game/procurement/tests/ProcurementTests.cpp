@@ -23,6 +23,7 @@
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::Procurement;
@@ -56,6 +57,15 @@ const Actor kHost{ActorKind::Administrator, "Host"};
 
 // Seven days of one-second steps.
 constexpr std::uint64_t kWorkSteps = 7ULL * 86'400;
+
+
+// What a station of the scenario's takes to load or unload the totes, at the rate it opens with.
+std::int64_t Handling(std::string_view itemId, std::uint64_t totes)
+{
+	const Manifest::Content::ContentSet &content = Governance();
+	return World::ChargeOf(
+	    World::BaseWorth(content, itemId, totes), content.tuning.haulage.handlingBps);
+}
 
 
 // The governance scenario as the host starts it, its market and projects among the systems.
@@ -1517,18 +1527,24 @@ TEST_CASE("Deliveries are paid their share of the total, an excess stays aboard,
 	const std::int64_t publicFunds = hosted.Public();
 	const Deliver deliver{copper, "Ship1"};
 
+	// Its handling at the station, charged for each delivery (L49).
+	const auto handling = [](std::uint64_t totes) { return Handling("ItemCopper", totes); };
+	const std::int64_t venue = hosted.Balance(Kind::VenueAccount, std::string{kGlaukos});
+
 	// 4 of 9: 444.4 credits, to the nearest 444.
 	CHECK(hosted.Run(kDi, kDeliver, deliver) == Result::Succeeded);
 	CHECK(hosted.TenderOf(copper).delivered == 4);
 	CHECK(hosted.Balance(Kind::TenderAccount, copper) == 556);
-	CHECK(hosted.Balance(Kind::CompanyAccount, "Company1") == credits + 444);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "Company1") == credits + 444 - handling(4));
+	CHECK(hosted.Balance(Kind::VenueAccount, std::string{kGlaukos}) == venue + handling(4));
 	CHECK(hosted.Cargo("Ship1").lots.empty());
 	CHECK(hosted.Run(kDi, kDeliver, deliver) == Result::InsufficientStock);
 
 	// 7 of 9: 777.8, to the nearest 778, so this one is paid 334.
 	hosted.Cargo("Ship1").lots = {{"ItemCopper", 3}};
 	CHECK(hosted.Run(kDi, kDeliver, deliver) == Result::Succeeded);
-	CHECK(hosted.Balance(Kind::CompanyAccount, "Company1") == credits + 778);
+	CHECK(
+	    hosted.Balance(Kind::CompanyAccount, "Company1") == credits + 778 - handling(4) - handling(3));
 	CHECK(hosted.TenderOf(copper).state == TenderState::Awarded);
 
 	// Five aboard for the two still owed: three stay aboard, and the total and the bond are paid.
@@ -1538,7 +1554,9 @@ TEST_CASE("Deliveries are paid their share of the total, an excess stays aboard,
 	CHECK(fulfilled.state == TenderState::Fulfilled);
 	CHECK(fulfilled.delivered == 9);
 	CHECK(fulfilled.closed == hosted.world.Clock().Step() - 1);
-	CHECK(hosted.Balance(Kind::CompanyAccount, "Company1") == credits + 1'000 + 100);
+	CHECK(
+	    hosted.Balance(Kind::CompanyAccount, "Company1") ==
+	    credits + 1'000 + 100 - handling(4) - handling(3) - handling(2));
 	CHECK(hosted.Public() == publicFunds);
 	CHECK(hosted.identities.Find(Kind::TenderAccount, copper) == entt::null);
 	CHECK(hosted.identities.Find(Kind::BondAccount, copper) == entt::null);
@@ -2299,9 +2317,17 @@ TEST_CASE("A posted load is carried by the winning bidder and paid on delivery")
 	hosted.Ship("Ship3").dockedAt.clear();
 	CHECK(shipping.Collects(id, "Ship3") == Result::NotDocked);
 	hosted.Ship("Ship3").dockedAt = kGlaukos;
+	const std::int64_t origin = hosted.Balance(Kind::VenueAccount, std::string{kGlaukos});
+	const std::int64_t carrier = hosted.Balance(Kind::CompanyAccount, "Company3");
 	CHECK(shipping.Collects(id, "Ship3") == Result::Succeeded);
 	CHECK(shipping.FreightOf(id).collected == 6);
 	CHECK(shipping.FreightOf(id).shipId == "Ship3");
+
+	// The carrier pays each station's handling, once (L49), and the shipper none.
+	const std::int64_t handled = Handling("ItemTin", 6);
+	REQUIRE(handled > 0);
+	CHECK(hosted.Balance(Kind::VenueAccount, std::string{kGlaukos}) == origin + handled);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "Company3") == carrier - handled);
 	CHECK(Chartered(hosted.world.Registry(), "Ship3") == 6);
 	CHECK(hosted.Cargo("Ship3").lots.empty());
 	CHECK(shipping.Collects(id, "Ship3") == Result::Closed);
@@ -2311,7 +2337,9 @@ TEST_CASE("A posted load is carried by the winning bidder and paid on delivery")
 	// its bond.
 	hosted.Ship("Ship3").dockedAt = kFar;
 	CHECK(shipping.Delivers(id, "Ship3", shipping.kFay) == Result::NotAuthorised);
+	const std::int64_t destination = hosted.Balance(Kind::VenueAccount, std::string{kFar});
 	CHECK(shipping.Delivers(id, "Ship3") == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::VenueAccount, std::string{kFar}) == destination + handled);
 	const World::Freight done = shipping.FreightOf(id);
 	CHECK(done.state == TenderState::Fulfilled);
 	CHECK(done.delivered == 6);

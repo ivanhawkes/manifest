@@ -37,6 +37,7 @@
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/world/Customs.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/World.h>
@@ -709,13 +710,13 @@ TEST_CASE("A lot no bid clears is kept, and the allowance is shared across its s
 	REQUIRE(hosted.Job().phase == World::Phase::Blocked);
 	CHECK(hosted.Job().blockage == World::Blockage::NoTrade);
 
-	// Bea bids for two totes at 5% more, inside the spread: they sell, at no less than their share of
-	// the cost.
+	// Bea bids for two totes at 10% more, inside the spread: they sell, at no less than their share of
+	// the cost, their handling paid (L49).
 	REQUIRE(
 	    hosted.Run(
 	        kBea, Manifest::Trade::kPlace, Manifest::Trade::kVersion,
 	        Manifest::Trade::Place{
-	            "VenueKaupangr", "ItemFurs", World::Side::Buy, 2, furs.Bid() / 20 * 21}) ==
+	            "VenueKaupangr", "ItemFurs", World::Side::Buy, 2, furs.Bid() / 10 * 11}) ==
 	    Result::Succeeded);
 	const std::int64_t beforeSale = hosted.Balance("Company1");
 	hosted.StepTo(hosted.Job().retry + 1);
@@ -1375,20 +1376,20 @@ TEST_CASE("A policy overrides where the hours saved are worth more than the fine
 		    hosted.Balance("Company1")};
 	};
 
-	// Two totes of copper making 2,424: the fine charged to the lot, its hours worth more than 300
-	// credits and less than 1,000.
+	// Two totes of copper making 2,424 less 63 a tote to load and to unload them (L49): the fine
+	// charged to the lot, its hours worth more than 300 credits and less than 1,000.
 	const Flown overriding = flown(300, 25'000);
-	CHECK(overriding.job.estimate == 2424);
+	CHECK(overriding.job.estimate == 2424 - 252);
 	CHECK(overriding.journey.override);
 	CHECK(overriding.journey.fine == 300);
 	CHECK(overriding.job.charges == 100 + 300);
 	const Flown crossing = flown(1000, 25'000);
-	CHECK(crossing.job.estimate == 2424);
+	CHECK(crossing.job.estimate == 2424 - 252);
 	CHECK_FALSE(crossing.journey.override);
 	CHECK(crossing.job.charges == 100);
 
 	// The same lot and the 300, with too little left once it is bought to pay them.
-	const Flown poor = flown(300, 17'450);
+	const Flown poor = flown(300, 17'650);
 	CHECK(poor.job.totes == overriding.job.totes);
 	CHECK(poor.job.itemId == overriding.job.itemId);
 	CHECK(poor.job.destinationId == overriding.job.destinationId);
@@ -1740,6 +1741,8 @@ void Contracting(Hosted &hosted, std::int64_t influence = 0)
 
 // What the copper tender's nine totes cost at Glaukos's asks as Ada knows them, and what the order for
 // them holds in escrow, every tote at the deepest.
+// What a contract's nine totes cost bought at Glaukos and their most in escrow, each with what the
+// warehouses take to load them and to receive them (L49).
 struct Copper
 {
 	std::int64_t cost{0};
@@ -1767,6 +1770,11 @@ Copper CopperFor(Hosted &hosted)
 		owed -= taken;
 	}
 	REQUIRE(owed == 0);
+	const std::int64_t handled = 2 * World::ChargeOf(
+	                                     World::BaseWorth(hosted.content, "ItemCopper", kTotes),
+	                                     hosted.content.tuning.haulage.handlingBps);
+	copper.cost += handled;
+	copper.escrow += handled;
 	return copper;
 }
 

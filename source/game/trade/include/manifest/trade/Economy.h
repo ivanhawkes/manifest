@@ -5,6 +5,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <manifest/content/Definitions.h>
 #include <manifest/world/State.h>
@@ -104,6 +105,10 @@ Condition Updated(
 void Earn(
     std::span<World::ClassHome> homes, std::span<const Content::PopulationClass> classes,
     double credits);
+
+// What each load has of the room for them all (L49): all it wants while there is room, else a share of
+// the room as its is of what they all want, the few totes left by rounding to the first of them.
+std::vector<std::uint64_t> Rationed(std::span<const std::uint64_t> wanted, std::uint64_t room);
 
 // A household's consumption of one item, in the need's unit, the one rule the economy's households and
 // a colony's people (L13) both eat by: the quantity left is taken from the tote the pantry has opened,

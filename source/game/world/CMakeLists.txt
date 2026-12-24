@@ -6,6 +6,7 @@ manifest_add_module(world
 	HEADERS
 		include/manifest/world/Customs.h
 		include/manifest/world/FromContent.h
+		include/manifest/world/Haulage.h
 		include/manifest/world/Identities.h
 		include/manifest/world/LifeSupport.h
 		include/manifest/world/Markets.h
@@ -16,6 +17,7 @@ manifest_add_module(world
 		include/manifest/world/World.h
 	SOURCES
 		src/Customs.cpp
+		src/Haulage.cpp
 		src/Identities.cpp
 		src/LifeSupport.cpp
 		src/Markets.cpp

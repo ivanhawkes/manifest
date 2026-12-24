@@ -87,7 +87,8 @@ void RegisterTypes()
 		    .Field<&Query::MarketView::report>("report", kSaved)
 		    .Field<&Query::MarketView::live>("live", kSaved)
 		    .Field<&Query::MarketView::fees>("fees", kSaved)
-		    .Field<&Query::MarketView::terms>("terms", kSaved);
+		    .Field<&Query::MarketView::terms>("terms", kSaved)
+		    .Field<&Query::MarketView::haulage>("haulage", kSaved);
 		RegisterType<Query::ProjectView>("Manifest.Query.ProjectView")
 		    .Field<&Query::ProjectView::project>("project", kSaved)
 		    .Field<&Query::ProjectView::stock>("stock", kSaved);

@@ -149,8 +149,29 @@ std::optional<std::string> Broken(const Damage &damage)
 }
 
 
+// Goods on the ground or on their way that no owner can have: of no venue or item, none of them or past
+// a warehouse's, or out of order.
+bool Unhaulable(const std::vector<Hauled> &goods)
+{
+	return std::ranges::any_of(
+	           goods,
+	           [](const Hauled &each)
+	           {
+		           return each.venueId.empty() || each.itemId.empty() ||
+		                  (each.ground == 0 && each.moving == 0) ||
+		                  each.ground > Core::kMaxWarehouseTotes ||
+		                  each.moving > Core::kMaxWarehouseTotes - each.ground;
+	           }) ||
+	       std::ranges::adjacent_find(
+	           goods, [](const Hauled &one, const Hauled &next)
+	           { return HauledKeyOf(one) >= HauledKeyOf(next); }) != goods.end();
+}
+
+
 std::optional<std::string> Broken(const Production &production)
 {
+	if (Unhaulable(production.made))
+		return "a production's goods on the ground are none, too many or out of order";
 	if (production.taxCarry < 0)
 		return "a production's tax carry is below 0";
 	if (production.taxCarry >= Core::kWholeBps)
@@ -185,6 +206,8 @@ std::optional<std::string> Broken(const Production &production)
 
 std::optional<std::string> Broken(const Pantry &pantry)
 {
+	if (Unhaulable(pantry.store))
+		return "a pantry's goods on the ground are none, too many or out of order";
 	for (const Opened &opened : pantry.opened)
 		if (opened.itemId.empty() || !std::isfinite(opened.quantity) || opened.quantity <= 0.0)
 			return "an opened tote names no item or holds nothing";
@@ -333,7 +356,7 @@ std::optional<std::string> Broken(const BoughtReports &bought)
 std::optional<std::string> Broken(const Fees &fees)
 {
 	if (fees.berthPerOccupantHour < 0 || fees.arrearsRateBps < 0 || fees.upgradeShareBps < 0 ||
-	    fees.shipShareBps < 0)
+	    fees.shipShareBps < 0 || fees.handlingBps < 0 || fees.haulBps < 0)
 		return "a venue's fee is below 0";
 	for (auto each = fees.classes.begin(); each != fees.classes.end(); ++each)
 	{
@@ -1254,6 +1277,16 @@ void RegisterTypes()
 		    .Field<&Holding::itemId>("itemId", kSaved)
 		    .Field<&Holding::available>("available", kSaved)
 		    .Field<&Holding::reserved>("reserved", kSaved);
+		RegisterType<Hauled>("Manifest.World.Hauled")
+		    .Field<&Hauled::venueId>("venueId", kSaved)
+		    .Field<&Hauled::itemId>("itemId", kSaved)
+		    .Field<&Hauled::ground>("ground", kSaved)
+		    .Field<&Hauled::moving>("moving", kSaved);
+		RegisterType<Haulage>("Manifest.World.Haulage")
+		    .Field<&Haulage::capacity>("capacity", kSaved)
+		    .Field<&Haulage::up>("up", kSaved)
+		    .Field<&Haulage::down>("down", kSaved)
+		    .Field<&Haulage::waiting>("waiting", kSaved);
 		RegisterType<Loose>("Manifest.World.Loose")
 		    .Field<&Loose::venueId>("venueId", kSaved)
 		    .Field<&Loose::itemId>("itemId", kSaved)
@@ -1329,7 +1362,8 @@ void RegisterTypes()
 		    .Field<&Production::wageBps>("wageBps", kSaved)
 		    .Field<&Production::strikeEndsStep>("strikeEndsStep", kSaved)
 		    .Field<&Production::recentGains>("recentGains", kSaved)
-		    .Field<&Production::recentWages>("recentWages", kSaved);
+		    .Field<&Production::recentWages>("recentWages", kSaved)
+		    .Field<&Production::made>("made", kSaved);
 		RegisterType<Unmet>("Manifest.World.Unmet")
 		    .Field<&Unmet::needId>("needId", kSaved)
 		    .Field<&Unmet::quantity>("quantity", kSaved)
@@ -1344,7 +1378,8 @@ void RegisterTypes()
 		    .Field<&Pantry::classes>("classes", kSaved)
 		    .Field<&Pantry::unmet>("unmet", kSaved)
 		    .Field<&Pantry::severity>("severity", kSaved)
-		    .Field<&Pantry::shortIntervals>("shortIntervals", kSaved);
+		    .Field<&Pantry::shortIntervals>("shortIntervals", kSaved)
+		    .Field<&Pantry::store>("store", kSaved);
 		RegisterType<Sold>("Manifest.World.Sold")
 		    .Field<&Sold::step>("step", kSaved)
 		    .Field<&Sold::itemId>("itemId", kSaved)
@@ -1405,7 +1440,9 @@ void RegisterTypes()
 		    .Field<&Fees::berthPerOccupantHour>("berthPerOccupantHour", kSaved)
 		    .Field<&Fees::arrearsRateBps>("arrearsRateBps", kSaved)
 		    .Field<&Fees::upgradeShareBps>("upgradeShareBps", kSaved)
-		    .Field<&Fees::shipShareBps>("shipShareBps", kSaved);
+		    .Field<&Fees::shipShareBps>("shipShareBps", kSaved)
+		    .Field<&Fees::handlingBps>("handlingBps", kSaved)
+		    .Field<&Fees::haulBps>("haulBps", kSaved);
 		RegisterType<Pricing>("Manifest.World.Pricing").Field<&Pricing::levelBps>("levelBps", kSaved);
 		RegisterType<Arrears>("Manifest.World.Arrears")
 		    .Field<&Arrears::owed>("owed", kSaved)

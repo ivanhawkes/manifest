@@ -285,6 +285,10 @@ struct MarketView
 	// at with its fees; none where its owner has set none, which are the tuning's.
 	std::optional<World::Terms> terms{};
 
+	// The venue's last round of its haul (L49), as open to all as its fees: what its shuttles can
+	// carry, carried and left waiting.
+	World::Haulage haulage{};
+
 	bool operator==(const MarketView &) const = default;
 };
 

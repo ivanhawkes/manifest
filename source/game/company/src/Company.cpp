@@ -37,6 +37,7 @@
 #include <manifest/travel/Passengers.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/FromContent.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/Passengers.h>
@@ -910,6 +911,18 @@ Result Moved(SimWorld &world, const Rules &rules, const Actor &actor, const Move
 }
 
 
+// A move the venue's warehouse is paid for (L49), as a refuel's own is not.
+Result Handled(SimWorld &world, const Rules &rules, const Actor &actor, const Move &move, bool aboard)
+{
+	const Result moved = Moved(world, rules, actor, move, aboard);
+	if (moved == Result::Succeeded)
+		World::PayHandling(
+		    world, rules.identities, rules.content, rules.identities.Find(Kind::Ship, move.shipId),
+		    move.itemId, move.totes);
+	return moved;
+}
+
+
 // Takes the quantity of the item from the hold, at most Aboard's: its opened tote's first, then whole
 // totes opened one at a time. What the last tote opened has left stays opened, unless it is below
 // `least`, which is thrown away. The totes used up, raised as Trade::Consumed.
@@ -1676,9 +1689,12 @@ Result FeesSet(SimWorld &world, const Rules &rules, const Actor &actor, const Se
 	        [](const World::ClassFees &each) { return each.docking < 0 || each.berthPerHour < 0; }) ||
 	    fees.berthPerOccupantHour < 0 || fees.arrearsRateBps < 0 ||
 	    !Content::ShareAllowed(rules.content.tuning.stations, fees.upgradeShareBps) ||
-	    !Content::ShareAllowed(rules.content.tuning.stations, fees.shipShareBps))
+	    !Content::ShareAllowed(rules.content.tuning.stations, fees.shipShareBps) ||
+	    fees.handlingBps < 0 || fees.haulBps < rules.content.tuning.haulage.crewBps)
 		return Result::InvalidQuantity;
-	if (fees.arrearsRateBps > rules.content.tuning.charges.maxArrearsRateBps)
+	if (fees.arrearsRateBps > rules.content.tuning.charges.maxArrearsRateBps ||
+	    fees.handlingBps > rules.content.tuning.haulage.mostHandlingBps ||
+	    fees.haulBps > rules.content.tuning.haulage.mostHaulBps)
 		return Result::RateTooHigh;
 	posted = fees;
 	return Result::Succeeded;
@@ -1744,6 +1760,8 @@ void Price(SimWorld &world, const Rules &rules)
 		}
 		fees.berthPerOccupantHour = AtLevel(charges.berthFeePerOccupantHour, level);
 		fees.arrearsRateBps = charges.arrearsRateBps;
+		fees.handlingBps = rules.content.tuning.haulage.handlingBps;
+		fees.haulBps = rules.content.tuning.haulage.haulBps;
 	}
 }
 
@@ -1938,10 +1956,14 @@ std::optional<std::string> Unauthored(const Rules &rules, const entt::registry &
 		        pFees->classes, charges.padClasses, {}, &World::ClassFees::padClass,
 		        &Content::ClassChargesTuning::padClass) ||
 		    pFees->arrearsRateBps > charges.maxArrearsRateBps ||
+		    pFees->handlingBps > rules.content.tuning.haulage.mostHandlingBps ||
+		    pFees->haulBps < rules.content.tuning.haulage.crewBps ||
+		    pFees->haulBps > rules.content.tuning.haulage.mostHaulBps ||
 		    !Content::ShareAllowed(rules.content.tuning.stations, pFees->upgradeShareBps) ||
 		    !Content::ShareAllowed(rules.content.tuning.stations, pFees->shipShareBps))
-			return "a venue's fees are not of every pad class, or past the highest arrears rate, or "
-			       "take a share of upgrades or of ships the content does not allow";
+			return "a venue's fees are not of every pad class, or past the highest arrears rate or the "
+			       "handling or haul rates allowed, or take a share of upgrades or of ships the "
+			       "content does not allow";
 		if (const auto *pUpgrades = loaded.try_get<const World::Systems>(entity);
 		    pUpgrades != nullptr && !StationFits(rules, *pUpgrades))
 			return std::format("the station '{}' has upgrades it may not hold", identity.id);
@@ -2323,11 +2345,11 @@ void RegisterCommands(
 	requests.Register<Move>(
 	    std::string{kLoad}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Move &move)
-	    { return Moved(target, *rules, actor, move, true); });
+	    { return Handled(target, *rules, actor, move, true); });
 	requests.Register<Move>(
 	    std::string{kUnload}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Move &move)
-	    { return Moved(target, *rules, actor, move, false); });
+	    { return Handled(target, *rules, actor, move, false); });
 	requests.Register<Service>(
 	    std::string{kRefill}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Service &service)

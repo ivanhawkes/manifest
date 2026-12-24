@@ -605,6 +605,12 @@ TEST_CASE("The owners' screens set a venue's fees, a gate's fare, a wage tax and
 	    view.venues.begin());
 	REQUIRE(venue < view.venues.size());
 	CHECK(ui.ElementText(stations, std::format("no-bookings-{}", venue)) == "No ship has booked here.");
+	CHECK(ui.ElementText(stations, std::format("handling-{}", venue)) == "0.5");
+	REQUIRE(game.Press(std::format("haul-more-{}", venue)));
+	redraw();
+	CHECK(ui.ElementText(stations, std::format("haul-{}", venue)) == "1.5");
+	CHECK(ui.ElementText(stations, std::format("hauled-{}", venue))
+	          .starts_with("Hauled in the last hour:"));
 	const std::int64_t docking = view.venues.at(venue).fees.at(0).docking;
 	REQUIRE(game.Press(std::format("docking-more-{}-0", venue)));
 	redraw();

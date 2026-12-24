@@ -25,6 +25,7 @@
 #include <manifest/query/Query.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/World.h>
 
@@ -266,6 +267,52 @@ TEST_CASE("Provisioning gives a player a company, its credits and a ship docked 
 		++players;
 	CHECK(players > 15);
 	CHECK(padded.Provision(std::format("Player{}", players)) == Result::NoPadFree);
+}
+
+
+TEST_CASE("A warehouse is paid once for each load and unload that is made, by the ship's company (L49)")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	hosted.Stock("Company1").holdings = {{"VenueKaupangr", "ItemCopper", 10, 0}};
+	entt::registry &registry = hosted.world.Registry();
+	const auto balance = [&hosted, &registry](Kind kind, const std::string &id) -> std::int64_t &
+	{ return registry.get<World::Account>(hosted.Find(kind, id)).balance; };
+	const auto cost = [&hosted](std::uint64_t totes)
+	{
+		return World::ChargeOf(
+		    World::BaseWorth(hosted.content, "ItemCopper", totes),
+		    hosted.content.tuning.haulage.handlingBps);
+	};
+	const std::int64_t company = balance(Kind::CompanyAccount, "Company1");
+	const std::int64_t venue = balance(Kind::VenueAccount, "VenueKaupangr");
+	const std::int64_t load = cost(4);
+	REQUIRE(load > 0);
+
+	// Refused, nothing is charged; made, each end is, once.
+	CHECK(hosted.Load(kAda, {"Ship1", "VenueKaupangr", "ItemCopper", 11}) == Result::InsufficientStock);
+	CHECK(balance(Kind::CompanyAccount, "Company1") == company);
+	REQUIRE(hosted.Load(kAda, {"Ship1", "VenueKaupangr", "ItemCopper", 4}) == Result::Succeeded);
+	CHECK(balance(Kind::CompanyAccount, "Company1") == company - load);
+	CHECK(balance(Kind::VenueAccount, "VenueKaupangr") == venue + load);
+	REQUIRE(hosted.Unload(kAda, {"Ship1", "VenueKaupangr", "ItemCopper", 4}) == Result::Succeeded);
+	CHECK(balance(Kind::CompanyAccount, "Company1") == company - 2 * load);
+	CHECK(balance(Kind::VenueAccount, "VenueKaupangr") == venue + 2 * load);
+
+	// A company with nothing is not held up: what it cannot pay, its ship owes.
+	const std::int64_t held = std::exchange(balance(Kind::CompanyAccount, "Company1"), 0);
+	REQUIRE(hosted.Load(kAda, {"Ship1", "VenueKaupangr", "ItemCopper", 4}) == Result::Succeeded);
+	const entt::entity ship = hosted.Find(Kind::Ship, "Ship1");
+	REQUIRE(registry.all_of<World::Arrears>(ship));
+	CHECK(registry.get<World::Arrears>(ship).owed == load);
+	CHECK(balance(Kind::VenueAccount, "VenueKaupangr") == venue + 2 * load);
+	balance(Kind::CompanyAccount, "Company1") = held;
+
+	// Whoever directs the station's operator does not pay themselves.
+	registry.get<World::Organisation>(hosted.Find(Kind::Organisation, "OrganisationAlbaPortAuthority"))
+	    .principalId = "Ada";
+	REQUIRE(hosted.Unload(kAda, {"Ship1", "VenueKaupangr", "ItemCopper", 4}) == Result::Succeeded);
+	CHECK(balance(Kind::CompanyAccount, "Company1") == held);
 }
 
 
@@ -814,7 +861,9 @@ TEST_CASE("Loading and unloading conserve the goods between the venue and the ho
 	hosted.Stock("Company1").holdings = {{"VenueKaupangr", "ItemCopper", 10, 0}};
 	CHECK(hosted.Load(kAda, move(10)) == Result::Succeeded);
 	split(0, 10);
-	CHECK(hosted.Seen(kAda).credits == 25000);
+
+	// Eighteen totes handled at 0.5% of 12,591 credits each (L49), and nothing else paid.
+	CHECK(hosted.Seen(kAda).credits == 25000 - 1134);
 
 	// Unloading at a venue holding none of the item makes its holding, in its place.
 	hosted.Stock("Company1").holdings = {
@@ -1820,7 +1869,7 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves only
 	// with what a save holds or the engine's save format, and a change that moves it says so.
-	CHECK(hosted.world.StateHash() == 0xafbc1c5c49ccfbb2ULL);
+	CHECK(hosted.world.StateHash() == 0x8941e7eb7b622e92ULL);
 }
 
 
