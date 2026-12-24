@@ -262,7 +262,8 @@ A station searches ships that dock with contraband aboard ([D-214](decision-ledg
 - **Banning.** `SetBan{organisationId, itemId, banned}`, sent by the player directing the polity. Refused
   `NotBannable` for a licensed good, one a need is met by, passengers, oxygen, scrubber cartridges, reaction mass and
   pellets, so no ban starves a region or strands a ship. A scenario's organisation may ban goods from the start
-  (`bans`), and a governor's bans are on the regions screen.
+  (`bans`): in the trading worlds the Delta Council bans furs, at Andvari, and the Steppe Assembly wellness products, at
+  Noatun. A governor's bans are on the regions screen.
 - **The search** is drawn from the step and the ship as it docks, as a [raid](#raiders) is, so a replay is searched
   alike. The chance is `customs.hullBps` (300) for each doubling of the hull's box past 32 cubic metres, and
   `customs.contrabandBps` (250) for each of the totes of contraband, to `customs.mostBps` (9,000):

@@ -1374,6 +1374,19 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	    "kind: ~}\n",
 	    "organisations 'OrganisationBriseisCouncil' kind is required");
 
+	// A need's good, a licensed one, what ships burn, one of no mode's, and one banned twice (L120).
+	for (const std::string_view bans :
+	     {"{itemId: ItemDrinkingWater}", "{itemId: ItemPulseUnits}", "{itemId: ItemReactionMass}",
+	      "{itemId: ItemDeuteriumPellets}", "{itemId: ItemNowhere}",
+	      "{itemId: ItemFurs}, {itemId: ItemFurs}"})
+		CheckRefused(
+		    trading,
+		    std::format(
+		        "version: 1\norganisations: !merge=organisationId\n  - {{organisationId: "
+		        "OrganisationBriseisCouncil, bans: !append [{}]}}\n",
+		        bans),
+		    "which no polity may ban");
+
 	const auto region = [](std::string_view fields)
 	{
 		return std::format(

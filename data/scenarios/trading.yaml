@@ -81,8 +81,14 @@ organisations:
   - {organisationId: OrganisationPhestosValeCouncil, kind: Polity, displayName: Vale Council}
   - {organisationId: OrganisationPhestosDeepsBoard, kind: Polity, displayName: Deeps Mining Board}
   - {organisationId: OrganisationPhestosFellsElders, kind: Polity, displayName: Fells Elders}
-  - {organisationId: OrganisationPhestosSteppeAssembly, kind: Polity, displayName: Steppe Assembly}
-  - {organisationId: OrganisationBriseisDeltaCouncil, kind: Polity, displayName: Delta Council}
+  - organisationId: OrganisationPhestosSteppeAssembly
+    kind: Polity
+    displayName: Steppe Assembly
+    bans: [{itemId: ItemWellnessProducts}]
+  - organisationId: OrganisationBriseisDeltaCouncil
+    kind: Polity
+    displayName: Delta Council
+    bans: [{itemId: ItemFurs}]
   - {organisationId: OrganisationBriseisReachAssembly, kind: Polity, displayName: Reach Assembly}
   - {organisationId: OrganisationBriseisShoalsElders, kind: Polity, displayName: Shoals Elders}
   - {organisationId: OrganisationBriseisSaltworksBoard, kind: Polity, displayName: Saltworks Board}
