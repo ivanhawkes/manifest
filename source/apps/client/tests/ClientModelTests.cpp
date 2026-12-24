@@ -2084,6 +2084,75 @@ TEST_CASE(
 }
 
 
+TEST_CASE("The ship sold from under its pilot leaves the client's helm, and the next is flown (L48)")
+{
+	using namespace std::chrono_literals;
+	using Manifest::World::Kind;
+	Served served{"trading"};
+	served.ProvisionPlayers();
+	const std::unique_ptr<Manifest::Remote::Client> pRemote = served.Dial(served.ada);
+	ClientModel model{
+	    *pRemote,
+	    {},
+	    [](std::string_view scenario)
+	    { return Manifest::Host::Validate({MANIFEST_MOD_DIRECTORY, {}, std::string{scenario}}); }};
+	auto due = std::chrono::steady_clock::now();
+	const auto stepDuration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+	    std::chrono::duration<double>{served.pSession->World().FixedStep()});
+	ShownPrediction shown;
+	const auto until = [&](const std::function<bool()> &done)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + 10s;
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+		{
+			served.pServer->Poll(0ms);
+			for (; std::chrono::steady_clock::now() >= due; due += stepDuration)
+				served.Step();
+			model.Refresh();
+			shown.Frame(model);
+			if (model.AtHelm())
+				(void)model.Pilot({});
+			std::this_thread::sleep_until(due);
+		}
+		return done();
+	};
+	const auto answered = [&](const Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Receipt::Status::Queued);
+		REQUIRE(until([&] { return !model.Waiting(); }));
+		return model.LastResult();
+	};
+	REQUIRE(until([&] { return !model.View().ships.empty(); }));
+
+	// Fixture state: a dry dock where the ship is docked, and credits for another.
+	entt::registry &registry = served.pSession->World().Registry();
+	const auto entity = [&](Kind kind, const std::string &id)
+	{ return Manifest::Host::HostedServices(*served.pSession).identities.Require(kind, id); };
+	registry.get<Manifest::World::Systems>(entity(Kind::Market, "VenueKaupangr")).fitted = {
+	    {"SkillYardDrydock", 1}, {"SkillYardOutfitting", 1}};
+	registry.get<Manifest::World::Account>(entity(Kind::CompanyAccount, model.View().companyId))
+	    .balance = 1'000'000;
+	const std::string flown = model.View().ships.front().shipId;
+	model.WatchTrees(true);
+	model.ShowTreesOf(std::string{Manifest::Client::kStationTrees});
+	model.ChooseNode("SkillYardDrydock");
+	REQUIRE(until([&] { return model.Trees().detail.yard; }));
+	REQUIRE(answered(model.BuyShip("HullLoneTraderStarter")) == Result::Succeeded);
+	REQUIRE(until([&] { return model.View().ships.size() == 2; }));
+	REQUIRE(answered(model.Helm(true)) == Result::Succeeded);
+	REQUIRE(until([&] { return model.AtHelm() && model.Predicted() != nullptr; }));
+
+	REQUIRE(answered(model.SellShip(flown)) == Result::Succeeded);
+	REQUIRE(until([&] { return model.View().ships.size() == 1; }));
+	REQUIRE(until([&] { return !model.AtHelm() && model.Predicted() == nullptr; }));
+	const std::string next = model.View().ships.front().shipId;
+	CHECK(next != flown);
+	REQUIRE(answered(model.Helm(true)) == Result::Succeeded);
+	REQUIRE(until([&] { return model.AtHelm() && model.Predicted() != nullptr; }));
+	CHECK(model.LastResult() == Result::Succeeded);
+}
+
+
 TEST_CASE("A ship flown on a server shows the ships streamed near it, and not one that leaves 10 km")
 {
 	using namespace std::chrono_literals;

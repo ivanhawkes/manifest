@@ -48,5 +48,5 @@ finds each refusal said before it is asked for; `client_screens` opens and close
 back on its tab and at the helm, buys from its button, and shows every item in four languages. Looked at on lavapipe at 1920 x
 1080 and 2560 x 1440, in English and German, with [L116](p0-ft-l116-icons-for-the-tech-trees.md)'s icons.
 
-Hulls for sale stay [L66](../../01-to-do/graphical-client/p9-ft-l66-shipyard-and-fleet-screens.md)'s, on
-[L48](../../02-in-progress/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md).
+Hulls are bought and sold in the Stations window, by
+[L48](../ships-and-drives/p7-ft-l48-buying-and-selling-ships.md).

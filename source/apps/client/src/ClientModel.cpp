@@ -848,6 +848,20 @@ void RegisterTypes()
 		    .Field<&TreeProject::totes>("totes", kSaved)
 		    .Field<&TreeProject::percent>("percent", kSaved)
 		    .Field<&TreeProject::cancellable>("cancellable", kSaved);
+		RegisterType<HullForSale>("Manifest.Client.HullForSale")
+		    .Field<&HullForSale::hullId>("hullId", kSaved)
+		    .Field<&HullForSale::hold>("hold", kSaved)
+		    .Field<&HullForSale::price>("price", kSaved)
+		    .Field<&HullForSale::shortOf>("shortOf", kSaved)
+		    .Field<&HullForSale::refusals>("refusals", kSaved)
+		    .Field<&HullForSale::buyable>("buyable", kSaved);
+		RegisterType<ShipToSell>("Manifest.Client.ShipToSell")
+		    .Field<&ShipToSell::shipId>("shipId", kSaved)
+		    .Field<&ShipToSell::displayName>("displayName", kSaved)
+		    .Field<&ShipToSell::resale>("resale", kSaved)
+		    .Field<&ShipToSell::refusals>("refusals", kSaved)
+		    .Field<&ShipToSell::sellable>("sellable", kSaved)
+		    .Field<&ShipToSell::asked>("asked", kSaved);
 		RegisterType<TreeDetail>("Manifest.Client.TreeDetail")
 		    .Field<&TreeDetail::id>("id", kSaved)
 		    .Field<&TreeDetail::name>("name", kSaved)
@@ -876,7 +890,10 @@ void RegisterTypes()
 		    .Field<&TreeDetail::capability>("capability", kSaved)
 		    .Field<&TreeDetail::capabilityHas>("capabilityHas", kSaved)
 		    .Field<&TreeDetail::standing>("standing", kSaved)
-		    .Field<&TreeDetail::underWay>("underWay", kSaved);
+		    .Field<&TreeDetail::underWay>("underWay", kSaved)
+		    .Field<&TreeDetail::yard>("yard", kSaved)
+		    .Field<&TreeDetail::hulls>("hulls", kSaved)
+		    .Field<&TreeDetail::ships>("ships", kSaved);
 		RegisterType<TreeScreen>("Manifest.Client.TreeScreen")
 		    .Field<&TreeScreen::kind>("kind", kSaved)
 		    .Field<&TreeScreen::subjects>("subjects", kSaved)
@@ -1091,6 +1108,9 @@ void ClientModel::MakeStationTrees(const Content::ContentSet &content)
 	    m_trees, *m_stationTree, content, m_snapshot, chosen->id, chosen->mark == kOperatedMark,
 	    m_treeNode);
 
+	for (ShipToSell &ship : m_trees.detail.ships)
+		ship.asked = ship.shipId == m_saleAsked;
+
 	// What its operator is changing, as the stations screen has it.
 	if (const auto row = std::ranges::find(m_screen.venues, chosen->id, &VenueRow::venueId);
 	    row != m_screen.venues.end())
@@ -1236,6 +1256,32 @@ Receipt ClientModel::FitStation(std::string_view skillId)
 	    Company::UpgradeStation{
 	        station->id, pOffer->offerId,
 	        static_cast<std::uint32_t>(TierOf(UpgradesOf(m_snapshot, station->id), skillId)) + 1});
+}
+
+
+Receipt ClientModel::BuyShip(const std::string &hullId)
+{
+	const Content::ContentSet *pContent = Loaded();
+	if (pContent == nullptr)
+		return Refuse(Result::UnknownTarget);
+	const std::vector<TreeSubject> stations = TreeStations(*pContent);
+	const auto station = std::ranges::find(stations, true, &TreeSubject::chosen);
+	const Content::ShipClassSpec *pHull = Content::FindHull(*pContent, hullId);
+	if (station == stations.end() || pHull == nullptr)
+		return Refuse(Result::UnknownTarget);
+	if (!pHull->price)
+		return Refuse(Result::NotForSale);
+	return Send(
+	    Company::kBuyShip, Company::kVersion,
+	    Company::BuyShip{
+	        station->id, hullId, HullChargeAt(m_snapshot, *pContent, station->id, *pHull).price});
+}
+
+
+Receipt ClientModel::SellShip(const std::string &shipId)
+{
+	m_saleAsked.clear();
+	return Send(Company::kSellShip, Company::kVersion, Company::SellShip{shipId});
 }
 
 

@@ -135,6 +135,35 @@ struct TreeGood
 	bool operator==(const TreeGood &) const = default;
 };
 
+// A ship a dry dock sells (Company::BuyShip): its hold in totes, its price there, how far the company's
+// credits fall short of it, and why it cannot be bought now, by the last part of each reason's key
+// under manifest.trees.yard.refused.
+struct HullForSale
+{
+	std::string hullId;
+	std::uint64_t hold{0};
+	std::int64_t price{0};
+	std::int64_t shortOf{0};
+	std::vector<std::string> refusals;
+	bool buyable{false};
+
+	bool operator==(const HullForSale &) const = default;
+};
+
+// A ship of the company's docked there, and what the dock pays for it (Company::SellShip), or why it is
+// not sold, as above; and whether the player has asked to sell it, and is to be asked if they mean it.
+struct ShipToSell
+{
+	std::string shipId;
+	std::string displayName;
+	std::int64_t resale{0};
+	std::vector<std::string> refusals;
+	bool sellable{false};
+	bool asked{false};
+
+	bool operator==(const ShipToSell &) const = default;
+};
+
 // The node chosen, in full: what its next tier needs, and what it changes, by the stat's name
 // (kHoldStat and the rest) as it is and as it would be; the tier's cost, how far the company's credits
 // fall short of it, and why it cannot be bought now, by the last part of each reason's key under
@@ -180,6 +209,11 @@ struct TreeDetail
 	int capabilityHas{0};
 	int standing{0};
 	bool underWay{false};
+
+	// A dry dock's, at a station that has it: the ships it sells, and the company's docked there.
+	bool yard{false};
+	std::vector<HullForSale> hulls;
+	std::vector<ShipToSell> ships;
 
 	bool operator==(const TreeDetail &) const = default;
 };
@@ -318,6 +352,11 @@ Company::UpgradeCharge ChargeAt(
     const Query::Snapshot &snapshot, const Content::ContentSet &content, std::string_view venueId,
     const Content::OfferDefinition &offer);
 
+// The same for a hull with a price: what Company::BuyShip is to be sent.
+Company::UpgradeCharge HullChargeAt(
+    const Query::Snapshot &snapshot, const Content::ContentSet &content, std::string_view venueId,
+    const Content::ShipClassSpec &hull);
+
 ShareRow MakeShare(
     const Content::ContentSet &content, std::span<const World::Fitting> upgrades, int shareBps);
 
@@ -330,7 +369,8 @@ void ShowShipTree(
 
 // The tree of the venue's station on the screen, with its share of ships' upgrades, the node of the ID
 // in detail. For its operator, with the goods the next tier takes, refused as Company::UpgradeStation
-// would refuse it; for any other, what the station has.
+// would refuse it; for any other, what the station has. Its dry dock's has the ships bought and sold
+// there, for anyone.
 void ShowStationTree(
     TreeScreen &screen, const SystemTree &tree, const Content::ContentSet &content,
     const Query::Snapshot &snapshot, const std::string &venueId, bool operated,

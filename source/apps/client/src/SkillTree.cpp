@@ -499,6 +499,76 @@ void Measure(
 }
 
 
+// The ships the station's dry dock sells and the company's docked there, refused in the order the
+// commands check them (docs/companies.md, "Buying a ship"), but all of them. Whether a pad is free the
+// snapshot does not say, so that is left to the command.
+void ShowYard(
+    TreeDetail &detail, const Query::Snapshot &snapshot, const Content::ContentSet &content,
+    std::string_view venueId)
+{
+	detail.yard = true;
+	if (snapshot.companies.empty())
+		return;
+	const Query::CompanyView &company = snapshot.companies.front();
+	const auto market = std::ranges::find(
+	    snapshot.markets, venueId, [](const Query::MarketView &each) { return each.report.venueId; });
+	const Content::VenueDefinition *pVenue = Content::FindVenue(content, venueId);
+	const bool denied = pVenue != nullptr && !pVenue->isPublic && market != snapshot.markets.end() &&
+	                    market->terms &&
+	                    std::ranges::binary_search(market->terms->denied, company.companyId);
+	const auto refuse = [](auto &row, bool refused, const char *pReason)
+	{
+		if (refused)
+			row.refusals.emplace_back(pReason);
+	};
+	for (const std::string &hullId : content.hullsForSale)
+	{
+		const Content::ShipClassSpec &hull = *Content::FindHull(content, hullId);
+		HullForSale &row = detail.hulls.emplace_back();
+		row.hullId = hullId;
+		if (const auto hold = hull.baseStats.find(Core::EffectStat::CargoVolume);
+		    hold != hull.baseStats.end())
+			row.hold = static_cast<std::uint64_t>(hold->second);
+		row.price = HullChargeAt(snapshot, content, venueId, hull).price;
+		row.shortOf = std::max<std::int64_t>(row.price - company.credits, 0);
+		refuse(row, denied, "denied");
+		refuse(row, company.ships.size() >= content.tuning.company.mostShips, "fleet");
+		refuse(row, !Content::PadFits(content, venueId, hullId), "pads");
+		row.buyable = row.refusals.empty() && row.shortOf == 0;
+	}
+	for (const Query::ShipView &ship : company.ships)
+	{
+		if (ship.dockedAt != venueId)
+			continue;
+		const Content::ShipClassSpec *pHull = Content::FindHull(content, ship.hullId);
+		const bool sold = pHull != nullptr && pHull->price;
+		ShipToSell &row = detail.ships.emplace_back();
+		row.shipId = ship.shipId;
+		row.displayName = ship.displayName;
+		row.resale = sold ? Company::ResalePrice(content, *pHull, ship.systems) : 0;
+		refuse(row, ship.journey && !ship.journey->Ended(), "settingOut");
+		refuse(row, snapshot.step < ship.lifeSupport.servicedUntil, "serviced");
+		refuse(row, !sold, "hull");
+		refuse(row, company.ships.size() < 2, "last");
+		refuse(row, !ship.cargo.empty(), "cargo");
+		refuse(row, ship.owed > 0 || ship.repairs > 0, "debt");
+		refuse(row, ship.booking && ship.booking->Open(), "booked");
+		refuse(
+		    row,
+		    std::ranges::any_of(
+		        snapshot.freight,
+		        [&ship](const Query::FreightView &each)
+		        {
+			        return each.freight.state == World::TenderState::Awarded &&
+			               each.freight.shipId == ship.shipId;
+		        }),
+		    "freight");
+		refuse(row, ship.insurance && ship.insurance->claim > 0, "claim");
+		row.sellable = row.refusals.empty();
+	}
+}
+
+
 // The node of the ID in detail: the first whose next can be had, or is offered, for an ID the tree has
 // not.
 void Choose(TreeScreen &screen, std::vector<TreeDetail> details, std::string_view nodeId)
@@ -868,6 +938,17 @@ Company::UpgradeCharge ChargeAt(
 }
 
 
+Company::UpgradeCharge HullChargeAt(
+    const Query::Snapshot &snapshot, const Content::ContentSet &content, std::string_view venueId,
+    const Content::ShipClassSpec &hull)
+{
+	const World::Fees *pFees = FeesAt(snapshot, venueId);
+	return Company::HullPrice(
+	    content, hull,
+	    pFees != nullptr ? pFees->upgradeShareBps : content.tuning.stations.operatorShareBps);
+}
+
+
 ShareRow MakeShare(
     const Content::ContentSet &content, std::span<const World::Fitting> upgrades, int shareBps)
 {
@@ -942,6 +1023,10 @@ void ShowStationTree(
 		}
 		else if (pOffer != nullptr && detail.rank < detail.ranks)
 			detail.refusals.emplace_back("notOperator");
+		if (detail.rank > 0 &&
+		    Core::EffectCatalogue::Default().Find(pSkill->targetEffectID)->modifiers.front().stat ==
+		        Core::EffectStat::YardDockThroughput)
+			ShowYard(detail, snapshot, content, venueId);
 		SetState(detail);
 	}
 	ShowSystems(screen, tree.layout, std::move(details), nodeId);

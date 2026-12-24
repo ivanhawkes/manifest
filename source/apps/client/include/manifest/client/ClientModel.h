@@ -913,6 +913,7 @@ class ClientModel
 	// The ship, the region or the station of the trees shown.
 	void ChooseTree(std::string id)
 	{
+		m_saleAsked.clear();
 		if (m_treeKind == kStationTrees)
 			m_treeStation = std::move(id);
 		else
@@ -922,6 +923,7 @@ class ClientModel
 	void ChooseNode(std::string nodeId)
 	{
 		m_treeNode = std::move(nodeId);
+		m_saleAsked.clear();
 	}
 
 	// The next tier of the skill bought for the ship chosen, by the offer that sells it
@@ -930,6 +932,16 @@ class ClientModel
 
 	// The next tier of the skill bought for the station chosen (Company::UpgradeStation).
 	Command::Receipt FitStation(std::string_view skillId);
+
+	// A ship of the hull bought at the dry dock of the station chosen, at the price its window shows
+	// (Company::BuyShip); one of the company's docked there asked to be sold, which the window has the
+	// player press again for, and sold (Company::SellShip).
+	Command::Receipt BuyShip(const std::string &hullId);
+	void AskSale(std::string shipId)
+	{
+		m_saleAsked = std::move(shipId);
+	}
+	Command::Receipt SellShip(const std::string &shipId);
 
 	// The project put at the back of the queue of the region chosen, or taken out of it
 	// (Procurement::Queue and CancelProject).
@@ -1508,6 +1520,9 @@ class ClientModel
 	std::string m_treeShip;
 	std::string m_treeRegion;
 	std::string m_treeStation;
+
+	// The ship asked to be sold and not yet confirmed (AskSale), empty for none.
+	std::string m_saleAsked;
 	std::string m_treeNode;
 	std::optional<SystemTree> m_shipTree;
 	std::optional<SystemTree> m_stationTree;

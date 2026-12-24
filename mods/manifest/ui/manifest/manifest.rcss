@@ -722,6 +722,29 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 	float: right;
 }
 
+/* A ship a dry dock sells, or one of the company's docked there. */
+.yard {
+	margin-bottom: 12dp;
+}
+
+.yard p {
+	margin: 0;
+}
+
+.yard button {
+	float: right;
+	margin-left: 8dp;
+}
+
+.yard .sure {
+	margin-top: 4dp;
+}
+
+.yard .sure button {
+	float: none;
+	margin-left: 0;
+}
+
 /* What any player may see of a region that keeps its tree to itself. */
 #tree-closed {
 	position: absolute;

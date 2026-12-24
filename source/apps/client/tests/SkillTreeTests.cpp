@@ -20,6 +20,7 @@
 #include <manifest/client/SkillTree.h>
 #include <manifest/host/Start.h>
 #include <manifest/procurement/Procurement.h>
+#include <manifest/query/Query.h>
 #include <manifest/remote/Client.h>
 #include <manifest/world/State.h>
 
@@ -46,6 +47,7 @@ constexpr const char *kHome = "VenueKaupangr";
 constexpr const char *kLines = "SkillYardOutfitting";
 constexpr const char *kRefit = "SkillYardRefitDocks";
 constexpr const char *kStores = "SkillYardWarehousing";
+constexpr const char *kDock = "SkillYardDrydock";
 
 
 TreeNode NodeOf(const ClientModel &model, std::string_view id)
@@ -444,6 +446,155 @@ TEST_CASE("The stations' tree shows any docked there what it has, and buys for i
 	CHECK(choose(kRefit).refusals == Refusals{"stationNeeds", "goods"});
 	CHECK(NodeOf(model, kRefit).state == "locked");
 	CHECK_FALSE(model.Trees().sells);
+}
+
+
+// The dry dock's part of it, each reason it shows for not selling a ship held to the command's answer.
+TEST_CASE("A dry dock's window sells ships and buys them back, refusing what the commands would (L48)")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	entt::registry &registry = world.Registry();
+	ClientModel model{world, services};
+	using Manifest::World::Kind;
+	using Refusals = std::vector<std::string>;
+	const auto entity = [&](Kind kind, const std::string &id)
+	{ return services.identities.Require(kind, id); };
+	const auto answer = [&](const Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Receipt::Status::Queued);
+		world.Step();
+		model.Refresh();
+		REQUIRE(model.LastResult());
+		return *model.LastResult();
+	};
+	const auto dock = [&]() -> const TreeDetail &
+	{
+		model.Refresh();
+		REQUIRE(model.Trees().detail.id == kDock);
+		return model.Trees().detail;
+	};
+	REQUIRE(answer(model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	model.WatchTrees(true);
+	model.ShowTreesOf(std::string{Manifest::Client::kStationTrees});
+	model.ChooseNode(kDock);
+	std::int64_t &credits =
+	    registry.get<Manifest::World::Account>(entity(Kind::CompanyAccount, model.View().companyId))
+	        .balance;
+	CHECK_FALSE(dock().yard);
+	CHECK(answer(model.BuyShip("HullLoneTraderStarter")) == Result::WrongVenue);
+
+	// Fixture state: the station has a dry dock.
+	registry.get<Manifest::World::Systems>(entity(Kind::Market, kHome)).fitted = {
+	    {kDock, 1}, {kLines, 1}};
+	credits = 59'990;
+	REQUIRE(dock().yard);
+	REQUIRE(dock().hulls.size() == services.fleet.Content().hullsForSale.size());
+	CHECK(dock().hulls.front().hullId == "HullLoneTraderStarter");
+	CHECK(dock().hulls.front().price == 60'000);
+	CHECK(dock().hulls.front().shortOf == 10);
+	CHECK(dock().hulls.front().refusals.empty());
+	CHECK_FALSE(dock().hulls.front().buyable);
+	CHECK(answer(model.BuyShip("HullLoneTraderStarter")) == Result::InsufficientFunds);
+	REQUIRE(dock().ships.size() == 1);
+	CHECK(dock().ships.front().refusals == Refusals{"last"});
+	CHECK(dock().ships.front().displayName == "Kestrel");
+	const std::string kestrel = dock().ships.front().shipId;
+	CHECK(answer(model.SellShip(kestrel)) == Result::NotForSale);
+
+	// Cheaper by its operator's share, and bought at what the window shows.
+	registry.get<Manifest::World::Fees>(entity(Kind::Market, kHome)).upgradeShareBps = 1'000;
+	CHECK(dock().hulls.front().price == 54'000);
+	CHECK(dock().hulls.front().buyable);
+	REQUIRE(answer(model.BuyShip("HullLoneTraderStarter")) == Result::Succeeded);
+	CHECK(credits == 5'990);
+	REQUIRE(dock().ships.size() == 2);
+	CHECK(dock().ships.front().sellable);
+
+	// Each thing the ship may hold, shown and refused.
+	const entt::entity ship = entity(Kind::Ship, kestrel);
+	const auto refused = [&](const char *pReason, Result expected)
+	{
+		CAPTURE(pReason);
+		CHECK(dock().ships.front().refusals == Refusals{pReason});
+		CHECK_FALSE(dock().ships.front().sellable);
+		CHECK(answer(model.SellShip(kestrel)) == expected);
+	};
+	const auto holding = [&](const char *pReason, const auto &component)
+	{
+		using Held = std::remove_cvref_t<decltype(component)>;
+		registry.emplace_or_replace<Held>(ship, component);
+		refused(pReason, Result::Encumbered);
+		registry.remove<Held>(ship);
+	};
+	const std::uint64_t soon = world.Clock().Step() + 10'000;
+	registry.get<Manifest::World::Cargo>(ship).lots = {{"ItemCopper", 1}};
+	refused("cargo", Result::Encumbered);
+	registry.get<Manifest::World::Cargo>(ship).lots.clear();
+	holding("debt", Manifest::World::Arrears{.owed = 1, .since = world.Clock().Step()});
+	holding("debt", Manifest::World::Damage{.bill = 1});
+	holding("claim", Manifest::World::Insurance{.claim = 1});
+	holding(
+	    "booked", Manifest::World::Booking{
+	                  .venueId = "VenueVingolf",
+	                  .companyId = model.View().companyId,
+	                  .arriveBy = soon,
+	                  .hours = 1});
+	const entt::entity freight = services.identities.MustCreate(registry, Kind::Freight, "Freight1");
+	registry.emplace<Manifest::World::Freight>(
+	    freight, Manifest::World::Freight{
+	                 .companyId = model.View().companyId,
+	                 .itemId = "ItemCopper",
+	                 .originId = kHome,
+	                 .destinationId = "VenueVingolf",
+	                 .totes = 1,
+	                 .state = Manifest::World::TenderState::Awarded,
+	                 .carrierId = model.View().companyId,
+	                 .deliveryClose = soon,
+	                 .shipId = kestrel});
+	refused("freight", Result::Encumbered);
+	services.identities.Destroy(registry, freight);
+	registry.get<Manifest::World::LifeSupport>(ship).servicedUntil = soon;
+	refused("serviced", Result::InService);
+	registry.get<Manifest::World::LifeSupport>(ship).servicedUntil = 0;
+
+	// The player is asked before it is sold, and asked again after looking elsewhere.
+	model.AskSale(kestrel);
+	CHECK(dock().ships.front().asked);
+	CHECK_FALSE(dock().ships.back().asked);
+	model.ChooseNode(kDock);
+	CHECK_FALSE(dock().ships.front().asked);
+	CHECK(dock().ships.front().resale == 30'000);
+	CHECK(answer(model.SellShip(kestrel)) == Result::Succeeded);
+	CHECK(credits == 35'990);
+	REQUIRE(dock().ships.size() == 1);
+	CHECK(dock().ships.front().refusals == Refusals{"last"});
+
+	// A private port that denies the company, which none of this world's is, and a public one, which
+	// admits every company whatever its terms say.
+	credits = 1'000'000;
+	registry.emplace_or_replace<Manifest::World::Terms>(
+	    entity(Kind::Market, kHome), Manifest::World::Terms{.denied = {model.View().companyId}});
+	CHECK(dock().hulls.front().buyable);
+	const Manifest::Query::Snapshot seen =
+	    Manifest::Query::Observe(world, services.identities, {.id = model.Principal()});
+	Manifest::Content::ContentSet content = services.fleet.Content();
+	std::ranges::find(
+	    content.scenarios.at(content.scenario).venues, kHome,
+	    &Manifest::Content::VenueDefinition::venueId)
+	    ->isPublic = false;
+	Manifest::Client::TreeScreen screen;
+	Manifest::Client::ShowStationTree(
+	    screen, Manifest::Client::MakeStationTree(content), content, seen, kHome, false, kDock);
+	CHECK(screen.detail.hulls.front().refusals == Refusals{"denied"});
+
+	// A fleet as large as a company may buy.
+	while (dock().ships.size() < services.fleet.Content().tuning.company.mostShips)
+		REQUIRE(answer(model.BuyShip("HullLoneTraderStarter")) == Result::Succeeded);
+	CHECK(dock().hulls.front().refusals == Refusals{"fleet"});
+	CHECK(answer(model.BuyShip("HullLoneTraderStarter")) == Result::LimitReached);
 }
 
 

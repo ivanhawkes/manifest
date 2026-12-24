@@ -744,6 +744,9 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("fitSystem", [](ClientModel &model, Arguments arguments) { model.FitSystem(Text(arguments)); });
 	act("fitStation",
 	    [](ClientModel &model, Arguments arguments) { model.FitStation(Text(arguments)); });
+	act("buyShip", [](ClientModel &model, Arguments arguments) { model.BuyShip(Text(arguments)); });
+	act("askSale", [](ClientModel &model, Arguments arguments) { model.AskSale(Text(arguments)); });
+	act("sellShip", [](ClientModel &model, Arguments arguments) { model.SellShip(Text(arguments)); });
 	act("treesOf", [](ClientModel &model, Arguments arguments) { model.ShowTreesOf(Text(arguments)); });
 	act("queueProject",
 	    [](ClientModel &model, Arguments arguments) { model.QueueProject(Text(arguments)); });
@@ -1595,6 +1598,14 @@ void ClientGame::PresentTrees()
 	std::erase(detail.refusals, "credits");
 	for (std::string &refusal : detail.refusals)
 		refusal = strings.Text(std::format("manifest.trees.refused.{}", refusal));
+	const auto worded = [&strings](auto &rows)
+	{
+		for (auto &row : rows)
+			for (std::string &refusal : row.refusals)
+				refusal = strings.Text(std::format("manifest.trees.yard.refused.{}", refusal));
+	};
+	worded(detail.hulls);
+	worded(detail.ships);
 	if (trees == m_trees)
 		return;
 	m_trees = std::move(trees);

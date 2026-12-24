@@ -11,7 +11,7 @@ params:
 ---
 
 What the compact ship, `HullCompactSingle`, is for, what it costs to buy and to run, and what it still needs
-to fly. Split from [L48](../../02-in-progress/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md), which sells
+to fly. Split from [L48](../../03-done/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md), which sells
 every hull with a price: this one has none, so no Dry Dock sells it. **Done when** the user has settled
 its role and price, and a player buys one and flies it.
 

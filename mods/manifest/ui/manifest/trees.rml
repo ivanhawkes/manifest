@@ -18,7 +18,7 @@
 			<button id="trees-regions" data-class-selected="trees.kind == 'regions'" data-event-click="treesOf('regions')">[[manifest.trees.regions]]</button>
 			<button id="trees-stations" data-class-selected="trees.kind == 'stations'" data-event-click="treesOf('stations')">[[manifest.trees.stations]]</button>
 			<button id="trees-close" data-event-click="turnTrees">[[manifest.trees.close]]</button>
-			<span id="trees-credits" data-if="trees.kind == 'ships'">[[manifest.company.credits]] {{screen.credits | thousands}}</span>
+			<span id="trees-credits" data-if="trees.kind != 'regions'">[[manifest.company.credits]] {{screen.credits | thousands}}</span>
 			<span id="trees-treasury" data-if="trees.kind == 'regions' &amp;&amp; trees.known">[[manifest.regions.treasury]] {{trees.treasury | thousands}}</span>
 		</div>
 		<div id="trees-subjects">
@@ -87,6 +87,28 @@
 			<div id="tree-goods" data-if="trees.kind == 'stations' &amp;&amp; trees.detail.goods.size &gt; 0">
 				<h3>[[manifest.trees.station.takes]]</h3>
 				<div data-for="good : trees.detail.goods"><p data-class-warning="good.held &lt; good.totes"><span class="mark-met" data-class-met="good.held &gt;= good.totes"></span>[[manifest.trees.station.good]]</p></div>
+			</div>
+			<div id="tree-yard" data-if="trees.kind == 'stations' &amp;&amp; trees.detail.yard">
+				<h3>[[manifest.trees.yard.selling]]</h3>
+				<div data-for="hull, i : trees.detail.hulls"><div class="yard" data-attr-id="'hull-' + i">
+					<button data-attr-id="'buy-ship-' + i" data-if="hull.buyable" data-event-click="buyShip(hull.hullId)">[[manifest.trees.yard.buy]]</button>
+					<p>{{hull.hullId | name}}</p>
+					<p class="muted">[[manifest.trees.yard.hold]]</p>
+					<p data-class-warning="hull.shortOf &gt; 0">[[manifest.trees.yard.price]]</p>
+					<p class="warning" data-if="hull.refusals.size &gt; 0"><span class="reason" data-for="refusal : hull.refusals">{{refusal}}</span></p>
+					<p class="warning" data-if="hull.shortOf &gt; 0">[[manifest.trees.yard.shortOf]]</p>
+				</div></div>
+				<h3>[[manifest.trees.yard.yours]]</h3>
+				<p id="yard-none" data-if="trees.detail.ships.size == 0">[[manifest.trees.yard.none]]</p>
+				<div data-for="ship, i : trees.detail.ships"><div class="yard" data-attr-id="'own-ship-' + i">
+					<button data-attr-id="'sell-ship-' + i" data-if="ship.sellable &amp;&amp; !ship.asked" data-event-click="askSale(ship.shipId)">[[manifest.trees.yard.sell]]</button>
+					<!-- Where Sell was, so that pressing twice in haste keeps the ship. -->
+					<button data-attr-id="'keep-ship-' + i" data-if="ship.sellable &amp;&amp; ship.asked" data-event-click="askSale('')">[[manifest.trees.yard.keep]]</button>
+					<p>{{ship.displayName}}</p>
+					<p data-if="ship.resale &gt; 0">[[manifest.trees.yard.resale]]</p>
+					<p class="sure" data-if="ship.sellable &amp;&amp; ship.asked"><button data-attr-id="'sell-now-' + i" data-event-click="sellShip(ship.shipId)">[[manifest.trees.yard.sure]]</button></p>
+					<p class="warning" data-if="ship.refusals.size &gt; 0"><span class="reason" data-for="refusal : ship.refusals">{{refusal}}</span></p>
+				</div></div>
 			</div>
 			<p id="tree-cost" data-if="trees.detail.cost &gt; 0">[[manifest.trees.cost]]</p>
 			<p id="tree-share" class="muted" data-if="trees.kind == 'ships' &amp;&amp; trees.detail.shareBps &gt; 0">[[manifest.trees.share]]</p>

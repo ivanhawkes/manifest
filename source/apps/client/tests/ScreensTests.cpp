@@ -2719,6 +2719,38 @@ TEST_CASE("The stations' window says what a station has, and its operator sets t
 		++row;
 	slide(("share-slider-" + std::to_string(row)).c_str(), "300");
 	CHECK(text("share-now") == "35.0");
+
+	// Fixture state: a dry dock, and credits for one ship. One is bought at it, and one sold back once
+	// the player has said so twice.
+	entt::registry &registry = world.Registry();
+	const auto entity = [&](Manifest::World::Kind kind, const std::string &id)
+	{ return Manifest::Host::HostedServices(*session).identities.Require(kind, id); };
+	CHECK_FALSE(game.Press("buy-ship-0"));
+	registry.get<Manifest::World::Systems>(entity(Manifest::World::Kind::Market, "VenueKaupangr"))
+	    .fitted = {{"SkillYardDrydock", 1}, {"SkillYardOutfitting", 1}};
+	std::int64_t &credits =
+	    registry
+	        .get<Manifest::World::Account>(
+	            entity(Manifest::World::Kind::CompanyAccount, game.Model()->View().companyId))
+	        .balance;
+	credits = 100'000;
+	press("node-SkillYardDrydock");
+	CHECK(text("hull-0").find("Lone-trader starter") != std::string::npos);
+	CHECK(text("hull-0").find("51,000 credits") != std::string::npos);
+	CHECK(text("hull-1").find("credits short") != std::string::npos);
+	CHECK_FALSE(game.Press("buy-ship-1"));
+	CHECK(text("own-ship-0").find("last ship") != std::string::npos);
+	CHECK_FALSE(game.Press("sell-ship-0"));
+	CHECK(press("buy-ship-0") == "Done.");
+	CHECK(credits == 49'000);
+	CHECK_FALSE(game.Press("sell-now-1"));
+	press("sell-ship-1");
+	press("keep-ship-1");
+	CHECK_FALSE(game.Press("sell-now-1"));
+	press("sell-ship-1");
+	CHECK(credits == 49'000);
+	CHECK(press("sell-now-1") == "Done.");
+	CHECK(credits == 79'000);
 	for (const std::string_view language : {"en", "fr", "de", "ja"})
 	{
 		CAPTURE(language);
@@ -2732,6 +2764,17 @@ TEST_CASE("The stations' window says what a station has, and its operator sets t
 		}
 		const bool comma = language == "fr" || language == "de";
 		CHECK(text("share-now") == (comma ? "35,0" : "35.0"));
+
+		// Every reason a dry dock gives (ShowYard).
+		for (const char *pReason :
+		     {"denied", "fleet", "pads", "settingOut", "serviced", "hull", "last", "cargo", "debt",
+		      "booked", "freight", "claim"})
+		{
+			CAPTURE(pReason);
+			CHECK(ui.Strings().Find(std::string{"manifest.trees.yard.refused."} + pReason));
+		}
+		press("node-SkillYardDrydock");
+		CheckNamed(ui);
 		CHECK(ui.Problems() == 0);
 	}
 }
