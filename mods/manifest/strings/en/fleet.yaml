@@ -1,0 +1,55 @@
+version: 1
+# The fleet screen's words (docs/client.md, "The fleet screen") and the choice of ship the other screens have,
+# in English, over which the other languages are read.
+manifest:
+  nav:
+    fleet: 'Fleet <key action="shell.fleet"/>'
+  controls:
+    action:
+      fleet: "Fleet"
+  galaxy:
+    legend:
+      others: "Your other ships"
+  fleet:
+    title: "Fleet"
+    close: 'Close <key action="shell.fleet"/>'
+    ship: "Your ship:"
+    with: "You are with this ship"
+    letsGo: "You hold this ship's helm. Choose another ship and you let go of it: it holds where it is, or the docks land it if it has asked for a pad."
+    hint: "Press a ship to be with it: the helm, the market, travel and every other screen are then of that ship. The others go on with what they are doing."
+    keys: "On the keyboard, the arrows go from ship to ship, Enter chooses, and Tab goes on to this side."
+    pad: "On a gamepad, the left stick goes from ship to ship, A or Cross chooses, the bumpers go on and back, and B or Circle closes the screen."
+
+    # Where a ship is, or is going.
+    docked: "Docked at {{ship.placeId | name}}"
+    holding: "In space, holding its place"
+    underWay: "Under way to {{ship.placeId | name}}"
+    towed: "Under tow to {{ship.placeId | name}}"
+    there: "There on day {{ship.endsDay}}, {{ship.endsMinutes | time}}"
+    leg: "Lanes to cross: {{ship.lanes}}. This leg ends on day {{ship.endsDay}}, {{ship.endsMinutes | time}}"
+
+    # What it has and is bound by.
+    hold: "Hold"
+    reactionMass: "Reaction mass"
+    pellets: "Fusion pellets"
+    air: "Air"
+    airDays: "{{ship.airDays | decimal(1)}} days"
+    crewless: "No one aboard"
+    bill: "To pay"
+    policy: "Trades on its own"
+    policyOn: "Yes"
+    policyOff: "No"
+    booked: "Booked at {{ship.bookedAt | name}}"
+    freight: "Freight to {{load.destinationId | name}}: {{load.delivered}} of {{load.totes}} totes delivered"
+
+    # What of it needs the player.
+    needs:
+      air: "Short of air"
+      fuel: "Low on fuel"
+      bill: "Bills to pay"
+      idle: "Full, with nothing to do"
+
+    # The side: the ship the player is with.
+    screens: "Go to its screens"
+    cargo: "Aboard"
+    empty: "The hold is empty."

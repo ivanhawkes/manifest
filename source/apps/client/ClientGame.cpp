@@ -31,6 +31,7 @@
 #include <jettison/app/Game.h>
 #include <jettison/app/SmokeSequence.h>
 #include <jettison/console/Console.h>
+#include <jettison/core/Config.h>
 #include <jettison/core/Log.h>
 #include <jettison/core/Text.h>
 #include <jettison/ecs/Scheduler.h>
@@ -58,12 +59,13 @@ namespace
 using Arguments = std::span<const Rml::Variant>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 20> kScreens{
+constexpr std::array<std::string_view, 21> kScreens{
     ClientGame::kStart,    ClientGame::kCompany,     ClientGame::kMarket,   ClientGame::kTravel,
     ClientGame::kService,  ClientGame::kAutopilot,   ClientGame::kFlight,   ClientGame::kHelm,
     ClientGame::kServers,  ClientGame::kRegions,     ClientGame::kStations, ClientGame::kPorts,
     ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kAdmin,    ClientGame::kControls,
-    ClientGame::kFreight,  ClientGame::kHud,         ClientGame::kTrees,    ClientGame::kGalaxy};
+    ClientGame::kFreight,  ClientGame::kHud,         ClientGame::kTrees,    ClientGame::kGalaxy,
+    ClientGame::kFleet};
 
 // Those laid beside the screen shown, not shown as one.
 constexpr std::array<std::string_view, 3> kPanels{
@@ -140,8 +142,14 @@ constexpr float kMostColumnStretch = 1.25f;
 constexpr float kBesideTree = 460.0f;
 constexpr float kAboutTreeHeight = 210.0f;
 
+// The frame, in dp high, from which the fleet screen's words are larger, as on a 1440p monitor.
+constexpr float kLargeFleetHeight = 1300.0f;
+
 // The scale from which the words at the side are larger too.
 constexpr float kLargeScale = 1.25f;
+
+// The setting that keeps the ship the player is with, by its ID.
+constexpr std::string_view kShipSetting = "fleet.ship";
 
 // The detail a save's list shows of a client's save: its player.
 constexpr std::string_view kPlayerDetail = "manifest.player";
@@ -345,6 +353,8 @@ void ClientGame::UseInput(Jettison::Input::InputSystem &input)
 	m_treesAction = DefineSkillTrees(input);
 	m_galaxyAction = DefineGalaxyMap(input);
 	m_galaxy.DefineInput(input);
+	m_fleetAction = DefineFleet(input);
+	m_fleet.DefineInput(input);
 }
 
 
@@ -352,6 +362,7 @@ void ClientGame::OpenUi(Jettison::Ui::UiSystem &ui, Jettison::App::Shell &shell)
 {
 	m_pShell = &shell;
 	m_controls = ReadHelmSettings(shell.UserSettings());
+	m_shipKept = shell.UserSettings().GetString(kShipSetting).value_or(std::string{});
 	if (m_pilotInput)
 		m_pilotInput->SetSettings(m_controls);
 
@@ -393,6 +404,7 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui, const Jettison::Vfs::Fi
 	m_pData->Bind("bindings", &m_bindings);
 	m_pData->Bind("trees", &m_trees);
 	m_galaxy.Bind(*m_pData);
+	m_fleet.Bind(*m_pData);
 	GalaxyPanel::RegisterElement();
 	for (auto &[field, text] : m_form)
 		m_pData->Bind("form_" + field, &text);
@@ -741,7 +753,10 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("placeBid", [](ClientModel &model, Arguments arguments) { model.PlaceBid(Text(arguments)); });
 	act("exchange", [](ClientModel &model, Arguments) { model.ExchangeTank(); });
 	data.BindEvent("turnTrees", [this](Arguments) { TurnTrees(); });
-	data.BindEvent("turnGalaxy", [this](Arguments) { TurnGalaxy(); });
+	data.BindEvent("turnGalaxy", [this](Arguments) { TurnWindow(kGalaxy); });
+	data.BindEvent("turnFleet", [this](Arguments) { TurnWindow(kFleet); });
+	act("chooseShip",
+	    [](ClientModel &model, Arguments arguments) { model.ChooseShip(Text(arguments)); });
 	act("chooseTree",
 	    [](ClientModel &model, Arguments arguments) { model.ChooseTree(Text(arguments)); });
 	act("chooseNode",
@@ -988,6 +1003,7 @@ void ClientGame::Attach(Jettison::Sim::SimWorld &world)
 	}
 	else
 		m_model.emplace(world, Host::HostedServices(*m_pWorld));
+	m_model->ChooseShip(m_shipKept);
 	m_sortKeys.clear();
 	if (m_pUi != nullptr)
 		m_model->SortBy([this](const std::string &id) -> const std::string & { return SortKey(id); });
@@ -1047,10 +1063,11 @@ void ClientGame::ShowPrediction(Jettison::App::Shell &shell)
 
 void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 {
-	// The galaxy panel's inputs are the helm's too, so the ship is not flown from under it.
-	const std::string_view context = GalaxyShown() ? GalaxyPanel::kContext
-	                                 : m_helm.held ? PilotInput::kContext
-	                                               : std::string_view{};
+	// The two panels' inputs are the helm's too, so the ship is not flown from under them.
+	const std::string_view context = WindowShown(kGalaxy)  ? GalaxyPanel::kContext
+	                                 : WindowShown(kFleet) ? FleetPanel::kContext
+	                                 : m_helm.held         ? PilotInput::kContext
+	                                                       : std::string_view{};
 	if (context != m_gameContext)
 	{
 		shell.SetGameContext(context);
@@ -1075,15 +1092,19 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 	if (m_treesAction && input.WasPressedThisFrame(*m_treesAction))
 		TurnTrees();
 	if (m_galaxyAction && input.WasPressedThisFrame(*m_galaxyAction))
-		TurnGalaxy();
+		TurnWindow(kGalaxy);
+	else if (m_fleetAction && input.WasPressedThisFrame(*m_fleetAction))
+		TurnWindow(kFleet);
 	const auto now = std::chrono::steady_clock::now();
 	const double seconds =
 	    m_polledAt
 	        ? std::min(std::chrono::duration<double>(now - *m_polledAt).count(), kLongestFrameSeconds)
 	        : 0.0;
 	m_polledAt = now;
-	if (GalaxyShown() && m_galaxy.Poll(input, m_pUi->Context(), seconds))
-		TurnGalaxy();
+	if (WindowShown(kGalaxy) && m_galaxy.Poll(input, m_pUi->Context(), seconds))
+		TurnWindow(kGalaxy);
+	else if (WindowShown(kFleet) && m_fleet.Poll(input, m_pUi->Context()))
+		TurnWindow(kFleet);
 	if (!m_model || !m_pilotInput || !m_helm.held)
 		return;
 	if (m_pilotInput->HudToggled(input))
@@ -1157,7 +1178,7 @@ void ClientGame::SaveControls()
 	catch (const std::exception &error)
 	{
 		Jettison::Core::Log(
-		    Jettison::Core::Severity::Warning, kClient, "The controls' settings are not saved: {}",
+		    Jettison::Core::Severity::Warning, kClient, "The player's settings are not saved: {}",
 		    error.what());
 	}
 }
@@ -1382,6 +1403,7 @@ void ClientGame::Present()
 
 	ListBindings();
 	PresentTrees();
+	PresentFleet();
 	PresentGalaxy();
 
 	// The start screen gives way to the company's once the player has a company.
@@ -1397,9 +1419,10 @@ void ClientGame::Present()
 			m_pUi->Hide(Document(panel));
 	};
 
-	// The skill trees and the galaxy panel take the whole frame.
-	const bool covered = m_treesShown || GalaxyShown();
-	show(kFlight, !covered && !m_screen.ships.empty() && m_screen.ships.front().underWay);
+	// The skill trees, the galaxy panel and the fleet screen take the whole frame.
+	const bool covered = m_treesShown || WindowShown();
+	const ShipRow *pShip = ChosenShip(m_screen);
+	show(kFlight, !covered && pShip != nullptr && pShip->underWay);
 
 	// The helm's HUD, while the player holds a helm.
 	HelmReadout readout = m_model->Readout();
@@ -1426,7 +1449,7 @@ void ClientGame::Present()
 		else
 			show(m_shown, !m_viewClear);
 	}
-	show(kHelm, m_helm.held && !m_treesShown && !GalaxyShown());
+	show(kHelm, m_helm.held && !m_treesShown && !WindowShown());
 
 	// The HUD, unless a screen is over the view: the panel has the readings then.
 	const bool hud =
@@ -1583,41 +1606,73 @@ void ClientGame::TurnTrees()
 }
 
 
-bool ClientGame::GalaxyShown() const
+bool ClientGame::WindowShown(std::string_view window) const
 {
-	return m_pUi != nullptr && m_shown == kGalaxy && !m_treesShown && m_pUi->IsShown(Document(kGalaxy));
+	return m_pUi != nullptr && m_shown == window && !m_treesShown && m_pUi->IsShown(Document(window));
 }
 
 
-void ClientGame::TurnGalaxy()
+bool ClientGame::WindowShown() const
+{
+	return WindowShown(kGalaxy) || WindowShown(kFleet);
+}
+
+
+void ClientGame::TurnWindow(std::string_view window)
 {
 	if (m_pUi == nullptr || !m_screen.provisioned || m_shown == kStart || m_shown == kServers)
 		return;
-	if (!GalaxyShown())
+	if (!WindowShown(window))
 	{
-		if (m_shown != kGalaxy)
-			m_underGalaxy = m_shown;
-		Show(kGalaxy);
+		// From one of the two to the other, the screen under both is the same.
+		if (m_shown != kGalaxy && m_shown != kFleet)
+			m_underWindow = m_shown;
+		Show(window);
 	}
 	else if (m_helm.held)
 		TurnScreen();
 	else
-		Show(m_underGalaxy);
+		Show(m_underWindow);
+}
+
+
+Rml::ElementDocument *ClientGame::DocumentOf(std::string_view screen)
+{
+	const std::string source = ScreenPath(screen);
+	Rml::Context &context = m_pUi->Context();
+	for (int at = 0; at < context.GetNumDocuments(); ++at)
+		if (Rml::ElementDocument *pDocument = context.GetDocument(at);
+		    pDocument->GetSourceURL() == source)
+			return pDocument;
+	return nullptr;
 }
 
 
 void ClientGame::PresentGalaxy()
 {
-	if (!GalaxyShown())
-		return;
-	const std::string source = ScreenPath(kGalaxy);
-	Rml::Context &context = m_pUi->Context();
-	for (int at = 0; at < context.GetNumDocuments(); ++at)
-		if (Rml::ElementDocument *pDocument = context.GetDocument(at);
-		    pDocument->GetSourceURL() == source)
-			m_galaxy.Present(
-			    *pDocument, m_model->Map(), m_screen, m_pUi->Strings().Language(),
-			    [this](const std::string &id) { return Named(id); });
+	if (Rml::ElementDocument *pDocument = WindowShown(kGalaxy) ? DocumentOf(kGalaxy) : nullptr)
+		m_galaxy.Present(
+		    *pDocument, m_model->Map(), m_screen, m_pUi->Strings().Language(),
+		    [this](const std::string &id) { return Named(id); });
+}
+
+
+void ClientGame::PresentFleet()
+{
+	if (m_model->ShipId() != m_shipKept)
+	{
+		m_shipKept = m_model->ShipId();
+		if (m_pShell != nullptr)
+			m_pShell->UserSettings().Set(kShipSetting, m_shipKept);
+		SaveControls();
+	}
+	FleetScreen fleet = m_model->Ships();
+	const Rml::Context &context = m_pUi->Context();
+	fleet.large = static_cast<float>(context.GetDimensions().y) >=
+	              kLargeFleetHeight * context.GetDensityIndependentPixelRatio();
+	m_fleet.Present(std::move(fleet));
+	if (Rml::ElementDocument *pDocument = WindowShown(kFleet) ? DocumentOf(kFleet) : nullptr)
+		m_fleet.KeepFocus(*pDocument);
 }
 
 
@@ -1868,17 +1923,13 @@ bool ClientGame::Press(std::string_view element)
 {
 	if (m_pUi == nullptr)
 		return false;
-	Rml::Context &context = m_pUi->Context();
 	const auto clicked = [&](std::string_view screen)
 	{
-		const std::string source = ScreenPath(screen);
-		for (int at = 0; at < context.GetNumDocuments(); ++at)
-			if (Rml::ElementDocument *pDocument = context.GetDocument(at);
-			    pDocument->GetSourceURL() == source)
-				if (const Rml::Element *pElement = pDocument->GetElementById(std::string{element});
-				    pElement != nullptr && pElement->IsVisible(true))
-					return m_pUi->Click(Document(screen), element);
-		return false;
+		Rml::ElementDocument *pDocument = DocumentOf(screen);
+		const Rml::Element *pElement =
+		    pDocument != nullptr ? pDocument->GetElementById(std::string{element}) : nullptr;
+		return pElement != nullptr && pElement->IsVisible(true) &&
+		       m_pUi->Click(Document(screen), element);
 	};
 	return clicked(m_treesShown ? kTrees : std::string_view{m_shown}) || clicked(kFlight) ||
 	       clicked(kHelm);
@@ -2000,7 +2051,7 @@ bool ClientGame::SmokeFlies(Jettison::App::Shell &shell)
 		(void)model.Provision(m_form["name"], m_form["company"], m_form["ship"]);
 		return true;
 	}
-	const ShipRow &ship = screen.ships.front();
+	const ShipRow &ship = *ChosenShip(screen);
 	if (m_smokeLanding == SmokeLanding::LeavingHelm)
 	{
 		// Left in the air over its pad, the docks fly it in.
@@ -2069,9 +2120,9 @@ bool ClientGame::Back(Jettison::App::Shell & /*shell*/)
 		TurnTrees();
 		return true;
 	}
-	if (GalaxyShown())
+	if (WindowShown())
 	{
-		TurnGalaxy();
+		TurnWindow(std::string_view{m_shown});
 		return true;
 	}
 	if (m_helm.held)

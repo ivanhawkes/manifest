@@ -10,6 +10,7 @@
 	<div id="window" class="panel">
 		<div id="nav">
 			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-fleet" data-event-click="turnFleet">[[manifest.nav.fleet]]</button>
 			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
 			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
 			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>

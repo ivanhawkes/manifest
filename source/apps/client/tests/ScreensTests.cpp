@@ -174,7 +174,7 @@ TEST_CASE("No screen of the stargates world shows an ID, in any language, and it
 		     {ClientGame::kCompany, ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService,
 		      ClientGame::kAutopilot, ClientGame::kRegions, ClientGame::kStations, ClientGame::kPorts,
 		      ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kFreight,
-		      ClientGame::kGalaxy, ClientGame::kTrees})
+		      ClientGame::kGalaxy, ClientGame::kFleet, ClientGame::kTrees})
 		{
 			CAPTURE(screen);
 			game.Show(screen);
@@ -2537,6 +2537,291 @@ TEST_CASE("The galaxy panel opens and closes by its key, and sends the ship wher
 	frame();
 	frame();
 	CHECK(text("galaxy-reason") == "The ship is under way.");
+	CHECK_FALSE(shown(ClientGame::kFlight));
+	CHECK(ui.Problems() == 0);
+}
+
+
+// The fleet screen: O opens it over the screen shown and closes it, a ship pressed on it, by the mouse,
+// the keys or a gamepad, is the one every other screen is of, and each of those has the choice too.
+TEST_CASE("The fleet screen opens by its key, and the ship chosen on it is every other screen's")
+{
+	using Jettison::Input::Keys::Character;
+	namespace World = Manifest::World;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	entt::registry &registry = world.Registry();
+	const World::Identities &identities = Manifest::Host::HostedServices(*session).identities;
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	Jettison::Input::InputSystem input;
+	Jettison::Input::DefineShellActions(input);
+	input.PushContext("shell");
+	ClientGame game{session->GetGame()};
+	game.UseInput(input);
+	ui.SetInput(input);
+	game.OpenScreens(ui);
+	game.Attach(world);
+	Manifest::Test::TestShell shell{world};
+	const auto frame = [&]
+	{
+		input.Poll();
+		game.PollInput(input, shell);
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	const auto tap = [&](Jettison::Input::InputCode code)
+	{
+		input.SetButton(code, true);
+		frame();
+		input.SetButton(code, false);
+		frame();
+	};
+	const auto shown = [&](std::string_view screen) { return ui.IsShown(game.Document(screen)); };
+	const auto text = [&](std::string_view screen, std::string_view element)
+	{ return ui.ElementText(game.Document(screen), element); };
+	const auto chosen = [&game] { return Manifest::Client::ChosenShip(game.Model()->View())->shipId; };
+	const auto has = [&ui](const std::string &element, const char *pClass)
+	{
+		const Rml::Element *pElement = ui.Context().GetRootElement()->GetElementById(element);
+		REQUIRE(pElement != nullptr);
+		return pElement->IsClassSet(pClass);
+	};
+	frame();
+	tap(Character('o'));
+	CHECK(shown(ClientGame::kStart));
+	REQUIRE(game.Press("provision"));
+	frame();
+
+	// With one ship there is none to choose between.
+	game.Show(ClientGame::kMarket);
+	frame();
+	const std::string first = chosen();
+	CHECK_FALSE(game.Press("with-" + first));
+
+	// Fixture state: a dry dock here, and credits for two more ships.
+	registry.get<World::Systems>(identities.Require(World::Kind::Market, "VenueKaupangr")).fitted = {
+	    {"SkillYardDrydock", 1}, {"SkillYardOutfitting", 1}};
+	registry
+	    .get<World::Account>(
+	        identities.Require(World::Kind::CompanyAccount, game.Model()->View().companyId))
+	    .balance = 1'000'000;
+	game.Model()->ShowTreesOf(std::string{Manifest::Client::kStationTrees});
+	for (int bought = 0; bought < 2; ++bought)
+	{
+		(void)game.Model()->BuyShip("HullLoneTraderStarter");
+		frame();
+	}
+	const std::vector<Manifest::Client::ShipRow> ships = game.Model()->View().ships;
+	REQUIRE(ships.size() == 3);
+
+	// Opened and closed as the galaxy panel is, and from one to the other over the same screen.
+	tap(Character('o'));
+	CHECK(shown(ClientGame::kFleet));
+	CHECK_FALSE(shown(ClientGame::kMarket));
+	tap(Character('m'));
+	CHECK(shown(ClientGame::kGalaxy));
+	tap(Character('o'));
+	CHECK(shown(ClientGame::kFleet));
+	CHECK(game.Back(shell));
+	CHECK(shown(ClientGame::kMarket));
+	REQUIRE(game.Press("nav-fleet"));
+	frame();
+	CHECK(shown(ClientGame::kFleet));
+	REQUIRE(game.Press("fleet-close"));
+	CHECK(shown(ClientGame::kMarket));
+	tap(Jettison::Input::Gamepad::RightThumb);
+	CHECK(shown(ClientGame::kFleet));
+	frame();
+
+	// A press on a ship is a choice of it; the side is then its.
+	CHECK(text(ClientGame::kFleet, "fleet-chosen") == ships[0].displayName);
+	CHECK(has("fleet-" + first, "chosen"));
+	REQUIRE(game.Press("fleet-" + ships[1].shipId));
+	frame();
+	CHECK(chosen() == ships[1].shipId);
+	CHECK(text(ClientGame::kFleet, "fleet-chosen") == ships[1].displayName);
+	CHECK_FALSE(has("fleet-" + first, "chosen"));
+
+	// Named anew from the side as on the company's screen (L117), and not once another is chosen.
+	CHECK_FALSE(game.Press("fleet-name-set"));
+	REQUIRE(game.Press("fleet-rename"));
+	frame();
+	CHECK(Shown(ui, "fleet-ship-name") == ships[1].displayName);
+	Type(ui, "fleet-ship-name", "Teal");
+	REQUIRE(game.Press("fleet-name-set"));
+	frame();
+	frame();
+	CHECK(text(ClientGame::kFleet, "fleet-chosen") == "Teal");
+	CHECK_FALSE(game.Press("fleet-name-set"));
+	REQUIRE(game.Press("fleet-rename"));
+	frame();
+	REQUIRE(game.Press("fleet-" + first));
+	frame();
+	CHECK_FALSE(game.Press("fleet-name-set"));
+	REQUIRE(game.Press("fleet-" + ships[1].shipId));
+	frame();
+
+	// By the keyboard, from the ship chosen to the one beside it, on a frame with room for two in a
+	// row.
+	ui.SetSize(1920, 1080);
+	frame();
+	const auto focus = [&ui]() -> std::string
+	{
+		const Rml::Element *pFocus = ui.Context().GetFocusElement();
+		return pFocus != nullptr ? pFocus->GetId() : std::string{};
+	};
+	const auto key = [&](Rml::Input::KeyIdentifier code)
+	{
+		ui.Context().ProcessKeyDown(code, 0);
+		ui.Context().ProcessKeyUp(code, 0);
+		frame();
+		frame();
+	};
+	tap(Character('o'));
+	tap(Character('o'));
+	frame();
+	CHECK(focus() == "fleet-" + ships[1].shipId);
+	key(Rml::Input::KI_LEFT);
+	CHECK(focus() == "fleet-" + first);
+	CHECK(chosen() == ships[1].shipId);
+	key(Rml::Input::KI_RETURN);
+	CHECK(chosen() == first);
+
+	// By a gamepad, in the screen's own context, which the shell has while it is shown.
+	namespace Pad = Jettison::Input::Gamepad;
+	input.PushContext(Manifest::Client::FleetPanel::kContext);
+	frame();
+	tap(Pad::DpadRight);
+	CHECK(focus() == "fleet-" + ships[1].shipId);
+	tap(Pad::A);
+	CHECK(chosen() == ships[1].shipId);
+	tap(Pad::RightBumper);
+	CHECK(focus() == "fleet-" + ships[2].shipId);
+	tap(Pad::B);
+	CHECK_FALSE(shown(ClientGame::kFleet));
+	input.PopContext();
+
+	// Every screen of one ship has the choice, and shows the one chosen alone.
+	for (const std::string_view screen :
+	     {ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService, ClientGame::kAutopilot,
+	      ClientGame::kFreight, ClientGame::kPorts, ClientGame::kFrontier, ClientGame::kExpeditions,
+	      ClientGame::kGalaxy})
+	{
+		CAPTURE(screen);
+		game.Show(screen);
+		frame();
+		REQUIRE(game.Press("with-" + ships[2].shipId));
+		frame();
+		CHECK(chosen() == ships[2].shipId);
+		CHECK(has("with-" + ships[2].shipId, "selected"));
+		REQUIRE(game.Press("with-" + first));
+		frame();
+		CHECK(chosen() == first);
+	}
+	game.Show(ClientGame::kAutopilot);
+	frame();
+	CHECK(game.Press("enabled-turn-0"));
+	CHECK_FALSE(game.Press("enabled-turn-1"));
+
+	// A ship's own insurance and booking are pressed on the chosen one's alone.
+	registry.emplace<World::Booking>(
+	    identities.Require(World::Kind::Ship, ships[2].shipId),
+	    World::Booking{
+	        .venueId = "VenueVingolf",
+	        .companyId = game.Model()->View().companyId,
+	        .arriveBy = world.Clock().Step() + 100'000,
+	        .hours = 1});
+	game.Show(ClientGame::kTravel);
+	frame();
+	CHECK_FALSE(game.Press("cancel-booking"));
+	REQUIRE(game.Press("with-" + ships[2].shipId));
+	frame();
+	frame();
+	CHECK(game.Press("cancel-booking"));
+	frame();
+
+	// The skill trees, from the ship's side, are its own; and a ship picked there is chosen.
+	game.Show(ClientGame::kFleet);
+	frame();
+	REQUIRE(game.Press("fleet-" + ships[2].shipId));
+	frame();
+	REQUIRE(game.Press("fleet-trees"));
+	frame();
+	CHECK(shown(ClientGame::kTrees));
+	CHECK(game.Model()->Trees().kind == Manifest::Client::kShipTrees);
+	CHECK(game.Model()->Trees().subjectId == ships[2].shipId);
+	tap(Character('k'));
+	CHECK(shown(ClientGame::kFleet));
+
+	// The chosen ship's helm taken from the screen, which gives way to the view; another chosen there
+	// lets go of it, and the screen stays.
+	REQUIRE(game.Press("fleet-helm"));
+	frame();
+	REQUIRE(game.Model()->AtHelm());
+	CHECK_FALSE(shown(ClientGame::kFleet));
+	tap(Character('o'));
+	CHECK(shown(ClientGame::kFleet));
+	CHECK_FALSE(text(ClientGame::kFleet, "fleet-lets-go").empty());
+	CHECK_FALSE(shown(ClientGame::kHelm));
+	REQUIRE(game.Press("fleet-" + ships[1].shipId));
+	frame();
+	frame();
+	CHECK_FALSE(game.Model()->AtHelm());
+	CHECK(shown(ClientGame::kFleet));
+	CHECK_FALSE(
+	    registry.all_of<Jettison::Sim::Helm>(identities.Require(World::Kind::Ship, ships[2].shipId)));
+
+	// Fixture state: a ship on its way, one short of everything, and one bound by a booking, in every
+	// language. The flight panel is of the ship chosen alone.
+	(void)game.Model()->Travel("VenueBreidablik");
+	frame();
+	const entt::entity needy = identities.Require(World::Kind::Ship, ships[2].shipId);
+	registry.get<World::Cargo>(needy).lots = {{"ItemCopper", ships[2].hold}};
+	registry.get<World::Fuel>(needy).pellets = 0.0;
+	std::ranges::fill(registry.get<World::LifeSupport>(needy).tanks, 0.001);
+	registry.emplace<World::Arrears>(
+	    needy, World::Arrears{.owed = 1'234, .since = world.Clock().Step()});
+	registry.emplace<World::Booking>(
+	    identities.Require(World::Kind::Ship, first), World::Booking{
+	                                                      .venueId = "VenueVingolf",
+	                                                      .companyId = game.Model()->View().companyId,
+	                                                      .arriveBy = world.Clock().Step() + 100'000,
+	                                                      .hours = 1});
+	for (int step = 0; step < 60 * 600 && !game.Model()->Ships().ships[1].timed; ++step)
+	{
+		world.Step();
+		game.Model()->Refresh();
+	}
+	frame();
+	CHECK(has("fleet-" + ships[2].shipId, "needing"));
+	CHECK_FALSE(has("fleet-" + first, "needing"));
+	for (const std::string_view language : {"fr", "de", "ja", "en"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		frame();
+		frame();
+		CheckNamed(ui);
+
+		// No card is too full for its place.
+		for (const Manifest::Client::ShipRow &ship : ships)
+		{
+			Rml::Element *pCard = ui.Context().GetRootElement()->GetElementById("fleet-" + ship.shipId);
+			REQUIRE(pCard != nullptr);
+			CHECK(pCard->GetScrollHeight() <= pCard->GetClientHeight() + 1.0f);
+		}
+		CHECK(ui.Problems() == 0);
+	}
+	game.Show(ClientGame::kCompany);
+	frame();
+	CHECK(shown(ClientGame::kFlight));
+	game.Model()->ChooseShip(first);
+	frame();
 	CHECK_FALSE(shown(ClientGame::kFlight));
 	CHECK(ui.Problems() == 0);
 }

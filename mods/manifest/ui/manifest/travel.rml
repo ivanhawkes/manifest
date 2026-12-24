@@ -12,6 +12,7 @@
 	<div id="window" class="panel">
 		<div id="nav">
 			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-fleet" data-event-click="turnFleet">[[manifest.nav.fleet]]</button>
 			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
 			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
 			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
@@ -28,6 +29,7 @@
 			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
 		</div>
 		<h1>[[manifest.travel.title]]</h1>
+		<p class="ships" data-if="fleet.ships.size > 1">[[manifest.fleet.ship]] <span data-for="ship : fleet.ships"><button data-attr-id="'with-' + ship.shipId" data-class-selected="ship.chosen" data-class-warning="ship.needs.size > 0" data-event-click="chooseShip(ship.shipId)">{{ship.displayName}}<span data-if="ship.needs.size > 0"> !</span></button></span></p>
 		<p>[[manifest.travel.thrust]] <span id="thrust">{{screen.thrustPercent}}</span>%</p>
 		<input type="range" id="thrust-slider" min="1" max="100" step="1"
 		       data-attr-value="screen.thrustPercent" data-event-change="thrust(ev.value)"/>
@@ -46,13 +48,13 @@
 			<button id="take-helm" data-event-click="takeHelm()">[[manifest.travel.takeHelm]]</button>
 		</p>
 		<div data-if="screen.raiders" class="insurance">
-			<div data-for="ship : screen.ships">
+			<div data-for="ship : screen.ships"><div data-if="ship.chosen">
 				<h2>[[manifest.travel.raiders]]</h2>
-				<p data-if="ship.raided.size > 0" id="raided" class="warning">[[manifest.travel.raided]]<span data-for="lot, i : ship.raided"><span data-if="i > 0">,</span> {{lot.totes}} [[manifest.totes]] {{lot.itemId | name}}</span></p>
+				<p data-if="ship.raided.size > 0" data-attr-id="ship.chosen ? 'raided' : ''" class="warning">[[manifest.travel.raided]]<span data-for="lot, i : ship.raided"><span data-if="i > 0">,</span> {{lot.totes}} [[manifest.totes]] {{lot.itemId | name}}</span></p>
 				<p>[[manifest.travel.insuring]]</p>
-				<p>[[manifest.travel.insure]] <button id="insure-never" data-class-selected="ship.insure == 'Never'" data-event-click="insure('Never', ship.shipId)">[[manifest.travel.insureNever]]</button><button id="insure-once" data-class-selected="ship.insure == 'Once'" data-event-click="insure('Once', ship.shipId)">[[manifest.travel.insureOnce]]</button><button id="insure-always" data-class-selected="ship.insure == 'Always'" data-event-click="insure('Always', ship.shipId)">[[manifest.travel.insureAlways]]</button></p>
-				<p data-if="ship.claim > 0" id="claim">[[manifest.travel.claim]] <button id="claim-insurance" data-event-click="claimInsurance(ship.shipId)">[[manifest.travel.claimButton]]</button></p>
-			</div>
+				<p>[[manifest.travel.insure]] <button data-attr-id="ship.chosen ? 'insure-never' : ''" data-class-selected="ship.insure == 'Never'" data-event-click="insure('Never', ship.shipId)">[[manifest.travel.insureNever]]</button><button data-attr-id="ship.chosen ? 'insure-once' : ''" data-class-selected="ship.insure == 'Once'" data-event-click="insure('Once', ship.shipId)">[[manifest.travel.insureOnce]]</button><button data-attr-id="ship.chosen ? 'insure-always' : ''" data-class-selected="ship.insure == 'Always'" data-event-click="insure('Always', ship.shipId)">[[manifest.travel.insureAlways]]</button></p>
+				<p data-if="ship.claim > 0" data-attr-id="ship.chosen ? 'claim' : ''">[[manifest.travel.claim]] <button data-attr-id="ship.chosen ? 'claim-insurance' : ''" data-event-click="claimInsurance(ship.shipId)">[[manifest.travel.claimButton]]</button></p>
+			</div></div>
 		</div>
 		<h2>[[manifest.travel.destinations]]</h2>
 		<p id="no-routes" data-if="screen.routes.size == 0">[[manifest.travel.noRoutes]]</p>
@@ -86,7 +88,7 @@
 		</div>
 		<h2>[[manifest.travel.bookings]]</h2>
 		<div data-for="ship : screen.ships">
-			<p data-if="ship.bookedAt != ''" id="booked">[[manifest.travel.booked]] <button id="cancel-booking" data-event-click="cancelBooking()">[[manifest.travel.cancelBooking]]</button></p>
+			<p data-if="ship.chosen &amp;&amp; ship.bookedAt != ''" data-attr-id="ship.chosen ? 'booked' : ''">[[manifest.travel.booked]] <button data-attr-id="ship.chosen ? 'cancel-booking' : ''" data-event-click="cancelBooking()">[[manifest.travel.cancelBooking]]</button></p>
 		</div>
 		<p id="no-quotes" data-if="screen.quotes.size == 0">[[manifest.travel.noQuotes]]</p>
 		<table data-if="screen.quotes.size > 0">

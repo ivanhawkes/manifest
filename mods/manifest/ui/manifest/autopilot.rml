@@ -4,12 +4,13 @@
 	<link type="text/rcss" href="/ui/base.rcss"/>
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
-<!-- The autopilot screen (docs/client.md, "Screens"): each ship's standing trade policy, changed here and
+<!-- The autopilot screen (docs/client.md, "Screens"): the ship's standing trade policy, changed here and
      sent together by Apply, and whether it refuels as it docks. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
 		<div id="nav">
 			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-fleet" data-event-click="turnFleet">[[manifest.nav.fleet]]</button>
 			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
 			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
 			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
@@ -26,8 +27,9 @@
 			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
 		</div>
 		<h1>[[manifest.autopilot.title]]</h1>
+		<p class="ships" data-if="fleet.ships.size > 1">[[manifest.fleet.ship]] <span data-for="ship : fleet.ships"><button data-attr-id="'with-' + ship.shipId" data-class-selected="ship.chosen" data-class-warning="ship.needs.size > 0" data-event-click="chooseShip(ship.shipId)">{{ship.displayName}}<span data-if="ship.needs.size > 0"> !</span></button></span></p>
 		<p>[[manifest.autopilot.intro]]</p>
-		<div data-for="ship, i : screen.ships">
+		<div data-for="ship, i : screen.ships"><div data-if="ship.chosen">
 			<h2>{{ship.displayName}}</h2>
 			<table>
 				<tr>
@@ -78,7 +80,7 @@
 				<button data-attr-id="'refuel-on-' + i" data-event-click="refuel(true, ship.shipId)">[[manifest.service.refuelOn]]</button>
 				<button data-attr-id="'refuel-off-' + i" data-event-click="refuel(false, ship.shipId)">[[manifest.service.refuelOff]]</button>
 			</p>
-		</div>
+		</div></div>
 		<p id="clock">[[manifest.clock.dayAndTime]]</p>
 		<p id="status" class="warning">{{screen.status}}</p>
 	</div>

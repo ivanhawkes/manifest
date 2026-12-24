@@ -61,6 +61,9 @@ struct ShipView
 	// Whether an administrator has named it, so that its company cannot (Company::RenameShip).
 	bool nameLocked{false};
 
+	// The clock's step its cruise or its lane ends at; 0 on neither.
+	std::uint64_t legEnds{0};
+
 	bool operator==(const ShipView &) const = default;
 };
 
@@ -441,9 +444,10 @@ struct Snapshot
 	// Every stargate expedition, by ID (L09).
 	std::vector<ExpeditionView> expeditions{};
 
-	// The venues the actor's first ship could travel to, for a viewer that asks (TripQuotes); none
-	// otherwise.
+	// The venues the ship named, one of the actor's, could travel to, for a viewer that asks
+	// (TripQuotes); none otherwise.
 	std::vector<Travel::Trip> trips{};
+	std::string tripsOf{};
 
 	// The names given to every company, every organisation a player directs, and the ships of the
 	// freight and bookings above, by ID (L65): the rest of the snapshot has their IDs alone.
@@ -460,11 +464,13 @@ Snapshot Observe(
     const Jettison::Sim::SimWorld &world, const World::Identities &identities,
     const Command::Actor &actor, std::string_view watched = {});
 
-// A burn a viewer asks trips be quoted at (Travel::Travel's thrust and acceleration).
+// A burn a viewer asks trips be quoted at (Travel::Travel's thrust and acceleration), and for which of
+// the actor's ships: its first for none named.
 struct Burn
 {
 	std::uint32_t thrustBps{Travel::kFullThrustBps};
 	std::uint32_t accelerationMilliG{Travel::kMilliGPerG};
+	std::string shipId{};
 
 	bool operator==(const Burn &) const = default;
 };
@@ -475,8 +481,8 @@ struct Burn
 class TripQuotes
 {
   public:
-	// The snapshot is the actor's, just observed; with no burn it is left with none and what was kept
-	// is dropped.
+	// The snapshot is the actor's, just observed; with no burn, or for a ship not the actor's, it is
+	// left with none and what was kept is dropped.
 	void Add(
 	    Snapshot &snapshot, const Jettison::Sim::SimWorld &world, const World::Identities &identities,
 	    const Travel::Fleet &fleet, const Command::Actor &actor, const std::optional<Burn> &burn);

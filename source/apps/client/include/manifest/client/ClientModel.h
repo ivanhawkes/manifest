@@ -28,6 +28,7 @@
 
 namespace Manifest::Client
 {
+struct FleetScreen;
 struct GalaxyMap;
 
 // One good of the market where the ship is docked, as the market screen shows it: its best bid and
@@ -76,6 +77,9 @@ struct ShipRow
 {
 	std::string shipId;
 	std::string displayName;
+
+	// The one the player is with (ClientModel::ChooseShip).
+	bool chosen{false};
 	std::string hullId;
 	std::string dockedAt;
 	std::string destination;
@@ -464,7 +468,7 @@ struct SiteRow
 	bool operator==(const SiteRow &) const = default;
 };
 
-// A private venue's booking for the company's first ship as the travel screen quotes it
+// A private venue's booking for the ship chosen as the travel screen quotes it
 // (World::PriceOf): its terms' revision and the most each class would take, in whole credits, 0 where
 // it is past the ledger; and whether the venue denies the company.
 struct QuoteRow
@@ -658,7 +662,7 @@ struct RouteGroup
 };
 
 // What the client's screens show (docs/client.md, "Screens"), made from the player's snapshot alone.
-// The screens act on the company's first ship, the only one the first loop has. The travel settings are
+// The screens act on the ship the player is with (ChosenShip). The travel settings are
 // the next journey's, its thrust in percent of the cruise and its acceleration in tenths of g (D-107).
 // The tenders are known once a snapshot holds the docked venue's, the market watched (WatchMarket).
 // The routes are known once a snapshot holds its trips, the routes watched (WatchRoutes).
@@ -725,7 +729,7 @@ struct Screen
 	std::vector<ColonyRow> colonies;
 
 	// Expeditions (L09): every one, what its services cost in whole credits, and, for a new one from
-	// the venue the first ship is docked at, that venue's system's jump points and the systems far
+	// the venue the ship is docked at, that venue's system's jump points and the systems far
 	// enough away, the nearest first.
 	std::vector<ExpeditionRow> expeditions;
 	std::int64_t expeditionServices{0};
@@ -785,6 +789,9 @@ struct Screen
 
 	bool operator==(const Screen &) const = default;
 };
+
+// The row of the ship the player is with, one of a company's that has any; null for none.
+const ShipRow *ChosenShip(const Screen &screen);
 
 // The client's own part of a save, which the world does not hold: the player, and the next journey's
 // settings. The shell's saves carry it as the section kSaveSection, a binary archive at kSaveVersion.
@@ -917,8 +924,7 @@ class ClientModel
 		m_treesShown = shown;
 	}
 
-	// The skill trees' window: the tree of the ship chosen, the company's first until one is, and the
-	// node chosen in detail.
+	// The skill trees' window: the tree of the ship chosen, and the node chosen in detail.
 	const TreeScreen &Trees() const
 	{
 		return m_trees;
@@ -932,14 +938,16 @@ class ClientModel
 		m_treeKind = std::move(kind);
 	}
 
-	// The ship, the region or the station of the trees shown.
+	// The ship, which the player is then with, the region or the station of the trees shown.
 	void ChooseTree(std::string id)
 	{
 		m_saleAsked.clear();
 		if (m_treeKind == kStationTrees)
 			m_treeStation = std::move(id);
+		else if (m_treeKind == kRegionTrees)
+			m_treeRegion = std::move(id);
 		else
-			(m_treeKind == kRegionTrees ? m_treeRegion : m_treeShip) = std::move(id);
+			ChooseShip(std::move(id));
 	}
 
 	void ChooseNode(std::string nodeId)
@@ -1012,6 +1020,22 @@ class ClientModel
 	{
 		return m_screen;
 	}
+
+	// The ship the player is with (D-216), which every action and screen of one ship is of: the
+	// company's first until one is chosen, and again while it has not the one that was. Another chosen,
+	// a helm held is left first, and what the ship was doing goes on: a journey, a landing the docks
+	// have, its standing policy. One the company no longer has is not chosen; before its ships are
+	// known, any is.
+	void ChooseShip(std::string shipId);
+
+	// As it was last chosen, whether the company has it or not; empty for never.
+	const std::string &ShipId() const
+	{
+		return m_shipId;
+	}
+
+	// Every ship of the company as the fleet screen shows it.
+	FleetScreen Ships();
 
 	// The last request sent: none before the first; Succeeded or why not once it has run or been
 	// refused, and none while it waits for its step.
@@ -1132,13 +1156,13 @@ class ClientModel
 	// before it is made.
 	std::optional<Command::Receipt> Pilot(const Jettison::Physics::FlightControls &controls);
 
-	// Whether the player's company is at a ship's helm, as the world has it: a ship flown by hand is
-	// flown in real time, so the client passes over nothing while it is (D-155). Over a connection,
-	// while the server's Flights come, none missing for kFlightLapseSeconds, and say this session
-	// steers: one that says another does ends it at once.
+	// Whether the player's company is at the chosen ship's helm, as the world has it: a ship flown by
+	// hand is flown in real time, so the client passes over nothing while it is (D-155). Over a
+	// connection, while the server's Flights come, none missing for kFlightLapseSeconds, and say this
+	// session steers: one that says another does ends it at once.
 	bool AtHelm() const;
 
-	// The company's first ship and the station of the venue it flies by (the one it last docked at, or
+	// The ship chosen and the station of the venue it flies by (the one it last docked at, or
 	// is arriving at), in the local world or the predicted one: null for none.
 	entt::entity ShipEntity() const;
 
@@ -1257,7 +1281,7 @@ class ClientModel
 
 	Command::Receipt ApplyFare(const std::string &gateId);
 
-	// A port started on the site by the player's company, the first ship's goods for it delivered, or
+	// A port started on the site by the player's company, the ship's goods for it delivered, or
 	// the port abandoned (Company::StartPort, DeliverPort, AbandonPort).
 	Command::Receipt StartPort(const std::string &venueId);
 
@@ -1265,7 +1289,7 @@ class ClientModel
 
 	Command::Receipt AbandonPort(const std::string &venueId);
 
-	// The first ship booked at a private venue at the price quoted (Travel::Book), its terms' revision
+	// The ship booked at a private venue at the price quoted (Travel::Book), its terms' revision
 	// and the quote's cap the most it pays; UnknownTarget for a venue not quoted. And its open booking
 	// cancelled.
 	Command::Receipt Book(const std::string &venueId, bool priority);
@@ -1273,7 +1297,7 @@ class ClientModel
 	Command::Receipt CancelBooking();
 
 	// An extraction project started by the player's company in a frontier region, its haul received at
-	// the venue; its equipment, and once it works its robots, delivered from the first ship; and a
+	// the venue; its equipment, and once it works its robots, delivered from the ship; and a
 	// colony started in a region, its puppet government named, its goods delivered likewise, and its
 	// claim abandoned before it is founded (Company::StartExtraction, DeliverExtraction, StartColony,
 	// DeliverColony, AbandonColony).
@@ -1287,9 +1311,9 @@ class ClientModel
 
 	Command::Receipt AbandonColony(const std::string &colonyId);
 
-	// An expedition funded by the player's company from the venue the first ship is docked at, from a
+	// An expedition funded by the player's company from the venue the ship is docked at, from a
 	// jump point there to the target system's, an empty one for a gate site of its own; its equipment
-	// delivered from the first ship, and its launch (Company::FundExpedition, DeliverExpedition,
+	// delivered from the ship, and its launch (Company::FundExpedition, DeliverExpedition,
 	// LaunchExpedition).
 	Command::Receipt FundExpedition(
 	    std::string jumpPoint, std::string targetSystemId, std::string targetJumpPoint);
@@ -1307,10 +1331,10 @@ class ClientModel
 	Command::Receipt PlaceBid(const std::string &tenderId);
 
 	// A freight contract of the company's, sent as the console's freight verbs are (Freight::Post and
-	// the rest): totes of an item from the venue the first ship is docked at to a destination, for the
+	// the rest): totes of an item from the venue the ship is docked at to a destination, for the
 	// most fee, its bids open and its delivery given the days (UnknownTarget with no ship docked);
-	// cancelled while open; and, by the carrier's first ship or the contract's, collected, delivered or
-	// abandoned. The fee of a bid moves by steps of a hundredth of the most fee, at least a credit,
+	// cancelled while open; and, by the carrier's ship chosen or the contract's, collected, delivered
+	// or abandoned. The fee of a bid moves by steps of a hundredth of the most fee, at least a credit,
 	// from 1 to the most, on the screen alone until BidFreight sends it, the company's bid or its
 	// replacement at the revision shown; WithdrawFreight takes it back.
 	Command::Receipt PostFreight(
@@ -1350,8 +1374,8 @@ class ClientModel
 
 	Command::Receipt BidOperation(const std::string &venueId);
 
-	// Whether the client passes over a journey's steps, and whether a ship of the player's is under
-	// way: of a server's world, as its newest snapshot shows it.
+	// Whether the client passes over a journey's steps, and whether the ship chosen is under way: of a
+	// server's world, as its newest snapshot shows it.
 	void SetFastForward(bool enabled);
 
 	bool UnderWay() const;
@@ -1423,7 +1447,14 @@ class ClientModel
 
 	void HandOver(Handover step, Command::Result result);
 
+	// The ship chosen, null for a company with none.
 	const Query::ShipView *Ship() const;
+
+	// The ship's helm, held or asked for, left, with all that was of the pilot's at it.
+	void LetGo(const std::string &shipId);
+
+	// All that is shown, made from the snapshot.
+	void MakeViews();
 
 	void MakeScreen();
 
@@ -1445,8 +1476,7 @@ class ClientModel
 	// chosen.
 	std::vector<TreeSubject> TreeStations(const Content::ContentSet &content) const;
 
-	// The ship whose tree is shown, null for a company with none, and the region, null for no regions.
-	const Query::ShipView *TreeShip() const;
+	// The region whose tree is shown, null for no regions.
 	const Query::RegionView *TreeRegion() const;
 
 	// The spending limit shown for the region.
@@ -1456,7 +1486,7 @@ class ClientModel
 	void MakeRoutes();
 
 	// The freight rows, made from the snapshot at its step; and the ship that collects or delivers a
-	// contract, the one the first collection fixed, else the first, empty for no contract or ship.
+	// contract, the one the first collection fixed, else the one chosen, empty for no contract or ship.
 	void MakeFreight(double step);
 
 	std::string FreightShip(const std::string &freightId) const;
@@ -1544,12 +1574,11 @@ class ClientModel
 	bool m_marketShown{false};
 	bool m_routesShown{false};
 
-	// The skill trees' window: whether it is shown, the ship and the node the player chose, the ships'
-	// tree and the regions', by whether one can be restored, each placed once from the content, and
-	// what it shows.
+	// The skill trees' window: whether it is shown, the subjects and the node the player chose, the
+	// ships' tree and the regions', by whether one can be restored, each placed once from the content,
+	// and what it shows.
 	bool m_treesShown{false};
 	std::string m_treeKind{kShipTrees};
-	std::string m_treeShip;
 	std::string m_treeRegion;
 	std::string m_treeStation;
 
@@ -1567,9 +1596,10 @@ class ClientModel
 	Query::TripQuotes m_quotes;
 	Query::Snapshot m_snapshot;
 
-	// The first ship, by ID, and the station it was last seen docked at, which its journey's record
-	// does not have: where the galaxy's map draws the journey from.
-	std::pair<std::string, std::string> m_lastDocked;
+	// The ship the player is with (ChooseShip); and the station each ship, by ID, was last seen docked
+	// at, which its journey's record does not have: where the galaxy's map draws the journey from.
+	std::string m_shipId;
+	std::map<std::string, std::string> m_lastDocked;
 	SortKey m_sortKey;
 	Screen m_screen;
 
@@ -1580,9 +1610,12 @@ class ClientModel
 	std::optional<Command::Result> m_last;
 	std::uint64_t m_sent{0};
 
-	// The helm: the venue the ship flies by, which it last docked at or is arriving at; the Fly last
-	// sent and the step it was, once one has been since the helm was taken; and what the HUD shows.
+	// The helm: the venue the ship flies by, which it last docked at or is arriving at, and which ship
+	// that is; whether the player last asked for the helm rather than left it; the Fly last sent and
+	// the step it was, once one has been since the helm was taken; and what the HUD shows.
 	std::string m_reference;
+	std::string m_referenceOf;
+	bool m_helmAsked{false};
 	Manifest::Travel::Fly m_flown;
 	std::uint64_t m_flownAt{0};
 	bool m_flying{false};

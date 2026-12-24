@@ -28,12 +28,13 @@
 			</button></div>
 		</div>
 		<div id="galaxy-side">
+			<p class="ships" data-if="fleet.ships.size > 1">[[manifest.fleet.ship]] <span data-for="ship : fleet.ships"><button data-attr-id="'with-' + ship.shipId" data-class-selected="ship.chosen" data-class-warning="ship.needs.size > 0" data-event-click="chooseShip(ship.shipId)">{{ship.displayName}}<span data-if="ship.needs.size > 0"> !</span></button></span></p>
 			<div class="muted" data-if="galaxy.systemId == ''">
 				<p id="galaxy-hint">[[manifest.galaxy.hint]]</p>
 				<p>[[manifest.galaxy.keys]]</p>
 				<p>[[manifest.galaxy.pad]]</p>
 			</div>
-			<div data-for="ship, i : screen.ships"><div class="around" data-if="i == 0 &amp;&amp; ship.underWay">
+			<div data-for="ship : screen.ships"><div class="around" data-if="ship.chosen &amp;&amp; ship.underWay">
 				<h3>[[manifest.flight.title]]</h3>
 				<button id="galaxy-bound" class="stop" data-class-selected="ship.destination == galaxy.venueId" data-event-click="choosePlace(ship.destination)">[[manifest.flight.to]]</button>
 				<p id="galaxy-leg"><span data-if="ship.leg == 'Departing'">[[manifest.leg.departing]]</span><span data-if="ship.leg == 'Clearing'">[[manifest.leg.clearing]]</span><span data-if="ship.leg == 'Cruising'">[[manifest.leg.cruising]]</span><span data-if="ship.leg == 'Transiting'">[[manifest.leg.transiting]]</span><span data-if="ship.leg == 'Arriving'">[[manifest.leg.arriving]]</span></p>
@@ -68,6 +69,7 @@
 		</div>
 		<div id="galaxy-legend">
 			<span class="key"><starlines id="galaxy-key-ship"/>[[manifest.galaxy.legend.ship]]</span>
+			<span class="key" data-if="fleet.ships.size > 1"><starlines id="galaxy-key-other"/>[[manifest.galaxy.legend.others]]</span>
 			<span class="key"><span class="line way"></span>[[manifest.galaxy.legend.way]]</span>
 			<span class="key"><span class="line lane"></span>[[manifest.galaxy.legend.lane]]</span>
 			<span class="key"><span class="line within"></span>[[manifest.galaxy.legend.within]]</span>

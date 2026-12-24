@@ -364,8 +364,9 @@ void Server::Admit(Jettison::Net::SessionId id, Session &session)
 			if (message->kind == static_cast<Jettison::Net::MessageKind>(Kind::Watch))
 			{
 				auto watch = BinaryArchive::Read<Watch>(message->body, kFormat);
-				if (watch.venueId.size() > kMaxVenueIdBytes)
-					throw std::runtime_error{"a venue ID too long"};
+				if (watch.venueId.size() > kMaxVenueIdBytes ||
+				    (watch.trips && watch.trips->shipId.size() > kMaxVenueIdBytes))
+					throw std::runtime_error{"a venue's or a ship's ID too long"};
 				session.watched = std::move(watch.venueId);
 				session.burn = watch.trips;
 				continue;

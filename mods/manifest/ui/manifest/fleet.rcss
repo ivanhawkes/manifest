@@ -1,0 +1,191 @@
+/* The fleet screen (fleet.rml), over the frame's whole width: a card for each ship at the left, as many beside
+   each other as fit, and the ship the player is with at the side. The colours are the palette's roles, as
+   manifest.rcss has them. */
+
+#fleet {
+	position: absolute;
+	left: 20dp;
+	right: 20dp;
+	top: 20dp;
+	bottom: 20dp;
+	border-width: 1dp;
+	border-radius: 4dp;
+	background-color: #1e1e2e; /* Background, base: with nothing of the view through it */
+}
+
+#fleet button:focus-visible {
+	border-color: #cdd6f4; /* Foreground, text */
+}
+
+#fleet-head {
+	position: absolute;
+	left: 16dp;
+	right: 16dp;
+	top: 12dp;
+}
+
+#fleet-head h1 {
+	display: inline-block;
+	margin-right: 16dp;
+	vertical-align: middle;
+}
+
+#fleet-close {
+	float: right;
+}
+
+#fleet-credits {
+	float: right;
+	margin: 4dp 16dp 0 0;
+}
+
+#fleet-list {
+	position: absolute;
+	left: 16dp;
+	right: 396dp;
+	top: 56dp;
+	bottom: 44dp;
+	overflow-y: auto;
+}
+
+.unspaced #fleet {
+	word-break: break-word;
+}
+
+.card {
+	float: left;
+	width: 456dp;
+	height: 330dp;
+}
+
+.ship {
+	display: block;
+	width: 440dp;
+	height: 314dp;
+	margin: 0;
+	padding: 10dp 14dp;
+	box-sizing: border-box;
+	overflow-y: auto;
+	text-align: left;
+	border-width: 2dp;
+	background-color: #181825; /* Surface, mantle */
+}
+
+.ship:hover {
+	background-color: #313244; /* Border */
+}
+
+.ship .title {
+	margin-bottom: 2dp;
+	font-size: 18dp;
+}
+
+.ship .hull {
+	float: right;
+	font-size: 14dp;
+	line-height: 22dp;
+	color: #a6adc8; /* subtext0 */
+}
+
+/* The one the player is with is edged in the theme's accent, and says so. */
+.ship.chosen {
+	border-color: #89b4fa; /* Primary, blue */
+}
+
+.ship .with {
+	color: #89b4fa; /* Primary, blue */
+}
+
+.ship .where {
+	margin: 4dp 0 8dp 0;
+}
+
+/* A figure against the right edge, with what it is at the left. */
+#fleet .fact {
+	margin-bottom: 3dp;
+}
+
+#fleet .figure {
+	float: right;
+}
+
+.ship .bound {
+	margin-top: 4dp;
+	color: #bac2de; /* subtext1 */
+}
+
+#fleet-side {
+	position: absolute;
+	right: 16dp;
+	top: 56dp;
+	bottom: 44dp;
+	width: 348dp;
+	padding-left: 15dp;
+	border-left: 1dp #45475a; /* Subtle, surface1 */
+	overflow-y: auto;
+}
+
+#fleet-side h2 {
+	margin-top: 0;
+}
+
+#fleet-side h3 {
+	margin: 12dp 0 4dp 0;
+	font-size: 15dp;
+	font-weight: bold;
+}
+
+#fleet-side .stop {
+	display: block;
+	width: 320dp;
+	margin: 0 0 3dp 0;
+	box-sizing: border-box;
+	text-align: left;
+}
+
+#fleet-side .fact {
+	width: 320dp;
+}
+
+#fleet-lets-go, #fleet-words {
+	margin-top: 16dp;
+}
+
+.large .card {
+	width: 536dp;
+	height: 396dp;
+}
+
+.large .ship {
+	width: 520dp;
+	height: 380dp;
+	font-size: 17dp;
+}
+
+.large .ship .title {
+	font-size: 22dp;
+}
+
+.large .ship .hull {
+	font-size: 17dp;
+	line-height: 26dp;
+}
+
+.large #fleet-side, .large #fleet-side h3 {
+	font-size: 17dp;
+}
+
+.large #fleet-side h2 {
+	font-size: 22dp;
+}
+
+#fleet-foot {
+	position: absolute;
+	left: 16dp;
+	right: 16dp;
+	bottom: 12dp;
+}
+
+#fleet-foot #status {
+	margin-left: 24dp;
+}

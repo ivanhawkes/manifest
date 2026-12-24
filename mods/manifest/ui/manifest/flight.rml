@@ -10,7 +10,7 @@
 <body data-model="manifest">
 	<div id="flight" class="panel">
 		<h2>[[manifest.flight.title]]</h2>
-		<div data-for="ship, i : screen.ships">
+		<div data-for="ship, i : screen.ships"><div data-if="ship.chosen">
 			<p data-attr-id="'to-' + i">[[manifest.flight.to]]</p>
 			<p data-if="ship.leg == 'Departing'">[[manifest.leg.departing]]</p>
 			<p data-if="ship.leg == 'Clearing'">[[manifest.leg.clearing]]</p>
@@ -20,7 +20,7 @@
 			<p data-if="ship.leg == 'Arrived'">[[manifest.leg.arrived]]</p>
 			<p data-if="ship.leg == 'Failed'">[[manifest.leg.failed]]</p>
 			<p>[[manifest.service.reactionMass]] {{ship.reactionMass | thousands}} / {{ship.reactionMassMost | thousands}} kg</p>
-		</div>
+		</div></div>
 		<p>[[manifest.clock.dayAndTime]]</p>
 		<p data-if="!screen.connected">
 			<button id="fastforward" data-event-click="fastforward()">

@@ -42,7 +42,8 @@ void RegisterTypes()
 		    .Field<&Query::ShipView::owed>("owed", kSaved)
 		    .Field<&Query::ShipView::contact>("contact", kSaved)
 		    .Field<&Query::ShipView::insurance>("insurance", kSaved)
-		    .Field<&Query::ShipView::nameLocked>("nameLocked", kSaved);
+		    .Field<&Query::ShipView::nameLocked>("nameLocked", kSaved)
+		    .Field<&Query::ShipView::legEnds>("legEnds", kSaved);
 		RegisterType<Query::OrderView>("Manifest.Query.OrderView")
 		    .Field<&Query::OrderView::orderId>("orderId", kSaved)
 		    .Field<&Query::OrderView::order>("order", kSaved);
@@ -171,7 +172,8 @@ void RegisterTypes()
 		    .Field<&Travel::Trip::insured>("insured", kSaved);
 		RegisterType<Query::Burn>("Manifest.Query.Burn")
 		    .Field<&Query::Burn::thrustBps>("thrustBps", kSaved)
-		    .Field<&Query::Burn::accelerationMilliG>("accelerationMilliG", kSaved);
+		    .Field<&Query::Burn::accelerationMilliG>("accelerationMilliG", kSaved)
+		    .Field<&Query::Burn::shipId>("shipId", kSaved);
 		RegisterType<Query::NameView>("Manifest.Query.NameView")
 		    .Field<&Query::NameView::id>("id", kSaved)
 		    .Field<&Query::NameView::displayName>("displayName", kSaved);
@@ -199,6 +201,7 @@ void RegisterTypes()
 		    .Field<&Query::Snapshot::colonies>("colonies", kSaved)
 		    .Field<&Query::Snapshot::expeditions>("expeditions", kSaved)
 		    .Field<&Query::Snapshot::trips>("trips", kSaved)
+		    .Field<&Query::Snapshot::tripsOf>("tripsOf", kSaved)
 		    .Field<&Query::Snapshot::names>("names", kSaved);
 		RegisterEnum<Role>("Manifest.Remote.Role")
 		    .Value<Role::Player>("Player")

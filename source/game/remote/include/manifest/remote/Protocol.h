@@ -102,8 +102,8 @@ struct Reply
 };
 
 // A venue's ID, in place of the last one watched; empty for none, and one the world does not have has
-// no tenders. And the burn the snapshots' trips are quoted at (Query::Snapshot::trips), none for no
-// trips.
+// no tenders. And the burn the snapshots' trips are quoted at (Query::Snapshot::trips) and the ship
+// they are for, none for no trips.
 struct Watch
 {
 	std::string venueId;

@@ -75,6 +75,13 @@ constexpr double kStationRadius = 3.5;
 constexpr double kShipRadius = 11.0;
 constexpr double kChosenRadius = 14.0;
 
+// A ship the player is not with: a small ring of its own about the mark it is on, the first over it and
+// each other further round, eight to a turn and the next eight further off.
+constexpr double kOtherRadius = 4.0;
+constexpr double kOtherReach = 18.0;
+constexpr double kOtherTurn = 10.0;
+constexpr std::size_t kOthersATurn = 8;
+
 // The lines' widths in dp, and a journey's dashes where it cannot be flown.
 constexpr double kOrbitWidth = 1.0;
 constexpr double kWithinWidth = 1.5;
@@ -90,7 +97,8 @@ constexpr double kStrandGap = 7.0;
 // The legend's marks, in dp: the box galaxy.rcss gives each, and its ring.
 constexpr double kLegendBox = 16.0;
 constexpr double kLegendRadius = 6.0;
-constexpr std::array<const char *, 2> kLegendIds{"galaxy-key-ship", "galaxy-key-closed"};
+constexpr std::array<const char *, 3> kLegendIds{
+    "galaxy-key-ship", "galaxy-key-closed", "galaxy-key-other"};
 
 // The palette's colours, by its roles (Jettison's docs/ui.md, "The game UI's palette"), as the client's
 // stylesheet has them.
@@ -389,19 +397,8 @@ void GalaxyPanel::DefineInput(Jettison::Input::InputSystem &input)
 			input.Bind(context, action, binding);
 		return action;
 	};
-	const auto button = [&define](const char *pName, std::initializer_list<Binding> bindings)
-	{ return define(pName, ActionType::Button, bindings); };
-	using namespace Rml::Input;
-	m_padKeys = {
-	    {button("galaxy_up", {{Gamepad::DpadUp}, {Gamepad::LeftY, {}, -1.0f}}), KI_UP},
-	    {button("galaxy_down", {{Gamepad::DpadDown}, {Gamepad::LeftY}}), KI_DOWN},
-	    {button("galaxy_left", {{Gamepad::DpadLeft}, {Gamepad::LeftX, {}, -1.0f}}), KI_LEFT},
-	    {button("galaxy_right", {{Gamepad::DpadRight}, {Gamepad::LeftX}}), KI_RIGHT},
-	    {button("galaxy_choose", {{Gamepad::A}}), KI_RETURN},
-	    {button("galaxy_next", {{Gamepad::RightBumper}}), KI_TAB},
-	    {button("galaxy_previous", {{Gamepad::LeftBumper}}), KI_TAB, KM_SHIFT}};
-	m_padWhole = button("galaxy_whole", {{Gamepad::Y}});
-	m_padClose = button("galaxy_close", {{Gamepad::B}});
+	m_padKeys.Define(input, context);
+	m_padWhole = define("galaxy_whole", ActionType::Button, {{Gamepad::Y}});
 	m_padZoom =
 	    define("galaxy_zoom", ActionType::Axis, {{Gamepad::RightTrigger, Gamepad::LeftTrigger}});
 	m_padPan = define(
@@ -412,12 +409,7 @@ void GalaxyPanel::DefineInput(Jettison::Input::InputSystem &input)
 
 bool GalaxyPanel::Poll(const Jettison::Input::InputSystem &input, Rml::Context &context, double seconds)
 {
-	for (const PadKey &each : m_padKeys)
-		if (input.WasPressedThisFrame(each.action))
-		{
-			context.ProcessKeyDown(each.key, each.modifiers);
-			context.ProcessKeyUp(each.key, each.modifiers);
-		}
+	const bool closed = m_padKeys.Press(input, context);
 	if (input.WasPressedThisFrame(m_padWhole))
 		Choose({});
 	if (const double zoom = input.Axis(m_padZoom); zoom != 0.0)
@@ -429,7 +421,7 @@ bool GalaxyPanel::Poll(const Jettison::Input::InputSystem &input, Rml::Context &
 		m_seek = Seek::Nothing;
 		m_stale = true;
 	}
-	return input.WasPressedThisFrame(m_padClose);
+	return closed;
 }
 
 
@@ -643,6 +635,34 @@ std::optional<glm::dvec2> GalaxyPanel::ShipAt() const
 }
 
 
+std::vector<glm::dvec2> GalaxyPanel::OthersAt() const
+{
+	std::vector<glm::dvec2> marks;
+	std::vector<glm::dvec2> drawn;
+	for (const MapShip &other : m_map.others)
+	{
+		std::optional<glm::dvec2> mark;
+		if (other.at)
+			mark = Seated({*other.at}).front();
+		else if (other.voyage)
+		{
+			const MapCourse course = CourseOf(m_map, *other.voyage, Gap());
+			mark = ShipOn(Seated(course.places), course.at);
+		}
+		if (!mark)
+			continue;
+		const auto before = static_cast<std::size_t>(std::ranges::count_if(
+		    marks, [&mark](const glm::dvec2 &each) { return glm::distance(each, *mark) < 1.0; }));
+		marks.push_back(*mark);
+		const double turn =
+		    2.0 * std::numbers::pi * static_cast<double>(before) / static_cast<double>(kOthersATurn);
+		const double reach = kOtherReach + (kOtherTurn * static_cast<double>(before / kOthersATurn));
+		drawn.push_back(*mark + (reach * glm::dvec2{std::sin(turn), -std::cos(turn)}));
+	}
+	return drawn;
+}
+
+
 double GalaxyPanel::Gap() const
 {
 	return kStrandGap / m_view.scale;
@@ -726,8 +746,8 @@ void GalaxyPanel::Present(
 		{
 			Drawing mark{pixels};
 			mark.Ring(
-			    glm::dvec2{kLegendBox / 2.0}, kLegendRadius, kLaneWidth,
-			    each == 0 ? kShipColour : kLaneColour);
+			    glm::dvec2{kLegendBox / 2.0}, each == 2 ? kOtherRadius : kLegendRadius, kLaneWidth,
+			    each == 1 ? kLaneColour : kShipColour);
 			m_legend[each] = mark.Take();
 		}
 		++m_revision;
@@ -743,7 +763,8 @@ void GalaxyPanel::Present(
 
 void GalaxyPanel::ShowChosen(const Screen &screen)
 {
-	m_screen.originId = screen.ships.empty() ? std::string{} : screen.ships.front().dockedAt;
+	const ShipRow *pShip = ChosenShip(screen);
+	m_screen.originId = pShip != nullptr ? pShip->dockedAt : std::string{};
 	m_screen.groups.clear();
 	m_screen.journey.clear();
 	m_screen.days = 0.0;
@@ -851,6 +872,8 @@ void GalaxyPanel::ShowPlaces(
 		labels.push_back(each.label);
 	if (!ringMarked)
 		labels.push_back({.mark = *ship, .radius = kShipRadius});
+	for (const glm::dvec2 &other : OthersAt())
+		labels.push_back({.mark = other, .radius = kOtherRadius + kLaneWidth});
 	std::vector<MapStroke> strokes;
 	const auto along = [&strokes](std::span<const glm::dvec2> places)
 	{
@@ -946,6 +969,11 @@ Rml::Mesh GalaxyPanel::Draw(double pixels) const
 					drawing.Ring(seat, kShipRadius, kLaneWidth, kWayColour);
 			}
 		}
+	}
+	for (const glm::dvec2 &other : OthersAt())
+	{
+		drawing.Disc(other, kOtherRadius, kGroundColour);
+		drawing.Ring(other, kOtherRadius, kLaneWidth, kShipColour);
 	}
 	if (ship)
 	{

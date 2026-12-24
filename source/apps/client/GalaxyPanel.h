@@ -11,7 +11,6 @@
 #include <vector>
 
 #include <RmlUi/Core/ElementDocument.h>
-#include <RmlUi/Core/Input.h>
 #include <RmlUi/Core/Mesh.h>
 #include <glm/vec2.hpp>
 
@@ -20,6 +19,8 @@
 
 #include <manifest/client/ClientModel.h>
 #include <manifest/client/GalaxyMap.h>
+
+#include "PadKeys.h"
 
 namespace Manifest::Client
 {
@@ -98,6 +99,10 @@ class GalaxyPanel
 	// Where the ship is drawn, docked or under way; none if there is none, or nowhere on the map.
 	std::optional<glm::dvec2> ShipAt() const;
 
+	// Where their company's other ships are drawn, about the marks they are on, in the map's order;
+	// none for one nowhere on it.
+	std::vector<glm::dvec2> OthersAt() const;
+
 	// The way chosen: the course under way if its station is, or else the journey the row has.
 	std::vector<glm::dvec2> WayChosen() const;
 
@@ -137,15 +142,8 @@ class GalaxyPanel
 	bool m_currentShown{false};
 
 	// The gamepad's actions: those that are a key of the document's, and the panel's own.
-	struct PadKey
-	{
-		Jettison::Input::ActionId action;
-		Rml::Input::KeyIdentifier key{Rml::Input::KI_UNKNOWN};
-		int modifiers{0};
-	};
-	std::vector<PadKey> m_padKeys;
+	PadKeys m_padKeys;
 	Jettison::Input::ActionId m_padWhole;
-	Jettison::Input::ActionId m_padClose;
 	Jettison::Input::ActionId m_padZoom;
 	Jettison::Input::ActionId m_padPan;
 
@@ -158,10 +156,10 @@ class GalaxyPanel
 	std::map<std::string, glm::dvec2, std::less<>> m_nameSizes;
 	std::string m_measured;
 
-	// The lines last made and the legend's marks, the ship's and that of a place with no gate or no
-	// station, by a count that a document read again has not drawn.
+	// The lines last made and the legend's marks, the ship's, that of a place with no gate or no
+	// station, and another ship's, by a count that a document read again has not drawn.
 	Rml::Mesh m_mesh;
-	std::array<Rml::Mesh, 2> m_legend;
+	std::array<Rml::Mesh, 3> m_legend;
 	std::uint64_t m_revision{0};
 };
 } // namespace Manifest::Client

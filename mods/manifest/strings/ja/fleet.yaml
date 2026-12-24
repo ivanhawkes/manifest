@@ -1,0 +1,54 @@
+version: 1
+# The fleet screen's words in Japanese, over the base's English (strings/en/fleet.yaml).
+manifest:
+  nav:
+    fleet: '船団 <key action="shell.fleet"/>'
+  controls:
+    action:
+      fleet: "船団"
+  galaxy:
+    legend:
+      others: "ほかの船"
+  fleet:
+    title: "船団"
+    close: '閉じる <key action="shell.fleet"/>'
+    ship: "乗っている船："
+    with: "この船に乗っています"
+    letsGo: "この船を操縦中です。別の船を選ぶと操縦を離れ、船はその場にとどまるか、発着場を要請済みならドックが着陸させます。"
+    hint: "船を選ぶと、その船に乗ります。操縦、市場、航行など、どの画面もその船のものになります。ほかの船は今の行動を続けます。"
+    keys: "キーボードでは、矢印キーで船を移り、Enterで選び、Tabでこちら側へ移ります。"
+    pad: "ゲームパッドでは、左スティックで船を移り、Aか×で選び、LBとRBで前後に移り、Bか○で閉じます。"
+
+    # Where a ship is, or is going.
+    docked: "{{ship.placeId | name}}に停泊中"
+    holding: "宇宙空間で待機中"
+    underWay: "{{ship.placeId | name}}へ航行中"
+    towed: "{{ship.placeId | name}}へ曳航中"
+    there: "{{ship.endsDay}}日目 {{ship.endsMinutes | time}} 到着"
+    leg: "残りの航路：{{ship.lanes}}。この区間は{{ship.endsDay}}日目 {{ship.endsMinutes | time}} まで"
+
+    # What it has and is bound by.
+    hold: "船倉"
+    reactionMass: "反応質量"
+    pellets: "核融合ペレット"
+    air: "空気"
+    airDays: "{{ship.airDays | decimal(1)}}日分"
+    crewless: "無人"
+    bill: "支払い"
+    policy: "自動で取引"
+    policyOn: "はい"
+    policyOff: "いいえ"
+    booked: "{{ship.bookedAt | name}}に予約済み"
+    freight: "{{load.destinationId | name}}への貨物：{{load.totes}}箱中{{load.delivered}}箱を納品"
+
+    # What of it needs the player.
+    needs:
+      air: "空気が不足"
+      fuel: "燃料が少ない"
+      bill: "未払いあり"
+      idle: "満載のまま待機中"
+
+    # The side: the ship the player is with.
+    screens: "この船の画面へ"
+    cargo: "積み荷"
+    empty: "船倉は空です。"

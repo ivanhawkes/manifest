@@ -57,6 +57,7 @@ constexpr std::array kControls{
     PlayerControl{"back", ControlGroup::Game, "back", 0, 0, true},
     PlayerControl{"trees", ControlGroup::Game, kSkillTreesAction},
     PlayerControl{"galaxy", ControlGroup::Game, kGalaxyMapAction},
+    PlayerControl{"fleet", ControlGroup::Game, kFleetAction},
     PlayerControl{"quickSave", ControlGroup::Game, "quicksave"},
     PlayerControl{"quickLoad", ControlGroup::Game, "quickload"},
     PlayerControl{"saves", ControlGroup::Game, "toggle_saves"},
@@ -158,6 +159,17 @@ Jettison::Input::ActionId DefineGalaxyMap(InputSystem &input)
 	    input.DefineAction(std::string{kGalaxyMapAction}, Jettison::Input::ActionType::Button);
 	for (const InputCode code :
 	     {Jettison::Input::Keys::Character('m'), Jettison::Input::Gamepad::LeftThumb})
+		input.Bind(kShellContexts.front(), action, Binding{code});
+	return action;
+}
+
+
+Jettison::Input::ActionId DefineFleet(InputSystem &input)
+{
+	const Jettison::Input::ActionId action =
+	    input.DefineAction(std::string{kFleetAction}, Jettison::Input::ActionType::Button);
+	for (const InputCode code :
+	     {Jettison::Input::Keys::Character('o'), Jettison::Input::Gamepad::RightThumb})
 		input.Bind(kShellContexts.front(), action, Binding{code});
 	return action;
 }

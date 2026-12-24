@@ -10,6 +10,7 @@
 	<div id="window" class="panel">
 		<div id="nav">
 			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-fleet" data-event-click="turnFleet">[[manifest.nav.fleet]]</button>
 			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
 			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
 			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
@@ -26,14 +27,15 @@
 			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
 		</div>
 		<h1>[[manifest.service.title]]</h1>
-		<div data-for="ship : screen.ships">
+		<p class="ships" data-if="fleet.ships.size > 1">[[manifest.fleet.ship]] <span data-for="ship : fleet.ships"><button data-attr-id="'with-' + ship.shipId" data-class-selected="ship.chosen" data-class-warning="ship.needs.size > 0" data-event-click="chooseShip(ship.shipId)">{{ship.displayName}}<span data-if="ship.needs.size > 0"> !</span></button></span></p>
+		<div data-for="ship : screen.ships"><div data-if="ship.chosen">
 			<p>{{ship.displayName}}</p>
-			<p>[[manifest.service.oxygen]] <span id="oxygen">{{ship.oxygen | thousands}}</span> kg</p>
+			<p>[[manifest.service.oxygen]] <span data-attr-id="ship.chosen ? 'oxygen' : ''">{{ship.oxygen | thousands}}</span> kg</p>
 			<p>[[manifest.service.scrubbers]] {{ship.scrubbers | thousands}} [[manifest.service.occupantDays]]</p>
 			<p data-if="ship.connectedTo != ''">[[manifest.service.connected]]</p>
 			<p>[[manifest.service.reactionMass]] {{ship.reactionMass | thousands}} / {{ship.reactionMassMost | thousands}} kg</p>
 			<p>[[manifest.service.pellets]] {{ship.pellets | thousands}} / {{ship.pelletsMost | thousands}} kg</p>
-		</div>
+		</div></div>
 		<p>
 			<button id="refill" data-event-click="refill()">[[manifest.service.refill]]</button>
 			<button id="replace" data-event-click="replace()">[[manifest.service.replace]]</button>

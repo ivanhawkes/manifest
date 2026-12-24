@@ -256,10 +256,7 @@ TEST_CASE("A ship under way is drawn further along its route at each leg, and on
 	journey.venueId = pFar->venueId;
 	journey.route = pFar->gates;
 	const auto map = [&](std::string_view lastDocked)
-	{
-		return Manifest::Client::MakeGalaxyMap(
-		    content, {.open = open, .pShip = &ship, .lastDocked = lastDocked});
-	};
+	{ return Manifest::Client::MakeGalaxyMap(content, {.open = open, .ship = {&ship, lastDocked}}); };
 
 	// From the pad it left to the pad it makes for, never back.
 	double last = -1.0;

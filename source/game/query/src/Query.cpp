@@ -1,5 +1,7 @@
 #include <manifest/query/Query.h>
 
+#include <manifest/space/Cruise.h>
+#include <manifest/space/Lanes.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/World.h>
 
@@ -78,6 +80,8 @@ Snapshot Observe(
 			const auto *pFuel = registry.try_get<World::Fuel>(entity);
 			const auto *pDamage = registry.try_get<World::Damage>(entity);
 			const auto *pArrears = registry.try_get<World::Arrears>(entity);
+			const auto *pCruising = registry.try_get<Space::Cruising>(entity);
+			const auto *pLane = registry.try_get<Space::OnLane>(entity);
 			const World::Cargo &cargo = registry.get<World::Cargo>(entity);
 			owner->ships.push_back(
 			    {identity.id,
@@ -99,7 +103,10 @@ Snapshot Observe(
 			     pArrears ? pArrears->owed : 0,
 			     Copied(registry.try_get<World::HardContact>(entity)),
 			     Copied(registry.try_get<World::Insurance>(entity)),
-			     ship.nameLocked});
+			     ship.nameLocked,
+			     pCruising ? pCruising->arrivalStep
+			     : pLane   ? pLane->arrivalStep
+			               : 0});
 		}
 	}
 	for (const auto &[entity, identity, order] :
@@ -381,13 +388,22 @@ void TripQuotes::Add(
     Snapshot &snapshot, const Jettison::Sim::SimWorld &world, const World::Identities &identities,
     const Travel::Fleet &fleet, const Command::Actor &actor, const std::optional<Burn> &burn)
 {
-	if (!burn || snapshot.companies.empty() || snapshot.companies.front().ships.empty())
+	const ShipView *pShip = nullptr;
+	if (burn && !snapshot.companies.empty())
+	{
+		const std::vector<ShipView> &ships = snapshot.companies.front().ships;
+		const auto named = burn->shipId.empty()
+		                       ? ships.begin()
+		                       : std::ranges::find(ships, burn->shipId, &ShipView::shipId);
+		pShip = named != ships.end() ? &*named : nullptr;
+	}
+	if (pShip == nullptr)
 	{
 		m_key.reset();
 		return;
 	}
 	const CompanyView &company = snapshot.companies.front();
-	const ShipView &ship = company.ships.front();
+	const ShipView &ship = *pShip;
 	Key key{*burn,     ship.shipId,     ship.dockedAt, ship.journey && !ship.journey->Ended(),
 	        ship.fuel, company.credits, ship.cargo,    ship.insurance};
 
@@ -403,6 +419,7 @@ void TripQuotes::Add(
 		m_quotedAt = step;
 	}
 	snapshot.trips = m_trips;
+	snapshot.tripsOf = ship.shipId;
 }
 
 

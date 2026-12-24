@@ -518,6 +518,13 @@ TEST_CASE("a session's snapshots hold the tenders of the venue it watches, and n
 	        Manifest::Command::Actor{Manifest::Command::ActorKind::Principal, "Ada"},
 	        Manifest::Travel::Travel{ada.Latest()->companies.at(0).ships.at(0).shipId, {}})
 	        .size());
+	CHECK(ada.Latest()->tripsOf == ada.Latest()->companies.at(0).ships.at(0).shipId);
+
+	// None for a ship that is not hers.
+	ada.Watch("", Manifest::Query::Burn{.shipId = "ShipNone"});
+	CHECK(quoted(false));
+	ada.Watch("", Manifest::Query::Burn{});
+	REQUIRE(quoted(true));
 	ada.Watch("");
 	CHECK(quoted(false));
 

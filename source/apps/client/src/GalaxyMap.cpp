@@ -187,8 +187,13 @@ std::vector<glm::dvec2> Through(const GalaxyMap &map, std::string_view gate, dou
 
 
 // The ship's journey, or where it is docked.
-void PlaceShip(GalaxyMap &map, const Query::ShipView &ship, std::string_view lastDocked)
+MapShip PlaceShip(const GalaxyMap &map, const ShipSource &source)
 {
+	MapShip placed;
+	if (source.pShip == nullptr)
+		return placed;
+	const Query::ShipView &ship = *source.pShip;
+	const std::string_view lastDocked = source.lastDocked;
 	const std::optional<World::Journey> &journey = ship.journey;
 	if (!ship.dockedAt.empty() || !journey || journey->leg == World::Leg::Arrived)
 	{
@@ -197,10 +202,10 @@ void PlaceShip(GalaxyMap &map, const Query::ShipView &ship, std::string_view las
 		                            : journey              ? std::string_view{journey->venueId}
 		                                                   : std::string_view{};
 		if (const MapStation *pStation = StationOf(map, at))
-			map.ship = pStation->at;
-		return;
+			placed.at = pStation->at;
+		return placed;
 	}
-	MapVoyage &voyage = map.voyage.emplace();
+	MapVoyage &voyage = placed.voyage.emplace();
 	voyage.venueId = journey->venueId;
 	if (!journey->Towed()) // A tug takes it from where it drifts.
 		voyage.originId = lastDocked;
@@ -208,6 +213,7 @@ void PlaceShip(GalaxyMap &map, const Query::ShipView &ship, std::string_view las
 	voyage.next =
 	    static_cast<std::size_t>(std::ranges::find(voyage.gates, journey->gate) - voyage.gates.begin());
 	voyage.leg = journey->leg;
+	return placed;
 }
 } // namespace
 
@@ -355,8 +361,11 @@ GalaxyMap MakeGalaxyMap(const Content::ContentSet &content, const MapSources &so
 	}
 
 	SetStrands(map.lanes);
-	if (sources.pShip != nullptr)
-		PlaceShip(map, *sources.pShip, sources.lastDocked);
+	MapShip ship = PlaceShip(map, sources.ship);
+	map.ship = ship.at;
+	map.voyage = std::move(ship.voyage);
+	for (const ShipSource &other : sources.others)
+		map.others.push_back(PlaceShip(map, other));
 	return map;
 }
 
@@ -403,10 +412,13 @@ std::vector<glm::dvec2> WayOver(
 
 MapCourse CourseOf(const GalaxyMap &map, double gap)
 {
+	return map.voyage ? CourseOf(map, *map.voyage, gap) : MapCourse{};
+}
+
+
+MapCourse CourseOf(const GalaxyMap &map, const MapVoyage &voyage, double gap)
+{
 	MapCourse course;
-	if (!map.voyage)
-		return course;
-	const MapVoyage &voyage = *map.voyage;
 	const auto end = [&course] { return static_cast<double>(course.places.size()) - 1.0; };
 
 	// The ship on its way over a system, to the place added last from the one before it.

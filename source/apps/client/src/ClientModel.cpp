@@ -23,6 +23,7 @@
 #include <jettison/time/FixedStep.h>
 
 #include <manifest/client/Bindings.h>
+#include <manifest/client/Fleet.h>
 #include <manifest/client/GalaxyMap.h>
 #include <manifest/client/HelmSettings.h>
 #include <manifest/client/HudMarks.h>
@@ -303,6 +304,7 @@ void RegisterTypes()
 		    .Field<&ShipRow::shipId>("shipId", kSaved)
 		    .Field<&ShipRow::displayName>("displayName", kSaved)
 		    .Field<&ShipRow::nameLocked>("nameLocked", kSaved)
+		    .Field<&ShipRow::chosen>("chosen", kSaved)
 		    .Field<&ShipRow::insure>("insure", kSaved)
 		    .Field<&ShipRow::claim>("claim", kSaved)
 		    .Field<&ShipRow::raided>("raided", kSaved)
@@ -941,9 +943,17 @@ void RegisterTypes()
 		    .Field<&ClientState::accelerationTenths>("accelerationTenths", kSaved)
 		    .Field<&ClientState::fastForward>("fastForward", kSaved);
 		RegisterGalaxyTypes();
+		RegisterFleetTypes();
 		return true;
 	}();
 	(void)registered;
+}
+
+
+const ShipRow *ChosenShip(const Screen &screen)
+{
+	const auto chosen = std::ranges::find(screen.ships, true, &ShipRow::chosen);
+	return chosen != screen.ships.end() ? &*chosen : nullptr;
 }
 
 
@@ -1031,8 +1041,14 @@ void ClientModel::Restore(const ClientState &state)
 void ClientModel::Refresh()
 {
 	const std::string watched = m_marketShown ? m_screen.venueId : std::string{};
-	const std::optional<Query::Burn> burn =
-	    m_routesShown ? std::optional{BurnOf(m_screen)} : std::nullopt;
+	std::optional<Query::Burn> burn;
+	if (m_routesShown)
+	{
+		burn = BurnOf(m_screen);
+		burn->shipId = m_shipId;
+		if (const ShipRow *pShip = ChosenShip(m_screen))
+			burn->shipId = pShip->shipId;
+	}
 	if (m_pRemote != nullptr)
 	{
 		Receive();
@@ -1065,6 +1081,12 @@ void ClientModel::Refresh()
 		    m_snapshot, *m_pWorld, m_services->identities, m_services->fleet,
 		    {ActorKind::Principal, m_screen.principal}, burn);
 	}
+	MakeViews();
+}
+
+
+void ClientModel::MakeViews()
+{
 	MakeScreen();
 	SortLists();
 	MakeTrees();
@@ -1093,7 +1115,7 @@ void ClientModel::MakeTrees()
 
 void ClientModel::MakeShipTrees(const Content::ContentSet &content)
 {
-	const Query::ShipView *pShip = TreeShip();
+	const Query::ShipView *pShip = Ship();
 	if (pShip == nullptr)
 		return;
 	m_trees.subjectId = pShip->shipId;
@@ -1226,20 +1248,10 @@ const Query::RegionView *ClientModel::TreeRegion() const
 }
 
 
-const Query::ShipView *ClientModel::TreeShip() const
-{
-	if (m_snapshot.companies.empty())
-		return nullptr;
-	const std::vector<Query::ShipView> &ships = m_snapshot.companies.front().ships;
-	const auto chosen = std::ranges::find(ships, m_treeShip, &Query::ShipView::shipId);
-	return chosen != ships.end() ? &*chosen : Ship();
-}
-
-
 Receipt ClientModel::FitSystem(std::string_view skillId)
 {
 	const Content::ContentSet *pContent = Loaded();
-	const Query::ShipView *pShip = TreeShip();
+	const Query::ShipView *pShip = Ship();
 	const Content::OfferDefinition *pOffer =
 	    pContent != nullptr ? OfferOf(*pContent, skillId) : nullptr;
 	if (pShip == nullptr || pOffer == nullptr)
@@ -1362,7 +1374,7 @@ void ClientModel::MakeReadout()
 {
 	// An auto-dock is shown until the ship has docked, over a connection with nothing predicted too,
 	// so the pilot can take it back.
-	if (!m_screen.ships.empty() && !m_screen.ships.front().dockedAt.empty())
+	if (const ShipRow *pShip = ChosenShip(m_screen); pShip != nullptr && !pShip->dockedAt.empty())
 		m_autoDocking = false;
 	m_readout = {};
 	m_readout.held = m_autoDocking;
@@ -1383,7 +1395,12 @@ void ClientModel::MakeReadout()
 		return;
 
 	// The station it flies by is the one it last docked at; coming in by hand, the one it comes to.
-	const ShipRow &ship = m_screen.ships.front();
+	const ShipRow &ship = *ChosenShip(m_screen);
+	if (m_referenceOf != ship.shipId)
+	{
+		m_reference.clear();
+		m_referenceOf = ship.shipId;
+	}
 	if (!ship.dockedAt.empty())
 		m_reference = ship.dockedAt;
 	else if (ship.leg == Jettison::Reflect::EnumName(World::Leg::Arriving) && !ship.destination.empty())
@@ -1422,8 +1439,6 @@ void ClientModel::MakeScreen()
 {
 	Screen &screen = m_screen;
 	screen.provisioned = !m_snapshot.companies.empty();
-	if (const Query::ShipView *pShip = Ship(); pShip != nullptr && !pShip->dockedAt.empty())
-		m_lastDocked = {pShip->shipId, pShip->dockedAt};
 	screen.companyId.clear();
 	screen.credits = 0;
 	screen.ships.clear();
@@ -1487,14 +1502,24 @@ void ClientModel::MakeScreen()
 	screen.companyId = company.companyId;
 	screen.companyName = company.displayName;
 	screen.credits = company.credits;
+	std::erase_if(
+	    m_lastDocked,
+	    [&company](const auto &seen)
+	    {
+		    return std::ranges::find(company.ships, seen.first, &Query::ShipView::shipId) ==
+		           company.ships.end();
+	    });
 	for (const Query::ShipView &ship : company.ships)
 	{
+		if (!ship.dockedAt.empty())
+			m_lastDocked[ship.shipId] = ship.dockedAt;
 		ShipRow &row = screen.ships.emplace_back(MakeShip(ship));
 		if (ship.shipId == m_namingId && ship.displayName == m_namingFrom && !ship.nameLocked)
 		{
 			screen.namingId = m_namingId;
 			screen.namingFrom = m_namingFrom;
 		}
+		row.chosen = &ship == Ship();
 		std::uint64_t litres = 0;
 		for (const World::Lot &lot : ship.cargo)
 			litres += lot.totes * LitresPerTote(lot.itemId);
@@ -2132,7 +2157,7 @@ void ClientModel::MakeFrontier(double step)
 			row.readyDay = DayOf(held.begun, step) + tuning.workDays;
 	}
 
-	// A new one's choices, from the venue the first ship is docked at.
+	// A new one's choices, from the venue the ship is docked at.
 	const Query::ShipView *pShip = Ship();
 	const Content::VenueDefinition *pVenue =
 	    pShip != nullptr ? Content::FindVenue(*pContent, pShip->dockedAt) : nullptr;
@@ -2238,7 +2263,9 @@ void ClientModel::MakeRoutes()
 	// Each with how it is ordered: how far off it is, whether no way leads there, and its lanes.
 	using Order = std::tuple<Manifest::Travel::Reach, bool, std::uint32_t>;
 	std::map<std::pair<std::string, std::string>, std::pair<Order, RouteGroup>> places;
-	for (const Manifest::Travel::Trip &trip : m_snapshot.trips)
+	const std::vector<Manifest::Travel::Trip> none;
+	for (const Manifest::Travel::Trip &trip :
+	     m_snapshot.tripsOf == pShip->shipId ? m_snapshot.trips : none)
 	{
 		const auto [place, first] = places.try_emplace({trip.systemId, trip.planetId});
 		auto &[order, group] = place->second;
@@ -2288,15 +2315,28 @@ GalaxyMap ClientModel::Map()
 	std::vector<std::string> open;
 	for (const Manifest::Travel::Trip &trip : m_snapshot.trips)
 		open.push_back(trip.venueId);
-	if (pShip != nullptr && !pShip->dockedAt.empty())
-		open.push_back(pShip->dockedAt);
-	const bool seen = pShip != nullptr && m_lastDocked.first == pShip->shipId;
+	if (pShip != nullptr)
+		for (const Query::ShipView &ship : m_snapshot.companies.front().ships)
+			if (!ship.dockedAt.empty())
+				open.push_back(ship.dockedAt);
+	const auto source = [this](const Query::ShipView *pSeen) -> ShipSource
+	{
+		const auto docked = pSeen != nullptr ? m_lastDocked.find(pSeen->shipId) : m_lastDocked.end();
+		return {
+		    pSeen,
+		    docked != m_lastDocked.end() ? std::string_view{docked->second} : std::string_view{}};
+	};
+	std::vector<ShipSource> others;
+	if (pShip != nullptr)
+		for (const Query::ShipView &ship : m_snapshot.companies.front().ships)
+			if (&ship != pShip)
+				others.push_back(source(&ship));
 	return MakeGalaxyMap(
 	    *pContent, {.open = open,
 	                .expeditions = m_snapshot.expeditions,
 	                .gates = m_snapshot.gates,
-	                .pShip = pShip,
-	                .lastDocked = seen ? std::string_view{m_lastDocked.second} : std::string_view{}});
+	                .ship = source(pShip),
+	                .others = others});
 }
 
 
@@ -2330,7 +2370,52 @@ const Query::ShipView *ClientModel::Ship() const
 {
 	if (m_snapshot.companies.empty() || m_snapshot.companies.front().ships.empty())
 		return nullptr;
-	return &m_snapshot.companies.front().ships.front();
+	const std::vector<Query::ShipView> &ships = m_snapshot.companies.front().ships;
+	const auto chosen = std::ranges::find(ships, m_shipId, &Query::ShipView::shipId);
+	return chosen != ships.end() ? &*chosen : &ships.front();
+}
+
+
+void ClientModel::ChooseShip(std::string shipId)
+{
+	const ShipRow *pNow = ChosenShip(m_screen);
+	if (pNow != nullptr)
+	{
+		// One sold since it was shown.
+		if (std::ranges::find(m_screen.ships, shipId, &ShipRow::shipId) == m_screen.ships.end())
+			return;
+		if (pNow->shipId != shipId)
+		{
+			LetGo(pNow->shipId);
+			AskName({});
+		}
+	}
+	m_shipId = std::move(shipId);
+	MakeViews();
+}
+
+
+void ClientModel::LetGo(const std::string &shipId)
+{
+	// Asked for and not yet taken, it is left as soon as it is; the pilot waits on no answer.
+	if (AtHelm() || m_helmAsked)
+		(void)Send(
+		    Manifest::Travel::kHelm, Manifest::Travel::kHelmVersion,
+		    Manifest::Travel::Helm{shipId, false}, Answer::Ignored);
+	m_helmAsked = false;
+	m_autoDocking = false;
+	m_handover.reset();
+	m_flying = false;
+	m_flightAt = {};
+	m_pPrediction.reset();
+}
+
+
+FleetScreen ClientModel::Ships()
+{
+	return MakeFleet(
+	    m_snapshot, m_screen.ships, Loaded(),
+	    m_pWorld != nullptr ? m_pWorld->FixedStep() : Host::kFixedStep);
 }
 
 
@@ -2436,6 +2521,11 @@ void ClientModel::Follow()
 	const auto now = std::chrono::steady_clock::now();
 	for (const Remote::Flight &flight : m_pRemote->TakeFlights())
 	{
+		// Of the ship let go for another, till the server has heard; or the other's, flown elsewhere.
+		if (const ShipRow *pShip = ChosenShip(m_screen);
+		    pShip != nullptr && pShip->shipId != flight.ship.shipId)
+			continue;
+
 		// Another of the actor's sessions steers: this one watches, and leaves the helm at once.
 		if (!flight.steers)
 		{
@@ -2444,18 +2534,19 @@ void ClientModel::Follow()
 		}
 		m_flightAt = now;
 
-		// Made at the first Flight of the company's first ship in a station's frame, and again once it
-		// flies in another's.
-		if (m_pPrediction && m_pPrediction->Newest().frame != flight.frame)
+		// Made at the first Flight of the ship chosen in a station's frame, and again once it flies in
+		// another's.
+		if (m_pPrediction && (m_pPrediction->Newest().frame != flight.frame ||
+		                      m_pPrediction->Newest().ship.shipId != flight.ship.shipId))
 			m_pPrediction.reset();
 		if (!m_pPrediction && m_contents && m_pRemote->Welcomed() && !m_screen.ships.empty() &&
-		    m_screen.ships.front().shipId == flight.ship.shipId)
+		    ChosenShip(m_screen)->shipId == flight.ship.shipId)
 		{
 			if (!m_content)
 				m_content = m_contents(m_pRemote->Welcomed()->scenario);
 			if (Content::FindVenue(*m_content, flight.frame) != nullptr)
 				m_pPrediction = std::make_shared<Prediction>(
-				    *m_content, flight, m_screen.ships.front().hullId, m_screen.companyId);
+				    *m_content, flight, ChosenShip(m_screen)->hullId, m_screen.companyId);
 		}
 		if (m_pPrediction)
 			m_pPrediction->Take(flight);
@@ -2747,7 +2838,7 @@ Receipt ClientModel::Load(std::string_view itemId)
 		return Refuse(Result::NotDocked);
 	return Send(
 	    Company::kLoad, Company::kVersion,
-	    Company::Move{m_screen.ships.front().shipId, m_screen.venueId, good->itemId, good->held});
+	    Company::Move{ChosenShip(m_screen)->shipId, m_screen.venueId, good->itemId, good->held});
 }
 
 
@@ -2758,7 +2849,7 @@ Receipt ClientModel::Unload(std::string_view itemId)
 		return Refuse(Result::NotDocked);
 	return Send(
 	    Company::kUnload, Company::kVersion,
-	    Company::Move{m_screen.ships.front().shipId, m_screen.venueId, good->itemId, good->aboard});
+	    Company::Move{ChosenShip(m_screen)->shipId, m_screen.venueId, good->itemId, good->aboard});
 }
 
 
@@ -2783,8 +2874,7 @@ Receipt ClientModel::Travel(std::string venueId)
 	return Send(
 	    Journeys::kTravel, Journeys::kVersion,
 	    Journeys::Travel{
-	        m_screen.ships.front().shipId, std::move(venueId), burn.thrustBps,
-	        burn.accelerationMilliG});
+	        ChosenShip(m_screen)->shipId, std::move(venueId), burn.thrustBps, burn.accelerationMilliG});
 }
 
 
@@ -2815,8 +2905,9 @@ Receipt ClientModel::Helm(bool take)
 
 	// A helm taken or left sends its first controls afresh.
 	m_flying = false;
+	m_helmAsked = take;
 	return Send(
-	    Journeys::kHelm, Journeys::kHelmVersion, Journeys::Helm{m_screen.ships.front().shipId, take});
+	    Journeys::kHelm, Journeys::kHelmVersion, Journeys::Helm{ChosenShip(m_screen)->shipId, take});
 }
 
 
@@ -2826,7 +2917,7 @@ Receipt ClientModel::AutoDock()
 		return Refuse(Result::UnknownTarget);
 	if (!AtHelm())
 		return Refuse(Result::NotAuthorised);
-	const ShipRow &ship = m_screen.ships.front();
+	const ShipRow &ship = *ChosenShip(m_screen);
 	if (!ship.dockedAt.empty())
 		return Refuse(Result::AlreadyThere);
 	if (m_handover)
@@ -2849,9 +2940,10 @@ Receipt ClientModel::HandHelm(Handover step, Answer answer)
 {
 	// A helm taken or left sends its first controls afresh.
 	m_flying = false;
+	m_helmAsked = step == Handover::Take;
 	const Receipt receipt = Send(
 	    Manifest::Travel::kHelm, Manifest::Travel::kHelmVersion,
-	    Manifest::Travel::Helm{m_screen.ships.front().shipId, step == Handover::Take}, answer);
+	    Manifest::Travel::Helm{ChosenShip(m_screen)->shipId, step == Handover::Take}, answer);
 	if (receipt.status != Receipt::Status::Refused)
 		m_handover.emplace(step, m_sent);
 	return receipt;
@@ -2889,7 +2981,7 @@ Receipt ClientModel::Fly(Manifest::Travel::Fly controls)
 {
 	if (m_screen.ships.empty())
 		return Refuse(Result::UnknownTarget);
-	controls.shipId = m_screen.ships.front().shipId;
+	controls.shipId = ChosenShip(m_screen)->shipId;
 
 	// Over a connection, predicted from the step it is sent at, under the sequence it takes.
 	const std::optional<std::uint64_t> sequence = m_outbox.Next();
@@ -2938,13 +3030,8 @@ bool ClientModel::AtHelm() const
 	if (m_pRemote != nullptr)
 		return std::chrono::steady_clock::now() - m_flightAt <=
 		       std::chrono::duration<double>{kFlightLapseSeconds};
-	if (m_pWorld == nullptr || m_screen.companyId.empty())
-		return false;
-	for (const auto [entity, ship, helm] :
-	     m_pWorld->Registry().view<const World::Ship, const Jettison::Sim::Helm>().each())
-		if (ship.companyId == m_screen.companyId)
-			return true;
-	return false;
+	const entt::entity ship = ShipEntity();
+	return ship != entt::null && m_pWorld->Registry().all_of<Jettison::Sim::Helm>(ship);
 }
 
 
@@ -2954,7 +3041,7 @@ entt::entity ClientModel::ShipEntity() const
 		return m_pPrediction->Ship();
 	if (m_pWorld == nullptr || m_screen.ships.empty())
 		return entt::null;
-	return m_services->identities.Find(World::Kind::Ship, m_screen.ships.front().shipId);
+	return m_services->identities.Find(World::Kind::Ship, ChosenShip(m_screen)->shipId);
 }
 
 
@@ -2982,7 +3069,7 @@ Receipt ClientModel::Undock()
 		return Refuse(Result::UnknownTarget);
 	namespace Journeys = Manifest::Travel;
 	return Send(
-	    Journeys::kUndock, Journeys::kHelmVersion, Journeys::Undock{m_screen.ships.front().shipId});
+	    Journeys::kUndock, Journeys::kHelmVersion, Journeys::Undock{ChosenShip(m_screen)->shipId});
 }
 
 
@@ -2990,7 +3077,7 @@ Receipt ClientModel::Refill()
 {
 	if (m_screen.ships.empty())
 		return Refuse(Result::UnknownTarget);
-	return Send(Company::kRefill, Company::kVersion, Company::Service{m_screen.ships.front().shipId});
+	return Send(Company::kRefill, Company::kVersion, Company::Service{ChosenShip(m_screen)->shipId});
 }
 
 
@@ -2998,7 +3085,7 @@ Receipt ClientModel::Replace()
 {
 	if (m_screen.ships.empty())
 		return Refuse(Result::UnknownTarget);
-	return Send(Company::kReplace, Company::kVersion, Company::Service{m_screen.ships.front().shipId});
+	return Send(Company::kReplace, Company::kVersion, Company::Service{ChosenShip(m_screen)->shipId});
 }
 
 
@@ -3008,8 +3095,7 @@ Receipt ClientModel::SetRefuel(bool enabled, std::string shipId)
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Company::kSetRefuel, Company::kVersion,
-	    Company::SetRefuel{
-	        shipId.empty() ? m_screen.ships.front().shipId : std::move(shipId), enabled});
+	    Company::SetRefuel{shipId.empty() ? ChosenShip(m_screen)->shipId : std::move(shipId), enabled});
 }
 
 
@@ -3020,7 +3106,7 @@ Receipt ClientModel::SetAutopilot(bool enabled, std::uint32_t leastMarginBps)
 	return Send(
 	    Policy::kSet, Policy::kVersion,
 	    Policy::Set{
-	        .shipId = m_screen.ships.front().shipId,
+	        .shipId = ChosenShip(m_screen)->shipId,
 	        .enabled = enabled,
 	        .contracts = true,
 	        .leastMarginBps = leastMarginBps});
@@ -3375,7 +3461,7 @@ Receipt ClientModel::DeliverPort(const std::string &venueId)
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Company::kDeliverPort, Company::kVersion,
-	    Company::DeliverPort{venueId, m_screen.ships.front().shipId});
+	    Company::DeliverPort{venueId, ChosenShip(m_screen)->shipId});
 }
 
 
@@ -3393,7 +3479,7 @@ Receipt ClientModel::Book(const std::string &venueId, bool priority)
 	return Send(
 	    Manifest::Travel::kBook, Manifest::Travel::kBookingVersion,
 	    Manifest::Travel::Book{
-	        m_screen.ships.front().shipId, venueId,
+	        ChosenShip(m_screen)->shipId, venueId,
 	        priority ? World::PriorityClass::Priority : World::PriorityClass::Standard, quote->revision,
 	        priority ? quote->priority : quote->standard});
 }
@@ -3405,7 +3491,7 @@ Receipt ClientModel::CancelBooking()
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Manifest::Travel::kCancelBooking, Manifest::Travel::kBookingVersion,
-	    Manifest::Travel::CancelBooking{m_screen.ships.front().shipId});
+	    Manifest::Travel::CancelBooking{ChosenShip(m_screen)->shipId});
 }
 
 
@@ -3425,7 +3511,7 @@ Receipt ClientModel::DeliverExtraction(const std::string &extractionId)
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Company::kDeliverExtraction, Company::kVersion,
-	    Company::DeliverExtraction{extractionId, m_screen.ships.front().shipId});
+	    Company::DeliverExtraction{extractionId, ChosenShip(m_screen)->shipId});
 }
 
 
@@ -3445,7 +3531,7 @@ Receipt ClientModel::DeliverColony(const std::string &colonyId)
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Company::kDeliverColony, Company::kVersion,
-	    Company::DeliverColony{colonyId, m_screen.ships.front().shipId});
+	    Company::DeliverColony{colonyId, ChosenShip(m_screen)->shipId});
 }
 
 
@@ -3458,13 +3544,13 @@ Receipt ClientModel::AbandonColony(const std::string &colonyId)
 Receipt ClientModel::FundExpedition(
     std::string jumpPoint, std::string targetSystemId, std::string targetJumpPoint)
 {
-	if (m_screen.companyId.empty() || m_screen.ships.empty() || m_screen.ships.front().dockedAt.empty())
+	if (m_screen.companyId.empty() || m_screen.ships.empty() || ChosenShip(m_screen)->dockedAt.empty())
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Company::kFundExpedition, Company::kVersion,
 	    Company::FundExpedition{
 	        m_screen.companyId,
-	        m_screen.ships.front().dockedAt,
+	        ChosenShip(m_screen)->dockedAt,
 	        std::move(jumpPoint),
 	        std::move(targetSystemId),
 	        std::move(targetJumpPoint),
@@ -3478,7 +3564,7 @@ Receipt ClientModel::DeliverExpedition(const std::string &expeditionId)
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Company::kDeliverExpedition, Company::kVersion,
-	    Company::DeliverExpedition{expeditionId, m_screen.ships.front().shipId});
+	    Company::DeliverExpedition{expeditionId, ChosenShip(m_screen)->shipId});
 }
 
 
@@ -3533,12 +3619,12 @@ Receipt ClientModel::PostFreight(
     std::string itemId, std::string destinationId, std::uint64_t totes, std::int64_t fee,
     std::uint32_t bidDays, std::uint32_t deliveryDays)
 {
-	if (m_screen.companyId.empty() || m_screen.ships.empty() || m_screen.ships.front().dockedAt.empty())
+	if (m_screen.companyId.empty() || m_screen.ships.empty() || ChosenShip(m_screen)->dockedAt.empty())
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Freight::kPost, Freight::kVersion,
 	    Freight::Post{
-	        m_screen.companyId, std::move(itemId), m_screen.ships.front().dockedAt,
+	        m_screen.companyId, std::move(itemId), ChosenShip(m_screen)->dockedAt,
 	        std::move(destinationId), totes, fee, bidDays, deliveryDays});
 }
 
@@ -3593,7 +3679,7 @@ std::string ClientModel::FreightShip(const std::string &freightId) const
 		return {};
 	if (!row->shipId.empty())
 		return row->shipId;
-	return m_screen.ships.empty() ? std::string{} : m_screen.ships.front().shipId;
+	return m_screen.ships.empty() ? std::string{} : ChosenShip(m_screen)->shipId;
 }
 
 
@@ -3625,7 +3711,7 @@ Receipt ClientModel::ExchangeTank()
 {
 	if (m_screen.ships.empty())
 		return Refuse(Result::UnknownTarget);
-	return Send(Company::kExchange, Company::kVersion, Company::Service{m_screen.ships.front().shipId});
+	return Send(Company::kExchange, Company::kVersion, Company::Service{ChosenShip(m_screen)->shipId});
 }
 
 
@@ -3665,15 +3751,14 @@ void ClientModel::SetFastForward(bool enabled)
 bool ClientModel::UnderWay() const
 {
 	if (m_pRemote != nullptr)
-		return std::ranges::any_of(m_screen.ships, &ShipRow::underWay);
-	if (m_screen.companyId.empty())
-		return false;
-	const entt::registry &registry = m_pWorld->Registry();
-	for (const auto &[entity, ship, journey] :
-	     registry.view<const World::Ship, const World::Journey>().each())
-		if (ship.companyId == m_screen.companyId && !journey.Ended())
-			return true;
-	return false;
+	{
+		const ShipRow *pShip = ChosenShip(m_screen);
+		return pShip != nullptr && pShip->underWay;
+	}
+	const entt::entity ship = ShipEntity();
+	const auto *pJourney =
+	    ship != entt::null ? m_pWorld->Registry().try_get<const World::Journey>(ship) : nullptr;
+	return pJourney != nullptr && !pJourney->Ended();
 }
 
 

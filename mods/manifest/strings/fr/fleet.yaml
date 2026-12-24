@@ -1,0 +1,54 @@
+version: 1
+# The fleet screen's words in French, over the base's English (strings/en/fleet.yaml).
+manifest:
+  nav:
+    fleet: 'Flotte <key action="shell.fleet"/>'
+  controls:
+    action:
+      fleet: "Flotte"
+  galaxy:
+    legend:
+      others: "Vos autres vaisseaux"
+  fleet:
+    title: "Flotte"
+    close: 'Fermer <key action="shell.fleet"/>'
+    ship: "Votre vaisseau :"
+    with: "Vous êtes avec ce vaisseau"
+    letsGo: "Vous tenez la barre de ce vaisseau. En choisir un autre la lâche : il garde sa place, ou les docks le posent s’il a demandé une aire."
+    hint: "Appuyez sur un vaisseau pour être avec lui : la barre, le marché, le voyage et tous les autres écrans sont alors les siens. Les autres poursuivent ce qu’ils font."
+    keys: "Au clavier, les flèches vont d’un vaisseau à l’autre, Entrée choisit, et Tab passe à ce côté."
+    pad: "À la manette, le stick gauche va d’un vaisseau à l’autre, A ou Croix choisit, les gâchettes hautes avancent et reculent, et B ou Rond ferme l’écran."
+
+    # Where a ship is, or is going.
+    docked: "Amarré à {{ship.placeId | name}}"
+    holding: "Dans l’espace, garde sa place"
+    underWay: "En route vers {{ship.placeId | name}}"
+    towed: "Remorqué vers {{ship.placeId | name}}"
+    there: "Arrivée le jour {{ship.endsDay}}, {{ship.endsMinutes | time}}"
+    leg: "Couloirs à franchir : {{ship.lanes}}. Cette étape finit le jour {{ship.endsDay}}, {{ship.endsMinutes | time}}"
+
+    # What it has and is bound by.
+    hold: "Soute"
+    reactionMass: "Masse de réaction"
+    pellets: "Pastilles de fusion"
+    air: "Air"
+    airDays: "{{ship.airDays | decimal(1)}} jours"
+    crewless: "Personne à bord"
+    bill: "À payer"
+    policy: "Commerce seul"
+    policyOn: "Oui"
+    policyOff: "Non"
+    booked: "Réservé à {{ship.bookedAt | name}}"
+    freight: "Fret vers {{load.destinationId | name}} : {{load.delivered}} caisses livrées sur {{load.totes}}"
+
+    # What of it needs the player.
+    needs:
+      air: "À court d’air"
+      fuel: "Peu de carburant"
+      bill: "Factures à payer"
+      idle: "Plein, sans rien à faire"
+
+    # The side: the ship the player is with.
+    screens: "Aller à ses écrans"
+    cargo: "À bord"
+    empty: "La soute est vide."

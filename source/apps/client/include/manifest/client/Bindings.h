@@ -29,6 +29,11 @@ inline constexpr std::string_view kGalaxyMapAction = "galaxy_map";
 
 Jettison::Input::ActionId DefineGalaxyMap(Jettison::Input::InputSystem &input);
 
+// And the one that opens and closes the fleet screen: O, or a gamepad's right stick pressed.
+inline constexpr std::string_view kFleetAction = "fleet";
+
+Jettison::Input::ActionId DefineFleet(Jettison::Input::InputSystem &input);
+
 // The table's columns, each one kind of device's inputs.
 enum class InputColumn : std::uint8_t
 {

@@ -74,7 +74,7 @@ struct MapLane
 	bool operator==(const MapLane &) const = default;
 };
 
-// The first ship's journey, while it is off its pad: where it goes and the gates it was to enter by,
+// A ship's journey, while it is off its pad: where it goes and the gates it was to enter by,
 // the first of them still before it, and its leg. Where it set out from is empty where the client did
 // not see it do so, as in a world loaded since.
 struct MapVoyage
@@ -88,6 +88,16 @@ struct MapVoyage
 	bool operator==(const MapVoyage &) const = default;
 };
 
+// One of the company's ships the player is not with: where it is docked, or was last, or its journey;
+// neither for one nowhere on the map.
+struct MapShip
+{
+	std::optional<glm::dvec2> at;
+	std::optional<MapVoyage> voyage;
+
+	bool operator==(const MapShip &) const = default;
+};
+
 struct GalaxyMap
 {
 	std::vector<MapSystem> systems;
@@ -96,23 +106,32 @@ struct GalaxyMap
 	// How far from its star a system's farthest planet is drawn.
 	double reach{0.0};
 
-	// Where the first ship is docked, or was last if it has left with nowhere to go; or its journey.
+	// Where the ship the player is with is docked, or was last if it has left with nowhere to go; or
+	// its journey; and their company's others.
 	std::optional<glm::dvec2> ship;
 	std::optional<MapVoyage> voyage;
+	std::vector<MapShip> others;
 
 	bool operator==(const GalaxyMap &) const = default;
 };
 
+// A ship, null for none, with the station it was last seen docked at.
+struct ShipSource
+{
+	const Query::ShipView *pShip{nullptr};
+	std::string_view lastDocked{};
+};
+
 // What the map is made from beside the content: the stations open, by ID; the expeditions, whose open
-// pairs it has; the gates' fares, by which a moongate pair hauled out is known; and the ship, with the
-// station it was last seen docked at.
+// pairs it has; the gates' fares, by which a moongate pair hauled out is known; and the ship the player
+// is with and their company's others.
 struct MapSources
 {
 	std::span<const std::string> open{};
 	std::span<const Query::ExpeditionView> expeditions{};
 	std::span<const World::GateFare> gates{};
-	const Query::ShipView *pShip{nullptr};
-	std::string_view lastDocked{};
+	ShipSource ship{};
+	std::span<const ShipSource> others{};
 };
 
 GalaxyMap MakeGalaxyMap(const Content::ContentSet &content, const MapSources &sources);
@@ -130,7 +149,7 @@ std::vector<glm::dvec2> LanePlaces(const MapLane &lane, double reach, double gap
 std::vector<glm::dvec2> WayOver(
     const GalaxyMap &map, std::span<const std::string> gates, std::string_view venueId, double gap);
 
-// The places the journey under way goes by, and how far along them the ship is drawn: the whole part
+// The places a journey under way goes by, and how far along them the ship is drawn: the whole part
 // the place it has passed, the rest its share of the way to the next. The leg gives that, not the
 // ship's position: at the start of its way across a system, half way over it or a lane, or at its end.
 struct MapCourse
@@ -139,6 +158,9 @@ struct MapCourse
 	double at{0.0};
 };
 
+MapCourse CourseOf(const GalaxyMap &map, const MapVoyage &voyage, double gap);
+
+// The journey of the ship the player is with; no places for one on none.
 MapCourse CourseOf(const GalaxyMap &map, double gap);
 
 // Where the ship is drawn on the places, the course's own or those a frame shows them at.

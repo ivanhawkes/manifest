@@ -10,6 +10,7 @@ manifest_add_module(client_model
 	HEADERS
 		include/manifest/client/Bindings.h
 		include/manifest/client/ClientModel.h
+		include/manifest/client/Fleet.h
 		include/manifest/client/GalaxyMap.h
 		include/manifest/client/HelmReadout.h
 		include/manifest/client/HelmSettings.h
@@ -23,6 +24,7 @@ manifest_add_module(client_model
 	SOURCES
 		src/Bindings.cpp
 		src/ClientModel.cpp
+		src/Fleet.cpp
 		src/GalaxyMap.cpp
 		src/HelmReadout.cpp
 		src/HelmSettings.cpp
@@ -37,6 +39,7 @@ manifest_add_module(client_model
 	TESTS
 		tests/BindingsTests.cpp
 		tests/ClientModelTests.cpp
+		tests/FleetTests.cpp
 		tests/GalaxyMapTests.cpp
 		tests/HudTests.cpp
 		tests/LeftScreenTests.cpp
@@ -70,7 +73,7 @@ endif()
 
 # The client's presentation on the shell: its screens over the model, a library so the screens check
 # loads them with no shell.
-add_library(manifest_client_game STATIC BuggyView.cpp BuggyView.h CabinScreens.cpp CabinScreens.h ClientGame.cpp ClientGame.h GalaxyPanel.cpp GalaxyPanel.h HelmView.cpp HelmView.h Names.cpp Names.h SceneParts.h
+add_library(manifest_client_game STATIC BuggyView.cpp BuggyView.h CabinScreens.cpp CabinScreens.h ClientGame.cpp ClientGame.h FleetPanel.cpp FleetPanel.h GalaxyPanel.cpp GalaxyPanel.h HelmView.cpp HelmView.h Names.cpp Names.h PadKeys.cpp PadKeys.h SceneParts.h
 	StationView.cpp StationView.h Thrusters.cpp Thrusters.h)
 target_include_directories(manifest_client_game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(manifest_client_game

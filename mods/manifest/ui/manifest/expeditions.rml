@@ -11,6 +11,7 @@
 	<div id="window" class="panel">
 		<div id="nav">
 			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-fleet" data-event-click="turnFleet">[[manifest.nav.fleet]]</button>
 			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
 			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
 			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
@@ -27,6 +28,7 @@
 			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
 		</div>
 		<h1>[[manifest.expeditions.title]]</h1>
+		<p class="ships" data-if="fleet.ships.size > 1">[[manifest.fleet.ship]] <span data-for="ship : fleet.ships"><button data-attr-id="'with-' + ship.shipId" data-class-selected="ship.chosen" data-class-warning="ship.needs.size > 0" data-event-click="chooseShip(ship.shipId)">{{ship.displayName}}<span data-if="ship.needs.size > 0"> !</span></button></span></p>
 		<p>[[manifest.expeditions.intro]]</p>
 		<p id="no-expeditions" data-if="screen.expeditions.size == 0">[[manifest.expeditions.none]]</p>
 		<table data-if="screen.expeditions.size > 0">

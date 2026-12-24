@@ -1,0 +1,437 @@
+#include "RemoteFixture.h"
+#include "TestHelpers.h"
+
+#include <algorithm>
+#include <chrono>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include <jettison/host/Session.h>
+#include <jettison/sim/Controller.h>
+#include <jettison/sim/SimWorld.h>
+#include <jettison/sim/Stepper.h>
+
+#include <manifest/client/ClientModel.h>
+#include <manifest/client/Fleet.h>
+#include <manifest/client/GalaxyMap.h>
+#include <manifest/host/Start.h>
+#include <manifest/world/State.h>
+
+using Manifest::Client::ChosenShip;
+using Manifest::Client::ClientModel;
+using Manifest::Client::FleetRow;
+using Manifest::Command::Receipt;
+using Manifest::Command::Result;
+using Manifest::Test::Served;
+using Manifest::World::Kind;
+
+namespace
+{
+constexpr const char *kHome = "VenueKaupangr";
+constexpr const char *kStarter = "HullLoneTraderStarter";
+using Needs = std::vector<std::string>;
+
+// Fixture state: a dry dock at home, and credits for a fleet.
+void Outfit(
+    entt::registry &registry, const Manifest::World::Identities &identities, const ClientModel &model)
+{
+	registry.get<Manifest::World::Systems>(identities.Require(Kind::Market, kHome)).fitted = {
+	    {"SkillYardDrydock", 1}, {"SkillYardOutfitting", 1}};
+	registry
+	    .get<Manifest::World::Account>(identities.Require(Kind::CompanyAccount, model.View().companyId))
+	    .balance = 1'000'000;
+}
+
+
+// The trading world played alone by a company of three ships docked at home.
+struct Fleet
+{
+	Fleet()
+	{
+		REQUIRE(Answer(model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+		Outfit(world.Registry(), services.identities, model);
+		model.Refresh();
+		model.ShowTreesOf(std::string{Manifest::Client::kStationTrees});
+		for (int bought = 0; bought < 2; ++bought)
+			REQUIRE(Answer(model.BuyShip(kStarter)) == Result::Succeeded);
+		for (const Manifest::Client::ShipRow &ship : model.View().ships)
+			ids.push_back(ship.shipId);
+		REQUIRE(ids.size() == 3);
+	}
+
+
+	Result Answer(const Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Receipt::Status::Queued);
+		world.Step();
+		model.Refresh();
+		REQUIRE(model.LastResult());
+		return *model.LastResult();
+	}
+
+
+	entt::entity Entity(const std::string &shipId) const
+	{
+		return services.identities.Require(Kind::Ship, shipId);
+	}
+
+
+	bool Helmed(const std::string &shipId) const
+	{
+		return world.Registry().all_of<Jettison::Sim::Helm>(Entity(shipId));
+	}
+
+
+	FleetRow Row(std::size_t at)
+	{
+		model.Refresh();
+		return model.Ships().ships.at(at);
+	}
+
+
+	std::unique_ptr<Jettison::Host::Session> pSession{
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"})};
+	Jettison::Sim::SimWorld &world{pSession->World()};
+	const Manifest::Host::Services services{Manifest::Host::HostedServices(*pSession)};
+	ClientModel model{world, services};
+	std::vector<std::string> ids;
+};
+} // namespace
+
+
+TEST_CASE(
+    "Every action and view is of the ship chosen, the first until one is and once it is gone (L66)")
+{
+	Fleet fleet;
+	ClientModel &model = fleet.model;
+	const auto chosen = [&model]
+	{
+		const Manifest::Client::ShipRow *pShip = ChosenShip(model.View());
+		return pShip != nullptr ? pShip->shipId : std::string{};
+	};
+	CHECK(chosen() == fleet.ids[0]);
+
+	// The first sent away, the market is still there for the second, and the journeys quoted are its.
+	model.WatchRoutes(true);
+	REQUIRE(fleet.Answer(model.Travel("VenueBreidablik")) == Result::Succeeded);
+	CHECK(model.UnderWay());
+	CHECK(model.View().goods.empty());
+	model.ChooseShip(fleet.ids[1]);
+	CHECK(chosen() == fleet.ids[1]);
+	CHECK_FALSE(model.UnderWay());
+	CHECK(model.View().venueId == kHome);
+	CHECK_FALSE(model.View().goods.empty());
+
+	// The old ship's quotes are not shown as this one's.
+	CHECK(model.View().routes.empty());
+	model.Refresh();
+	CHECK(model.Snapshot().tripsOf == fleet.ids[1]);
+	CHECK_FALSE(model.View().routes.empty());
+
+	// Loaded, travelled and serviced by the second alone.
+	const std::string item = model.View().goods.front().itemId;
+	auto &stock = fleet.world.Registry().get<Manifest::World::Stock>(
+	    fleet.services.identities.Require(Kind::Company, model.View().companyId));
+	stock.holdings = {{kHome, item, 2, 0}};
+	model.Refresh();
+	REQUIRE(fleet.Answer(model.Load(item)) == Result::Succeeded);
+	CHECK(model.Snapshot().companies.front().ships[0].cargo.empty());
+	CHECK(model.Snapshot().companies.front().ships[1].cargo.size() == 1);
+	REQUIRE(fleet.Answer(model.SetRefuel(true)) == Result::Succeeded);
+
+	// The skill trees' ship is the same choice.
+	model.WatchTrees(true);
+	model.ShowTreesOf(std::string{Manifest::Client::kShipTrees});
+	model.Refresh();
+	CHECK(model.Trees().subjectId == fleet.ids[1]);
+	model.ChooseTree(fleet.ids[2]);
+	CHECK(chosen() == fleet.ids[2]);
+	CHECK(model.Trees().subjectId == fleet.ids[2]);
+
+	// Every ship is on the galaxy's map, this one apart.
+	const Manifest::Client::GalaxyMap map = model.Map();
+	CHECK(map.ship);
+	REQUIRE(map.others.size() == 2);
+	REQUIRE(map.others[0].voyage);
+	CHECK(map.others[0].voyage->venueId == "VenueBreidablik");
+	CHECK(map.others[0].voyage->originId == kHome);
+	CHECK(map.others[1].at == map.ship);
+
+	// One the company has not is not chosen; and with the one chosen sold, it is the first again.
+	model.ChooseShip("ShipNone");
+	CHECK(chosen() == fleet.ids[2]);
+	REQUIRE(fleet.Answer(model.SellShip(fleet.ids[2])) == Result::Succeeded);
+	CHECK(chosen() == fleet.ids[0]);
+	CHECK(model.Map().others.size() == 1);
+
+	// A model made again, as a client started again is, is told before it knows its ships.
+	ClientModel next{fleet.world, fleet.services};
+	next.ChooseShip(fleet.ids[1]);
+	CHECK(next.ShipId() == fleet.ids[1]);
+	next.SetPrincipal("Ada");
+	REQUIRE(ChosenShip(next.View()) != nullptr);
+	CHECK(ChosenShip(next.View())->shipId == fleet.ids[1]);
+}
+
+
+TEST_CASE("Another ship chosen at the helm, the helm is left first and the ship goes on alone (L66)")
+{
+	Fleet fleet;
+	ClientModel &model = fleet.model;
+	REQUIRE(fleet.Answer(model.Helm(true)) == Result::Succeeded);
+	CHECK(model.AtHelm());
+	REQUIRE(fleet.Helmed(fleet.ids[0]));
+	REQUIRE(fleet.Answer(model.Undock()) == Result::Succeeded);
+
+	// The same ship again is no change.
+	model.ChooseShip(fleet.ids[0]);
+	fleet.world.Step();
+	model.Refresh();
+	CHECK(model.AtHelm());
+
+	model.ChooseShip(fleet.ids[1]);
+	CHECK_FALSE(model.AtHelm());
+	fleet.world.Step();
+	model.Refresh();
+	CHECK_FALSE(fleet.Helmed(fleet.ids[0]));
+	CHECK_FALSE(fleet.Helmed(fleet.ids[1]));
+	CHECK_FALSE(model.Readout().held);
+	CHECK(model.LastResult() == Result::Succeeded);
+	REQUIRE(fleet.Answer(model.Helm(true)) == Result::Succeeded);
+	CHECK(fleet.Helmed(fleet.ids[1]));
+	CHECK(model.Readout().reference == kHome);
+
+	// A helm asked for and not yet taken is left as soon as it is.
+	REQUIRE(fleet.Answer(model.Helm(false)) == Result::Succeeded);
+	(void)model.Helm(true);
+	model.ChooseShip(fleet.ids[2]);
+	fleet.world.Step();
+	model.Refresh();
+	for (const std::string &id : fleet.ids)
+		CHECK_FALSE(fleet.Helmed(id));
+
+	// The docks landing one keep it as the player goes to another.
+	model.ChooseShip(fleet.ids[0]);
+	REQUIRE(fleet.Answer(model.Helm(true)) == Result::Succeeded);
+	(void)model.AutoDock();
+	fleet.world.Step();
+	model.Refresh();
+	fleet.world.Step();
+	model.Refresh();
+	REQUIRE(model.AutoDocking());
+	model.ChooseShip(fleet.ids[1]);
+	CHECK_FALSE(model.AutoDocking());
+	for (int step = 0; step < 60 * 300 && fleet.Row(0).state != Manifest::Client::kDocked; ++step)
+		fleet.world.Step();
+	CHECK(fleet.Row(0).placeId == kHome);
+}
+
+
+TEST_CASE("The fleet's rows say where each ship is, what it is bound by and what it needs (L66)")
+{
+	namespace World = Manifest::World;
+	Fleet fleet;
+	ClientModel &model = fleet.model;
+	entt::registry &registry = fleet.world.Registry();
+	const FleetRow fresh = fleet.Row(1);
+	CHECK(fresh.state == Manifest::Client::kDocked);
+	CHECK(fresh.placeId == kHome);
+	CHECK(fresh.peopled);
+	CHECK(fresh.airDays > Manifest::Client::kLowOxygenDays);
+	CHECK(fresh.needs.empty());
+	CHECK(fleet.Row(0).chosen);
+	CHECK_FALSE(fresh.chosen);
+
+	// On its way, its time told once it cruises.
+	REQUIRE(fleet.Answer(model.Travel("VenueBreidablik")) == Result::Succeeded);
+	for (int step = 0; step < 60 * 600 && !fleet.Row(0).timed; ++step)
+		fleet.world.Step();
+	const FleetRow sent = fleet.Row(0);
+	CHECK(sent.state == Manifest::Client::kUnderWay);
+	CHECK(sent.placeId == "VenueBreidablik");
+	CHECK(sent.leg == "Cruising");
+	CHECK(sent.lanes == 0);
+	REQUIRE(sent.timed);
+	CHECK(sent.endsDay >= model.View().day);
+	CHECK(sent.endsMinutes < 24 * 60);
+	CHECK(sent.needs.empty());
+
+	// Fixture state: each thing that needs the player, alone and then together.
+	const entt::entity ship = fleet.Entity(fleet.ids[1]);
+	registry.get<World::Cargo>(ship).lots = {{"ItemCopper", fresh.hold}};
+	CHECK(fleet.Row(1).needs == Needs{"idle"});
+	registry.emplace_or_replace<World::Policy>(ship, World::Policy{.enabled = true});
+	CHECK(fleet.Row(1).policy);
+	CHECK(fleet.Row(1).needs.empty());
+	registry.remove<World::Policy>(ship);
+	registry.emplace_or_replace<World::Arrears>(
+	    ship, World::Arrears{.owed = 1'234, .since = fleet.world.Clock().Step()});
+	CHECK(fleet.Row(1).bill == 1'234);
+	CHECK(fleet.Row(1).needs == Needs{"bill", "idle"});
+	registry.get<World::Fuel>(ship).pellets = 0.0;
+	std::ranges::fill(registry.get<World::LifeSupport>(ship).tanks, 0.001);
+	const FleetRow short_ = fleet.Row(1);
+	CHECK(short_.pelletsPercent == 0);
+	CHECK(short_.airDays < 0.1);
+	CHECK(short_.needs == Needs{"air", "fuel", "bill", "idle"});
+
+	// Bound by a booking and by freight, which a full hold is waiting on.
+	const std::uint64_t soon = fleet.world.Clock().Step() + 10'000;
+	const entt::entity last = fleet.Entity(fleet.ids[2]);
+	registry.get<World::Cargo>(last).lots = {{"ItemCopper", fresh.hold}};
+	registry.emplace<World::Booking>(
+	    last, World::Booking{
+	              .venueId = "VenueVingolf",
+	              .companyId = model.View().companyId,
+	              .arriveBy = soon,
+	              .hours = 1});
+	registry.emplace<World::Freight>(
+	    fleet.services.identities.MustCreate(registry, Kind::Freight, "Freight1"),
+	    World::Freight{
+	        .companyId = model.View().companyId,
+	        .itemId = "ItemCopper",
+	        .originId = kHome,
+	        .destinationId = "VenueVingolf",
+	        .totes = 5,
+	        .state = World::TenderState::Awarded,
+	        .carrierId = model.View().companyId,
+	        .deliveryClose = soon,
+	        .shipId = fleet.ids[2],
+	        .delivered = 1});
+	const FleetRow bound = fleet.Row(2);
+	CHECK(bound.bookedAt == "VenueVingolf");
+	REQUIRE(bound.freight.size() == 1);
+	CHECK(bound.freight.front().destinationId == "VenueVingolf");
+	CHECK(bound.freight.front().totes == 5);
+	CHECK(bound.freight.front().delivered == 1);
+	CHECK(bound.needs.empty());
+}
+
+
+TEST_CASE(
+    "Over a server the pilot goes from ship to ship, sells the one chosen, and another trades (L66)")
+{
+	using namespace std::chrono_literals;
+	Served served{"trading"};
+	served.ProvisionPlayers();
+	const std::unique_ptr<Manifest::Remote::Client> pRemote = served.Dial(served.ada);
+	ClientModel model{
+	    *pRemote,
+	    {},
+	    [](std::string_view scenario)
+	    { return Manifest::Host::Validate({MANIFEST_MOD_DIRECTORY, {}, std::string{scenario}}); }};
+
+	// The server steps against the wall clock, and the client flies its prediction beside it.
+	auto due = std::chrono::steady_clock::now();
+	const auto stepDuration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+	    std::chrono::duration<double>{served.pSession->World().FixedStep()});
+	std::shared_ptr<Manifest::Client::Prediction> pShown;
+	std::optional<Jettison::Sim::Stepper> stepper;
+	const auto until = [&](const std::function<bool()> &done)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + 20s;
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+		{
+			served.pServer->Poll(0ms);
+			for (; std::chrono::steady_clock::now() >= due; due += stepDuration)
+				served.Step();
+			model.Refresh();
+			if (model.Predicting() != pShown)
+			{
+				stepper.reset();
+				pShown = model.Predicting();
+				if (pShown)
+					stepper.emplace(pShown->World(), [pStepped = pShown.get()] { pStepped->Step(); });
+			}
+			if (stepper)
+				(void)stepper->Advance(pShown->Seconds(stepper->Alpha()));
+			if (model.AtHelm())
+				(void)model.Pilot({});
+			std::this_thread::sleep_until(due);
+		}
+		return done();
+	};
+	const auto answered = [&](const Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Receipt::Status::Queued);
+		REQUIRE(until([&] { return !model.Waiting(); }));
+		return model.LastResult();
+	};
+	REQUIRE(until([&] { return !model.View().ships.empty(); }));
+	entt::registry &registry = served.pSession->World().Registry();
+	const Manifest::World::Identities &identities =
+	    Manifest::Host::HostedServices(*served.pSession).identities;
+	Outfit(registry, identities, model);
+	model.ShowTreesOf(std::string{Manifest::Client::kStationTrees});
+	for (std::size_t owned = 2; owned <= 3; ++owned)
+	{
+		REQUIRE(answered(model.BuyShip(kStarter)) == Result::Succeeded);
+		REQUIRE(until([&] { return model.View().ships.size() == owned; }));
+	}
+	std::vector<std::string> ids;
+	for (const Manifest::Client::ShipRow &ship : model.View().ships)
+		ids.push_back(ship.shipId);
+	const auto helmed = [&](const std::string &id)
+	{ return registry.all_of<Jettison::Sim::Helm>(identities.Require(Kind::Ship, id)); };
+
+	// The third trades by its policy from here on.
+	model.ChooseShip(ids[2]);
+	REQUIRE(answered(model.SetAutopilot(true)) == Result::Succeeded);
+	model.ChooseShip(ids[0]);
+
+	// The first undocked and flown, then the second chosen at its helm: the first is let go of, and its
+	// Flights still on the way are not taken for the second's.
+	REQUIRE(answered(model.Helm(true)) == Result::Succeeded);
+	REQUIRE(until([&] { return model.AtHelm() && model.Predicted() != nullptr; }));
+	REQUIRE(answered(model.Undock()) == Result::Succeeded);
+	REQUIRE(until([&] { return ChosenShip(model.View())->dockedAt.empty(); }));
+	model.ChooseShip(ids[1]);
+	CHECK_FALSE(model.AtHelm());
+	CHECK(model.Predicted() == nullptr);
+	bool flown = false;
+	REQUIRE(until(
+	    [&]
+	    {
+		    flown = flown || model.AtHelm();
+		    return !helmed(ids[0]);
+	    }));
+	CHECK_FALSE(flown);
+
+	// Taken at once, the second is predicted, and it is the second.
+	REQUIRE(answered(model.Helm(true)) == Result::Succeeded);
+	REQUIRE(until([&] { return model.AtHelm() && model.Predicted() != nullptr; }));
+	CHECK(model.Predicted()->Newest().ship.shipId == ids[1]);
+	CHECK(helmed(ids[1]));
+	CHECK_FALSE(helmed(ids[0]));
+
+	// A journey quoted is the chosen ship's: docked at home, where the first no longer is.
+	model.WatchRoutes(true);
+	REQUIRE(until([&] { return model.Snapshot().tripsOf == ids[1] && !model.View().routes.empty(); }));
+
+	// Sold from under its pilot, the first is chosen again and can be flown.
+	REQUIRE(answered(model.SellShip(ids[1])) == Result::Succeeded);
+	REQUIRE(until([&] { return model.View().ships.size() == 2; }));
+	CHECK(ChosenShip(model.View())->shipId == ids[0]);
+	CHECK(ChosenShip(model.View())->dockedAt.empty());
+	REQUIRE(until([&] { return !model.AtHelm() && model.Predicted() == nullptr; }));
+	REQUIRE(answered(model.Helm(true)) == Result::Succeeded);
+	REQUIRE(until([&] { return model.AtHelm() && model.Predicted() != nullptr; }));
+	CHECK(model.Predicted()->Newest().ship.shipId == ids[0]);
+
+	// Meanwhile the third has bought, or set out, by itself.
+	const auto trading = [&]
+	{
+		const Manifest::Client::FleetScreen fleet = model.Ships();
+		const FleetRow &third = fleet.ships.back();
+		REQUIRE(third.shipId == ids[2]);
+		return third.policy && (third.aboard > 0 || third.state != Manifest::Client::kDocked);
+	};
+	CHECK(until(trading));
+}

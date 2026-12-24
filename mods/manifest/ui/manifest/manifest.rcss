@@ -449,6 +449,16 @@ td.trading {
 	color: #11111b;            /* OnPrimary, crust */
 }
 
+/* The choice of ship on the screens that are of one. */
+.ships button {
+	margin-bottom: 4dp;
+}
+
+.ships button.selected {
+	background-color: #89b4fa; /* Primary, blue */
+	color: #11111b;            /* OnPrimary, crust */
+}
+
 /* The travel screen's planets, one of another star system edged: a trip there is a long one. */
 .routes {
 	margin-top: 10dp;

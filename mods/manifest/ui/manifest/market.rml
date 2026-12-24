@@ -16,6 +16,7 @@
 	<div id="window" class="panel wide">
 		<div id="nav">
 			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-fleet" data-event-click="turnFleet">[[manifest.nav.fleet]]</button>
 			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
 			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
 			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
@@ -32,6 +33,7 @@
 			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
 		</div>
 		<h1>[[manifest.market.title]]</h1>
+		<p class="ships" data-if="fleet.ships.size > 1">[[manifest.fleet.ship]] <span data-for="ship : fleet.ships"><button data-attr-id="'with-' + ship.shipId" data-class-selected="ship.chosen" data-class-warning="ship.needs.size > 0" data-event-click="chooseShip(ship.shipId)">{{ship.displayName}}<span data-if="ship.needs.size > 0"> !</span></button></span></p>
 		<div id="tabs">
 			<button id="tab-goods" data-class-selected="marketTab == 'goods'" data-event-click="showTab('goods')">[[manifest.market.goods]]</button>
 			<button id="tab-tenders" data-class-selected="marketTab == 'tenders'" data-event-click="showTab('tenders')">[[manifest.market.tenders]] <span data-if="screen.tenders.size > 0">({{screen.tenders.size}})</span></button>

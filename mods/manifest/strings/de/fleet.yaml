@@ -1,0 +1,54 @@
+version: 1
+# The fleet screen's words in German, over the base's English (strings/en/fleet.yaml).
+manifest:
+  nav:
+    fleet: 'Flotte <key action="shell.fleet"/>'
+  controls:
+    action:
+      fleet: "Flotte"
+  galaxy:
+    legend:
+      others: "Deine anderen Schiffe"
+  fleet:
+    title: "Flotte"
+    close: 'Schließen <key action="shell.fleet"/>'
+    ship: "Dein Schiff:"
+    with: "Du bist bei diesem Schiff"
+    letsGo: "Du hältst das Steuer dieses Schiffs. Wählst du ein anderes, lässt du es los: Es hält seine Position, oder die Docks landen es, wenn es eine Landeplattform angefragt hat."
+    hint: "Wähle ein Schiff, um bei ihm zu sein: Steuer, Markt, Reisen und alle anderen Bildschirme gelten dann für dieses Schiff. Die anderen machen weiter, womit sie beschäftigt sind."
+    keys: "Auf der Tastatur gehen die Pfeiltasten von Schiff zu Schiff, die Eingabetaste wählt, und die Tabulatortaste führt auf diese Seite."
+    pad: "Auf dem Gamepad geht der linke Stick von Schiff zu Schiff, A oder Kreuz wählt, die Schultertasten führen vor und zurück, und B oder Kreis schließt den Bildschirm."
+
+    # Where a ship is, or is going.
+    docked: "Angedockt an {{ship.placeId | name}}"
+    holding: "Im Raum, hält seine Position"
+    underWay: "Unterwegs nach {{ship.placeId | name}}"
+    towed: "Wird nach {{ship.placeId | name}} geschleppt"
+    there: "Ankunft an Tag {{ship.endsDay}}, {{ship.endsMinutes | time}}"
+    leg: "Noch zu durchfliegende Routen: {{ship.lanes}}. Dieser Abschnitt endet an Tag {{ship.endsDay}}, {{ship.endsMinutes | time}}"
+
+    # What it has and is bound by.
+    hold: "Laderaum"
+    reactionMass: "Stützmasse"
+    pellets: "Fusionspellets"
+    air: "Luft"
+    airDays: "{{ship.airDays | decimal(1)}} Tage"
+    crewless: "Niemand an Bord"
+    bill: "Zu bezahlen"
+    policy: "Handelt allein"
+    policyOn: "Ja"
+    policyOff: "Nein"
+    booked: "Gebucht bei {{ship.bookedAt | name}}"
+    freight: "Fracht nach {{load.destinationId | name}}: {{load.delivered}} von {{load.totes}} Kisten geliefert"
+
+    # What of it needs the player.
+    needs:
+      air: "Zu wenig Luft"
+      fuel: "Wenig Treibstoff"
+      bill: "Offene Rechnungen"
+      idle: "Voll beladen und ohne Aufgabe"
+
+    # The side: the ship the player is with.
+    screens: "Zu den Bildschirmen des Schiffs"
+    cargo: "An Bord"
+    empty: "Der Laderaum ist leer."

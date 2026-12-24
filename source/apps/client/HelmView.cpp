@@ -424,7 +424,8 @@ void HelmView::ShowStation(Scene::Scene &shown, const entt::registry &world, con
 		else if (Dock::IsDocked(world, shownShip.sim, m_station))
 			held(world.get<Dock::Berth>(world.get<Dock::Docking>(shownShip.sim).berth).number - 1);
 	};
-	hold(model.View().ships.empty() ? std::string{} : model.View().ships.front().shipId, m_flown);
+	const ShipRow *pFlown = ChosenShip(model.View());
+	hold(pFlown != nullptr ? pFlown->shipId : std::string{}, m_flown);
 	for (const auto &[id, nearby] : m_nearby)
 		hold(id, nearby);
 }
