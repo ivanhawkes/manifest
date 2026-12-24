@@ -699,6 +699,7 @@ manifest:
     routeIntro: "Des étapes qu’il parcourt en boucle quand il commerce seul, à la place des échanges qu’il choisirait. Il achète au plus {{screen.stopSharePercent}} % de ce qu’une station offre à votre prix, attend à chaque quai et ne répond à aucun appel d’offres. Il passe une étape où rien n’est à votre prix, et après un tour entier sans échange, il attend un jour."
     noStops: "Aucune route : il choisit ses échanges."
     tooFew: "Une route demande au moins deux étapes, dans deux stations différentes."
+    soldUnderCost: "{{itemId | name}} : vente possible sous votre prix d’achat."
     buys: "Acheter"
     sells: "Vendre"
     upTo: "jusqu’à {{stop.totes | thousands}} caisses"

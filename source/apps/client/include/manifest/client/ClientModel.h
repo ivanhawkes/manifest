@@ -148,6 +148,9 @@ struct ShipRow
 	std::vector<StopRow> stops;
 	std::string heldBy;
 
+	// The goods that route may sell at no more than it pays for them, by its stops' limits.
+	std::vector<std::string> soldUnderCost;
+
 	bool operator==(const ShipRow &) const = default;
 };
 
@@ -1319,7 +1322,7 @@ class ClientModel
 
 	// A ship's standing route changed on the screen alone, until ApplyAutopilot sends it: a stop added
 	// at its end, at another station than the last and selling what that bought, or taken away; a
-	// stop's station (`venue`) or good (`item`) chosen, its price then the one reported there; and its
+	// stop's station (`venue`) or good (`item`) chosen, its price then PriceOffered's; and its
 	// totes or its price moved by steps, a tote or a percent each, or its `side` turned over.
 	void AddStop(const std::string &shipId);
 
@@ -1580,6 +1583,11 @@ class ClientModel
 	// The best ask, or for a sale the best bid, for the stop's good at its station by the player's
 	// report, a credit with none.
 	std::int64_t PriceReported(const World::RouteStop &stop) const;
+
+	// The price a stop is first given: the one reported, but for a sale of a good the route buys no
+	// less than a step over the most it pays.
+	std::int64_t PriceOffered(
+	    const std::vector<World::RouteStop> &stops, const World::RouteStop &stop) const;
 
 	// Where and of what the stops of a route may be.
 	void MakeStopChoices();

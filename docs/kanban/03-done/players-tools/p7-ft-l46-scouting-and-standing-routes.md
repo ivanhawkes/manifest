@@ -26,6 +26,8 @@ round, in the world, the save, the snapshot, the console and the client in four 
   nearest market with no report, or an old one, if the way there and back is safe and cheap.
 - **What a ship is held by** is said on the autopilot screen, for a route and for a policy with none.
 - **The client:** both on the autopilot screen for the ship chosen, and the fleet screen's card says which a ship is on.
+  A route that may sell a good for no more than it pays is warned of there, not refused, and a sale is first offered over what
+  the route pays (2026-12-24).
 
 **Settled**, as [D-217](../../../decision-ledger.md#d-217):
 

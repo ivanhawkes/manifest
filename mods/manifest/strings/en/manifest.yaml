@@ -700,6 +700,7 @@ manifest:
     routeIntro: "Stops it flies to round and round while it trades on its own, in place of trades it chooses. It buys at most {{screen.stopSharePercent}}% of what a station offers at your price, waits at each dock, and takes no tenders. It passes a stop with nothing at your price, and after a whole round of those it waits a day."
     noStops: "No route: it chooses its own trades."
     tooFew: "A route needs at least two stops, at two different stations."
+    soldUnderCost: "{{itemId | name}} may be sold for less than you paid."
     buys: "Buy"
     sells: "Sell"
     upTo: "up to {{stop.totes | thousands}} totes"

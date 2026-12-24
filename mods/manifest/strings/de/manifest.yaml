@@ -699,6 +699,7 @@ manifest:
     routeIntro: "Halte, die es reihum anfliegt, wenn es allein handelt, statt sich Geschäfte zu suchen. Es kauft höchstens {{screen.stopSharePercent}} % dessen, was eine Station zu deinem Preis anbietet, wartet an jedem Dock und bietet auf keine Ausschreibung. Einen Halt, an dem es zu deinem Preis nichts gibt, lässt es aus. Nach einer ganzen Runde ohne Handel wartet es einen Tag."
     noStops: "Keine Route: Es sucht sich seine Geschäfte selbst."
     tooFew: "Eine Route braucht mindestens zwei Halte an zwei verschiedenen Stationen."
+    soldUnderCost: "{{itemId | name}}: Verkauf womöglich unter deinem Einkaufspreis."
     buys: "Kaufen"
     sells: "Verkaufen"
     upTo: "bis zu {{stop.totes | thousands}} Kisten"

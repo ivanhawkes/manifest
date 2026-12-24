@@ -314,6 +314,63 @@ TEST_CASE("A ship's standing route is edited as a draft and sent with its policy
 }
 
 
+TEST_CASE(
+    "A standing route that may sell a good for no more than it cost is warned of, not refused (L46)")
+{
+	namespace World = Manifest::World;
+	Fleet fleet;
+	ClientModel &model = fleet.model;
+	const std::string &shipId = fleet.ids[1];
+	const auto row = [&]() -> const Manifest::Client::ShipRow &
+	{
+		model.Refresh();
+		return *std::ranges::find(model.View().ships, shipId, &Manifest::Client::ShipRow::shipId);
+	};
+	const std::vector<std::string> furs{"ItemFurs"};
+	row();
+
+	// A sale is offered over what the route pays, wherever and whenever it is made one.
+	model.AddStop(shipId);
+	model.AdjustStop(shipId, 0, "price", 100'000);
+	model.AddStop(shipId);
+	CHECK(row().stops[1].price > row().stops[0].price);
+	CHECK(row().soldUnderCost.empty());
+	model.ChooseStop(shipId, 0, "item", "ItemFurs");
+	model.AdjustStop(shipId, 0, "price", 1'000);
+	CHECK(row().soldUnderCost.empty());
+	model.ChooseStop(shipId, 1, "item", "ItemFurs");
+	const double paid = row().stops[0].price;
+	CHECK(row().stops[1].price == doctest::Approx(paid * 1.01).epsilon(0.001));
+	model.ChooseStop(shipId, 1, "venue", "VenueBreidablik");
+	CHECK(row().stops[1].price > paid);
+	model.AdjustStop(shipId, 1, "side", 1);
+	CHECK(row().soldUnderCost.empty());
+	model.AdjustStop(shipId, 1, "side", 1);
+	CHECK(row().stops[1].price > paid);
+	CHECK(row().soldUnderCost.empty());
+
+	// At what it cost or under, it is named once, whichever stop is the cheapest.
+	model.AdjustStop(shipId, 1, "price", -1);
+	CHECK(row().stops[1].price == doctest::Approx(paid).epsilon(0.001));
+	CHECK(row().soldUnderCost == furs);
+	model.AddStop(shipId);
+	model.AdjustStop(shipId, 2, "side", 1);
+	model.ChooseStop(shipId, 2, "item", "ItemFurs");
+	model.AdjustStop(shipId, 2, "price", -50);
+	CHECK(row().soldUnderCost == furs);
+	model.AdjustStop(shipId, 1, "price", 50);
+	CHECK(row().soldUnderCost == furs);
+
+	// It is set all the same, and the route flown is warned of as the draft was.
+	CHECK(fleet.Answer(model.ApplyAutopilot(shipId)) == Result::Succeeded);
+	CHECK_FALSE(row().edited);
+	CHECK(row().stops.size() == 3);
+	CHECK(row().soldUnderCost == furs);
+	model.DropStop(shipId, 0);
+	CHECK(row().soldUnderCost.empty());
+}
+
+
 TEST_CASE("The fleet's rows say where each ship is, what it is bound by and what it needs (L66)")
 {
 	namespace World = Manifest::World;

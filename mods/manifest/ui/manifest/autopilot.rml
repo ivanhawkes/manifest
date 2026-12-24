@@ -97,6 +97,7 @@
 				</p>
 			</div>
 			<p class="warning" data-attr-id="'too-few-' + i" data-if="ship.stops.size == 1">[[manifest.autopilot.tooFew]]</p>
+			<p class="warning" data-for="itemId, g : ship.soldUnderCost" data-attr-id="'under-cost-' + i + '-' + g">[[manifest.autopilot.soldUnderCost]]</p>
 			<p><button data-attr-id="'stop-add-' + i" data-if="ship.stops.size &lt; screen.mostStops" data-event-click="addStop(ship.shipId)">[[manifest.autopilot.addStop]]</button></p>
 			<p>
 				<button data-attr-id="'apply-' + i" data-if="ship.edited" data-event-click="apply(ship.shipId)">[[manifest.autopilot.apply]]</button>

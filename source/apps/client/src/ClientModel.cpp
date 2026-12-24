@@ -156,6 +156,36 @@ double Price(std::int64_t raw)
 }
 
 
+// What a press moves a stop's price by: a percent of it, in whole cents, at least one.
+std::int64_t PriceStep(std::int64_t price)
+{
+	return std::max(kCentRaw, price / kFullPercent / kCentRaw * kCentRaw);
+}
+
+
+// The most the stops may pay for the good, 0 where none buys it.
+std::int64_t MostPaid(const std::vector<World::RouteStop> &stops, const std::string &itemId)
+{
+	std::int64_t most = 0;
+	for (const World::RouteStop &stop : stops)
+		if (stop.side == World::Side::Buy && stop.itemId == itemId)
+			most = std::max(most, stop.price);
+	return most;
+}
+
+
+// Each good a stop may sell at no more than another pays for it, which its fees make a loss.
+std::vector<std::string> SoldUnderCost(const std::vector<World::RouteStop> &stops)
+{
+	std::vector<std::string> goods;
+	for (const World::RouteStop &stop : stops)
+		if (stop.side == World::Side::Sell && stop.price <= MostPaid(stops, stop.itemId) &&
+		    std::ranges::find(goods, stop.itemId) == goods.end())
+			goods.push_back(stop.itemId);
+	return goods;
+}
+
+
 std::int64_t Whole(double value)
 {
 	return std::llround(value);
@@ -363,6 +393,7 @@ void RegisterTypes()
 		    .Field<&ShipRow::scouting>("scouting", kSaved)
 		    .Field<&ShipRow::edited>("edited", kSaved)
 		    .Field<&ShipRow::stops>("stops", kSaved)
+		    .Field<&ShipRow::soldUnderCost>("soldUnderCost", kSaved)
 		    .Field<&ShipRow::heldBy>("heldBy", kSaved);
 		RegisterType<ClampReading>("Manifest.Client.ClampReading")
 		    .Field<&ClampReading::value>("value", kSaved)
@@ -1620,6 +1651,7 @@ void ClientModel::MakeScreen()
 				row.edited = true;
 			}
 		}
+		row.soldUnderCost = SoldUnderCost(stops);
 		for (std::size_t at = 0; at < stops.size(); ++at)
 			row.stops.push_back(
 			    {stops[at].venueId, stops[at].itemId, stops[at].side == World::Side::Buy,
@@ -2377,6 +2409,8 @@ void ClientModel::SortLists()
 	sort(screen.loose, &LooseRow::venueId);
 	sort(screen.regions, &RegionRow::regionId);
 	std::ranges::stable_partition(screen.regions, &RegionRow::governed);
+	for (ShipRow &ship : screen.ships)
+		sort(ship.soldUnderCost, std::identity{});
 	sort(screen.venues, &VenueRow::venueId);
 	for (VenueRow &venue : screen.venues)
 		sort(venue.denied, std::identity{});
@@ -3401,6 +3435,17 @@ std::int64_t ClientModel::PriceReported(const World::RouteStop &stop) const
 }
 
 
+std::int64_t ClientModel::PriceOffered(
+    const std::vector<World::RouteStop> &stops, const World::RouteStop &stop) const
+{
+	const std::int64_t reported = PriceReported(stop);
+	if (stop.side == World::Side::Buy)
+		return reported;
+	const std::int64_t cost = MostPaid(stops, stop.itemId);
+	return std::max(reported, std::min(cost + PriceStep(cost), kMostStopPrice));
+}
+
+
 void ClientModel::AddStop(const std::string &shipId)
 {
 	const std::vector<std::string> &venues = m_screen.stopVenues;
@@ -3423,7 +3468,7 @@ void ClientModel::AddStop(const std::string &shipId)
 	stop.venueId = pStops->empty() && !m_screen.venueId.empty() ? m_screen.venueId
 	               : elsewhere != venues.end()                  ? *elsewhere
 	                                                            : last;
-	stop.price = PriceReported(stop);
+	stop.price = PriceOffered(*pStops, stop);
 	pStops->push_back(std::move(stop));
 }
 
@@ -3451,7 +3496,7 @@ void ClientModel::ChooseStop(
 		return;
 	World::RouteStop &stop = (*pStops)[at];
 	(what == "venue" ? stop.venueId : stop.itemId) = id;
-	stop.price = PriceReported(stop);
+	stop.price = PriceOffered(*pStops, stop);
 }
 
 
@@ -3467,17 +3512,14 @@ void ClientModel::AdjustStop(
 		const bool buys = stop.side == World::Side::Sell;
 		stop.side = buys ? World::Side::Buy : World::Side::Sell;
 		stop.totes = buys ? kNewStopTotes : 0;
-		stop.price = PriceReported(stop);
+		stop.price = PriceOffered(*pStops, stop);
 	}
 	else if (what == "totes" && stop.side == World::Side::Buy)
 		stop.totes = static_cast<std::uint64_t>(std::clamp<std::int64_t>(
 		    static_cast<std::int64_t>(stop.totes) + steps, 1,
 		    static_cast<std::int64_t>(Core::kMaxWarehouseTotes)));
 	else if (what == "price")
-	{
-		const std::int64_t step = std::max(kCentRaw, stop.price / kFullPercent / kCentRaw * kCentRaw);
-		stop.price = std::clamp(stop.price + steps * step, kCentRaw, kMostStopPrice);
-	}
+		stop.price = std::clamp(stop.price + steps * PriceStep(stop.price), kCentRaw, kMostStopPrice);
 }
 
 

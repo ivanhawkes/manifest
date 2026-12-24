@@ -2418,9 +2418,20 @@ TEST_CASE("A standing route is made on the autopilot screen, and lists drawn aga
 		REQUIRE(game.Press(pButton));
 	redraw();
 	CHECK(ui.ElementText(game.Document(ClientGame::kAutopilot), "stop-totes-0-0") == "up to 21 totes");
+
+	// A good it may sell for less than it cost is named, before the route is set and after.
+	game.Model()->AdjustStop(game.Model()->View().ships.at(0).shipId, 1, "price", -90);
+	redraw();
+	const auto warned = [&]
+	{
+		return ui.ElementText(game.Document(ClientGame::kAutopilot), "under-cost-0-0") ==
+		       "Furs may be sold for less than you paid.";
+	};
+	CHECK(warned());
 	REQUIRE(game.Press("apply-0"));
 	session->World().Step();
 	redraw();
+	CHECK(warned());
 	const Manifest::Query::ShipView &routed = game.Model()->Snapshot().companies.at(0).ships.at(0);
 	REQUIRE(routed.route);
 	REQUIRE(routed.route->stops.size() == 2);
