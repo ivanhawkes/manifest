@@ -36,9 +36,9 @@ build.
 ```mermaid
 flowchart LR
     src["data/*.yaml<br/>(authored)"] -->|"data/build.sh<br/>(manifest_data)"| defs["definitions/<br/>one record per file"]
-    defs --> mod["mods/manifest/<br/>mod.yaml, defs/ (definitions,<br/>scenarios), scene, ui, strings, cameras, looks (manifest_mod)"]
+    defs --> mod["mods/manifest/<br/>mod.yaml, defs/ (definitions,<br/>scenarios), scene, ui, strings, cameras, looks, filters (manifest_mod)"]
     scen["data/scenarios/*.yaml"] --> mod
-    ui["mods/manifest/scene, ui, strings, cameras, looks<br/>(the graphical client's)"] --> mod
+    ui["mods/manifest/scene, ui, strings, cameras, looks, filters<br/>(the graphical client's, and the word filter)"] --> mod
     mod -->|"manifest-validate,<br/>each scenario"| vmod["manifest_validate_mod"]
     mod -->|"jettison_add_pack"| pack["manifest.pack<br/>(manifest_pack)"]
     pack -->|"manifest-validate,<br/>compare manifests"| vpack["manifest_validate_pack"]
@@ -606,6 +606,7 @@ ages and lists were settled in [D-058](decision-ledger.md#d-058) to
 | The record types, their registration, `RegistryName`, `LoadDefinitions` | `source/game/content/include/manifest/content/Definitions.h`, `src/Definitions.cpp` |
 | The checks and the content set | `source/game/content/include/manifest/content/Content.h`, `src/Content.cpp` |
 | The content identity | `source/game/content/include/manifest/content/ContentIdentity.h`, `src/ContentIdentity.cpp` |
+| The [word filter](companies.md#the-word-filter), which is no definition | `source/game/content/include/manifest/content/NameFilter.h`, `src/NameFilter.cpp`, `mods/manifest/filters/names.yaml` |
 | Ages, categories, items, skills, totes | `source/game/config/include/manifest/config/SimulationConfig.h` |
 | Name pools | `source/game/config/include/manifest/config/NamePools.h` |
 | The authored data and its build | `data/`, `data/build.sh`, `mods/manifest/mod.yaml`, the targets in `CMakeLists.txt` |

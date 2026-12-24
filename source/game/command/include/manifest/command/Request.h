@@ -94,6 +94,10 @@ enum class Result
 	// A ship sold with cargo aboard, or with a debt, a booking, a freight contract or an insurance
 	// claim of its own still open (D-208).
 	Encumbered,
+	// A company's or a ship's name a server's word filter does not allow, told at admission; and a ship
+	// renamed by its company once an administrator has named it (D-213).
+	NameNotAllowed,
+	NameLocked,
 
 	// Not a result: the number of them, which its registration and the ledger's test are held to.
 	Count

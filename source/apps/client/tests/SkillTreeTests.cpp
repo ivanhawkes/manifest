@@ -498,6 +498,7 @@ TEST_CASE("A dry dock's window sells ships and buys them back, refusing what the
 	CHECK(dock().hulls.front().refusals.empty());
 	CHECK_FALSE(dock().hulls.front().buyable);
 	CHECK(answer(model.BuyShip("HullLoneTraderStarter")) == Result::InsufficientFunds);
+	CHECK(dock().newName.empty());
 	REQUIRE(dock().ships.size() == 1);
 	CHECK(dock().ships.front().refusals == Refusals{"last"});
 	CHECK(dock().ships.front().displayName == "Kestrel");
@@ -511,9 +512,11 @@ TEST_CASE("A dry dock's window sells ships and buys them back, refusing what the
 	registry.get<Manifest::World::Fees>(entity(Kind::Market, kHome)).shipShareBps = 1'000;
 	CHECK(dock().hulls.front().price == 54'000);
 	CHECK(dock().hulls.front().buyable);
-	REQUIRE(answer(model.BuyShip("HullLoneTraderStarter")) == Result::Succeeded);
+	CHECK(dock().newName == model.View().companyName + " 2");
+	REQUIRE(answer(model.BuyShip("HullLoneTraderStarter", "Skylark")) == Result::Succeeded);
 	CHECK(credits == 5'990);
 	REQUIRE(dock().ships.size() == 2);
+	CHECK(dock().ships.back().displayName == "Skylark");
 	CHECK(dock().ships.front().sellable);
 
 	// Each thing the ship may hold, shown and refused.

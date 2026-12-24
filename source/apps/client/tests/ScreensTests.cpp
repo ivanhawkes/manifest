@@ -3007,8 +3007,52 @@ TEST_CASE("The stations' window says what a station has, and its operator sets t
 	CHECK_FALSE(game.Press("buy-ship-1"));
 	CHECK(text("own-ship-0").find("last ship") != std::string::npos);
 	CHECK_FALSE(game.Press("sell-ship-0"));
+
+	// Named as the field has it, the company's next name until the player types another; and the one
+	// they had is named anew on the company's screen, until an administrator names it.
+	CHECK(Shown(ui, "new-ship-name") == game.Model()->View().companyName + " 2");
+	Type(ui, "new-ship-name", "Sh1t");
+	CHECK(press("buy-ship-0").find("not allowed") != std::string::npos);
+	CHECK(credits == 100'000);
+	CHECK(Shown(ui, "new-ship-name") == "Sh1t");
+	Type(ui, "new-ship-name", "Skylark");
 	CHECK(press("buy-ship-0") == "Done.");
 	CHECK(credits == 49'000);
+	game.Show("company");
+	frame();
+	const auto company = [&](std::string_view element)
+	{ return ui.ElementText(game.Document("company"), element); };
+	const auto pressed = [&](const char *pButton)
+	{
+		press(pButton);
+		return company("status");
+	};
+	CHECK(company("ship-1") == "Skylark");
+	CHECK_FALSE(game.Press("ship-name-set"));
+	press("rename-1");
+	CHECK(Shown(ui, "ship-name") == "Skylark");
+	press("ship-name-keep");
+	CHECK_FALSE(game.Press("ship-name-set"));
+	press("rename-1");
+	Type(ui, "ship-name", "D1ck");
+	CHECK(pressed("ship-name-set").find("not allowed") != std::string::npos);
+	Type(ui, "ship-name", "Teal");
+	CHECK(pressed("ship-name-set") == "Done.");
+	CHECK(company("ship-1") == "Teal");
+	CHECK_FALSE(game.Press("ship-name-set"));
+
+	// Fixture state: an administrator's name given as the player types theirs.
+	press("rename-1");
+	auto &ship = registry.get<Manifest::World::Ship>(
+	    entity(Manifest::World::Kind::Ship, game.Model()->View().ships.back().shipId));
+	ship.displayName = "Swan";
+	ship.nameLocked = true;
+	CHECK(pressed("ship-name-set").find("only an administrator can rename it") != std::string::npos);
+	CHECK_FALSE(game.Press("rename-1"));
+	CHECK_FALSE(game.Press("ship-name-set"));
+	CHECK(company("name-locked-1").find("Swan") != std::string::npos);
+	game.Show(ClientGame::kTrees);
+	frame();
 	CHECK_FALSE(game.Press("sell-now-1"));
 	press("sell-ship-1");
 	press("keep-ship-1");

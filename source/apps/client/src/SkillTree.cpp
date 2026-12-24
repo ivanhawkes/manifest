@@ -547,6 +547,12 @@ void ShowYard(
 		refuse(row, !Content::PadFits(content, venueId, hullId), "pads");
 		row.buyable = row.refusals.empty() && row.shortOf == 0;
 	}
+	if (std::ranges::any_of(detail.hulls, &HullForSale::buyable))
+	{
+		std::vector<std::string> names;
+		std::ranges::transform(company.ships, std::back_inserter(names), &Query::ShipView::displayName);
+		detail.newName = Company::NextShipName(company.displayName, names);
+	}
 	for (const Query::ShipView &ship : company.ships)
 	{
 		if (ship.dockedAt != venueId)

@@ -1078,7 +1078,8 @@ TEST_CASE("Manifest console: a ship's hold and systems in the view, and an upgra
 
 	// Nor do they buy a ship, at the yard's price (L48); the highport has no dry dock.
 	for (const std::string command :
-	     {"ship buy Ada VenueVingolf", "ship sell Ada", "ship rent Ada Ship1"})
+	     {"ship buy Ada VenueVingolf", "ship sell Ada", "ship rent Ada Ship1", "ship rename Ada Ship1",
+	      "ship moderate Ship1", "ship moderate Ada Ship1 Teal"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
@@ -1090,6 +1091,18 @@ TEST_CASE("Manifest console: a ship's hold and systems in the view, and an upgra
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.BuyShip: WrongVenue");
 	Execute(session, "ship sell Ada Ship1");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.SellShip: WrongVenue");
+
+	// Its name, its company's until an administrator gives it one (L117).
+	Execute(session, "ship rename Ada Ship1 \"Blue Teal\"");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.RenameShip: Succeeded");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, "Ship1 'Blue Teal' Hull");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "ship rename Ada Ship1 Sh1t").text, "NameNotAllowed");
+	Execute(session, "ship moderate Ship1 Swan");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.ModerateShipName: Succeeded");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, "Ship1 'Swan' (name locked) Hull");
+	Execute(session, "ship rename Ada Ship1 Teal");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.RenameShip: NameLocked");
 }
 
 

@@ -210,6 +210,80 @@ TEST_CASE("A ship is sold at a dry dock for half of its hull's list price and of
 }
 
 
+TEST_CASE(
+    "A ship is named as it is bought and renamed at once, until an administrator names it (D-213)")
+{
+	Hosted hosted;
+	const auto rename =
+	    [&hosted](const Actor &actor, const std::string &shipId, const std::string &name)
+	{ return hosted.Run(actor, Company::kRenameShip, Company::RenameShip{shipId, name}); };
+	const auto moderate = [&hosted](const std::string &shipId, const std::string &name)
+	{ return hosted.Run(kHost, Company::kModerateShipName, Company::RenameShip{shipId, name}); };
+	const auto buy = [&hosted](const std::string &name)
+	{
+		return hosted.Run(
+		    kAda, Company::kBuyShip, Company::BuyShip{kYards, kStarter, kStarterPrice, name});
+	};
+	CHECK(buy(std::string(33, 'A')) == Result::NameTooLong);
+	CHECK(buy("A\n") == Result::NameNotPrintable);
+	REQUIRE(buy("  Skylark ") == Result::Succeeded);
+	CHECK(hosted.Seen().ships.back().displayName == "Skylark");
+
+	// Another's, none's, and names no ship may have.
+	CHECK(rename(kBea, "Ship3", "Mine") == Result::NotAuthorised);
+	CHECK(rename(kAda, "Ship9", "Mine") == Result::UnknownTarget);
+	CHECK(rename(kAda, "Ship3", "  ") == Result::NameEmpty);
+	CHECK(rename(kAda, "Ship3", std::string(33, 'A')) == Result::NameTooLong);
+	CHECK(rename(kAda, "Ship3", "A\n") == Result::NameNotPrintable);
+	CHECK(rename(kAda, "Ship3", " Snipe ") == Result::Succeeded);
+	CHECK(rename(kAda, "Ship3", "Teal") == Result::Succeeded);
+	CHECK(hosted.Seen().ships[1].displayName == "Teal");
+	CHECK_FALSE(hosted.Seen().ships[1].nameLocked);
+
+	// The word filter, at admission: of a ship's name bought or renamed, and a company's.
+	const auto refused = [&hosted](const Actor &actor, std::string_view command, const auto &payload)
+	{
+		const Receipt receipt =
+		    hosted.services.requests.Submit(hosted.world, actor, command, Company::kVersion, payload)
+		        .receipt;
+		return receipt.status == Receipt::Status::Refused && receipt.result == Result::NameNotAllowed;
+	};
+	CHECK(refused(kAda, Company::kRenameShip, Company::RenameShip{"Ship3", "Sh1t"}));
+	CHECK(refused(kAda, Company::kBuyShip, Company::BuyShip{kYards, kStarter, kStarterPrice, "Sh1t"}));
+	CHECK(refused(kHost, Company::kProvision, Company::Provision{"Cy", "Cy", "Shit Co", "Kestrel"}));
+	CHECK(refused(kHost, Company::kProvision, Company::Provision{"Cy", "Cy", "Cy Co", "Shit"}));
+
+	// An administrator's name, which no filter holds, locks it to administrators, in a save too.
+	CHECK(moderate("Ship9", "Ship") == Result::UnknownTarget);
+	CHECK(moderate("Ship3", " ") == Result::NameEmpty);
+	CHECK_FALSE(hosted.Seen().ships[1].nameLocked);
+	const std::vector<std::byte> start = hosted.world.Save();
+	hosted.world.SetRecording(true);
+	CHECK(moderate("Ship3", "Dick") == Result::Succeeded);
+	CHECK(hosted.Seen().ships[1].displayName == "Dick");
+	CHECK(hosted.Seen().ships[1].nameLocked);
+	CHECK(rename(kAda, "Ship3", "Teal") == Result::NameLocked);
+	CHECK(rename(kAda, "Ship1", "Teal") == Result::Succeeded);
+	CHECK(moderate("Ship3", "Ship 3") == Result::Succeeded);
+
+	Hosted loaded{Hosted::Bare{}};
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.Seen().ships[1].displayName == "Ship 3");
+	CHECK(loaded.Seen().ships[1].nameLocked);
+	CHECK(
+	    loaded.Run(kAda, Company::kRenameShip, Company::RenameShip{"Ship3", "Teal"}) ==
+	    Result::NameLocked);
+	Hosted replayed{Hosted::Bare{}};
+	replayed.world.Load(start);
+	for (const Jettison::Sim::AppliedCommand &applied : hosted.world.Recorded())
+	{
+		replayed.world.Commands().Push(applied.command);
+		replayed.world.Step();
+	}
+	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
+}
+
+
 TEST_CASE("The pads a sale frees take the next ship, though none was free")
 {
 	Hosted hosted;

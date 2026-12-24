@@ -151,6 +151,9 @@ add_custom_target(manifest_mod
     # Authored as the records themselves, so staged as they are.
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/data/scenarios" "${MANIFEST_MOD_DIRECTORY}/defs/scenarios"
+    # The server's word filter for names, which is no world content.
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/filters" "${MANIFEST_MOD_DIRECTORY}/filters"
     # The graphical client's scene, screens and their words, at the paths the engine's shell reads, and
     # what its ships are drawn as and seen from.
     COMMAND ${CMAKE_COMMAND} -E copy_directory

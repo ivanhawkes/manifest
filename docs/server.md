@@ -456,6 +456,26 @@ a minute old, and logged, naming the address, for a firewall to read. Admissions
 players reconnecting after a restart do not lock themselves out. The bounds are Jettison's
 ([bounds](../../jettison/docs/networking.md#bounds)).
 
+### The word filter
+
+What no player may name a company or a ship ([the rules](companies.md#the-word-filter)) is the package's
+`filters/names.yaml`. A server adds and takes out words with an [overlay](content.md#mods-and-overlays) of its own, given to
+`--overlay`, with a `mod.yaml` and `filters/names.patch.yaml`:
+
+```yaml
+version: 1
+words:
+  en: !append [zorg, "*blarg*"]
+  de: !remove [arsch]
+  nl: [klootzak]             # another language's, all of them
+```
+
+The list is read as the server starts, and a word that is not one stops it, named. A pack of the package's world alone
+(Jettison's packer with `--server`), which no bundle of Manifest's is, has no list: the server warns that it holds names to
+none, and an overlay with a `filters/names.yaml` of its own gives it one. Players need no copy: the
+[content check](#the-content-check) does not list it. Names given before a word was listed stay; an administrator
+renames a ship with the console's `ship moderate`, and it stays as they name it.
+
 ### Host it as a service
 
 The [bundle](host.md#the-distribution) carries a systemd service for a server's machine, in

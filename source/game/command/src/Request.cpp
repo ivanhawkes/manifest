@@ -65,6 +65,8 @@ void RegisterTypes()
 		    .Value<Result::SiteTaken>("SiteTaken")
 		    .Value<Result::InService>("InService")
 		    .Value<Result::Encumbered>("Encumbered")
+		    .Value<Result::NameNotAllowed>("NameNotAllowed")
+		    .Value<Result::NameLocked>("NameLocked")
 		    .ExpectCount(static_cast<std::size_t>(Result::Count));
 		RegisterEnum<ActorKind>("Manifest.Command.ActorKind")
 		    .Value<ActorKind::Principal>("Principal")

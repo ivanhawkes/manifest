@@ -58,6 +58,10 @@ manifest:
     orders: "Aufträge"
     noOrders: "Keine offenen Aufträge."
     cancel: "Stornieren"
+    rename: "Umbenennen"
+    newName: "Neuer Name für {{screen.namingFrom}}"
+    keepName: "Alten Namen behalten"
+    nameLocked: "Ein Administrator hat {{ship.displayName}} benannt, daher kann nur ein Administrator das Schiff umbenennen."
   market:
     title: "Markt"
     notDocked: "Das Schiff ist nicht angedockt, also gibt es keinen Markt zum Handeln."
@@ -449,6 +453,7 @@ manifest:
       complete: "Vollständig: Die Station hat jede angebotene Stufe."
     yard:
       selling: "Schiffe im Angebot"
+      newName: "Name des Schiffs, das Sie kaufen"
       hold: "Laderaum: {{hull.hold | thousands}} Kisten"
       price: "Preis: {{hull.price | thousands}} Credits"
       buy: "Kaufen"
@@ -912,6 +917,8 @@ manifest:
     AlreadyClaimed: "Das hast du bereits beansprucht."
     InService: "Das Schiff wird gerade gewartet."
     Encumbered: "Das Schiff hat noch etwas Eigenes offen: Fracht, Schulden, eine Buchung, einen Frachtvertrag oder einen Versicherungsanspruch."
+    NameNotAllowed: "Dieser Name ist hier nicht erlaubt. Bitte wählen Sie einen anderen."
+    NameLocked: "Ein Administrator hat dieses Schiff benannt, daher kann nur ein Administrator es umbenennen."
   closed:
     closed: "Der Server hat die Verbindung geschlossen oder antwortet nicht mehr."
     unknownProtocol: "Auf diesem Server läuft kein Manifest."

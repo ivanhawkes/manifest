@@ -64,6 +64,8 @@ command changes nothing.
 | `Manifest.Company.Upgrade` | `Upgrade` | the ship's owner | [Upgrades](#upgrades) |
 | `Manifest.Company.BuyShip` | `BuyShip` | any player with a company | [Buying a ship](#buying-a-ship) |
 | `Manifest.Company.SellShip` | `SellShip` | the ship's owner | [Selling a ship](#selling-a-ship) |
+| `Manifest.Company.RenameShip` | `RenameShip` | the ship's owner | [Naming a ship](#naming-a-ship) |
+| `Manifest.Company.ModerateShipName` | `RenameShip` | the Administrator | [Naming a ship](#naming-a-ship) |
 | `Manifest.Company.Refill`, `Replace`, `Exchange` | `Service` | the ship's owner | [stations](stations.md) |
 | `Manifest.Company.SetRefuel` | `SetRefuel` | the ship's owner | [travel](travel.md) |
 | `Manifest.Company.SetFees` | `SetFees` | the venue operator's principal | [stations](stations.md) |
@@ -92,7 +94,7 @@ pulse carrier at Phestos's yards for 6,000,000; a company then owns two ships or
 
 A station with a [Dry Dock](stations.md#station-upgrades) sells whole ships ([D-208](decision-ledger.md#d-208)): the
 game mode's hulls that author a `price` (`ContentSet::hullsForSale`, the cheapest first), each at its pads' size.
-`BuyShip{venueId, hullId, price}`, sent by a company's principal wherever its own ships are, makes the ship as a
+`BuyShip{venueId, hullId, price, name}`, sent by a company's principal wherever its own ships are, makes the ship as a
 claim does, new and full, on the smallest free pad it fits. `Company::HullPrice` is what it costs: the hull's list
 price with the operator's [posted share](stations.md#setting-fees-the-operators-command) of ships, `shipShareBps`, charged as
 an [upgrade's](#upgrades) is and moved by no share of upgrades, the share into the station's account and the rest to no one. Refit Docks take nothing off a hull.
@@ -104,8 +106,8 @@ an [upgrade's](#upgrades) is and moved by no share of upgrades, the share into t
 | `HullPulseCarrier` | 5,100,000 | 6,000,000 | 6,900,000 |
 
 No licence is needed for a hull, nor a docking fee paid for the ship made there; its berth is charged by the hour as any
-is. A ship no one names is the company's name and its numeral past the company's ships, a numeral one of them has
-passed over. Checked in order, writing nothing when refused:
+is. It has the [name](#naming-a-ship) given, or the next of the company's for none. Checked in order, writing nothing
+when refused:
 
 | Result | When |
 | --- | --- |
@@ -115,8 +117,61 @@ passed over. Checked in order, writing nothing when refused:
 | `NotAuthorised` | A private port that denies the company |
 | `LimitReached` | The company has `company.mostShips` (6) already; a grant counts and is never refused by it |
 | `NoPadFits`, `NoPadFree` | No pad there takes the hull, or none that does is free |
+| `NameTooLong`, `NameNotPrintable` | The name is not one a ship may have |
 | `InvalidPrice` | The price is not the station's now |
 | `InsufficientFunds` | The company's account holds less |
+
+### Naming a ship
+
+A ship's name is what the screens show, and nothing looks a ship up by it. Its company names it as they found the company
+([provisioning](#provisioning-a-player)) or buy the ship, and may rename any of their ships at once, wherever it is and
+at no cost: `RenameShip{shipId, name}` ([D-123](decision-ledger.md#d-123)). An administrator may rename any ship by the same
+payload under `ModerateShipName`; from then on the name is locked (`World::Ship::nameLocked`, saved with the ship), and
+only an administrator changes it. Refused, in order: `UnknownTarget` for no such ship, `NotAuthorised` for another
+company's, `NameLocked` for a company's rename of one an administrator has named, and the name's own refusals.
+
+A company's or a ship's name is trimmed of spaces (the ASCII space and the ideographic space) and stored so. It is
+refused `NameEmpty` when nothing is left, `NameTooLong` for more than `Company::kMaxNameCodePoints`, 32 code points, so
+that a Japanese name counts a character each, and `NameNotPrintable` for bytes that are not UTF-8 or a control character
+(C0, DEL or C1). The company's name does not change.
+
+A ship no one names, or one bought with an empty name, takes `Company::NextShipName`'s: its company's name and the
+first numeral past the company's ships that none of them has, the company's name cut short at a code point to keep the
+whole within the bound. A scenario's [NPC traders](glossary.md#npc-trader) are provisioned so (`Nia Freight 1`), a claimed
+grant's ship is named so (`Ada Co 2`), and the console's `provision` names the ship so when it is given no name.
+
+### The word filter
+
+A server refuses the names its word filter holds, `NameNotAllowed`, whoever sends them: a company's and its first
+ship's as it is founded, and a ship's as it is bought or its company renames it ([D-213](decision-ledger.md#d-213)). A name
+an administrator gives a ship is not asked. The refusal goes to the sender alone, as a command
+[never admitted](world.md#admission), and does not say which word it was.
+
+The words are `mods/manifest/filters/names.yaml`, by language, short lists of English, French, German and Japanese to
+start with; a name is held to all of them. A server changes them with an overlay's `filters/names.patch.yaml`, read as it
+starts ([the word filter](server.md#the-word-filter)). They are no world content: a client's may differ.
+
+| Listed as | Refuses |
+| --- | --- |
+| `word` | The word alone, or as one word of a name |
+| `word*`, `*word` | What starts with it too, or ends with it |
+| `*word*` | Any name that holds it, across a change of script too |
+
+`Content::NameFilter` reads a name so, the same on every machine:
+
+- Case, accents, wide and narrow forms make no difference, nor does katakana for hiragana; `ß` is `ss`, `æ` is `ae`.
+- Digits and symbols stand for the letters they resemble (`0 1 2 3 4 5 6 7 8 9 @ $ € £ ! | +`), if no more than half of
+  the word is of them: `T17` is no word. The name is read again with them as no letters, so a number after a word
+  hides nothing.
+- A word spelled in pieces of one or two letters is read together: `f u ck`, `f.u.c.k`. Longer pieces are words of
+  their own, since a French `Mer de Glace` is innocent.
+- An apostrophe, a soft hyphen or a zero-width character parts nothing. Where scripts change a word ends, as Japanese
+  writes no spaces.
+- An innocent word that holds a listed one is not refused for it: Scunthorpe, Essex, Dickens, a German compound.
+
+It does not catch a word cut once into longer pieces (`fu cking`), a letter repeated (`fuuuck`), a Cyrillic or Greek
+letter that looks like a Latin one, or a phrase of innocent words: an administrator renames those ships. The names of
+polities and colonies are not asked.
 
 ### Selling a ship
 
@@ -189,9 +244,7 @@ it is refused `NotAuthorised`. An unknown ship, item or offer is `UnknownTarget`
 A player starts with a company, credits and one ship parked at the scenario's starter venue,
 trading at once; no region or [polity](glossary.md#polity) is made for them
 ([D-089](decision-ledger.md#d-089)). `Provision` names the new principal's ID, display name,
-company name and ship name: the ship's one naming ([D-123](decision-ledger.md#d-123)), which the
-screens show rather than its ID and the ship saves (`World::Ship::displayName`); no command renames
-it. The host sends it as the Administrator, for anyone. A player sends it for themselves
+company name and ship name ([naming a ship](#naming-a-ship)). The host sends it as the Administrator, for anyone. A player sends it for themselves
 alone, as a server's player does from the graphical client ([D-122](decision-ledger.md#d-122)): it is
 the one command admission takes from a principal the world does not have yet
 (`Command::Newcomers::Admitted`), and it is rejected `NotAuthorised` when it names another
@@ -212,19 +265,10 @@ its pads, and each stargate out from the starter venue's planet counts as a tent
 (`company.starterGateShare`). So players start at the hub and then farther out as it fills.
 
 It is refused `MalformedPayload` for an empty principal ID or one longer than admission allows. The
-company's name and then the ship's are trimmed of spaces (the ASCII space and the ideographic space)
-and stored so; a name is refused `NameEmpty` when nothing is left, `NameTooLong` for more than
-`Company::kMaxNameCodePoints`, 32 code points, so that a Japanese name counts a character each, and
-`NameNotPrintable` for bytes that are not UTF-8 or a control character (C0, DEL or C1). Then
+company's name and then the ship's are refused as [names](#naming-a-ship) are. Then
 `AlreadyProvisioned` for a principal the world has, `NoPadFree` when no pad at the venue fits the
 starter, and `NoServiceFree` when every life-support connection there is taken. A refusal issues
-no ID. One principal has one company, and no command yet buys a second ship.
-
-A ship no player names takes `Company::DefaultShipName`'s: its company's name and its numeral among
-the company's ships, from 1, the company's name cut short at a code point to keep the whole within
-the bound. A scenario's [NPC traders](glossary.md#npc-trader) are provisioned so (`Nia Freight 1`),
-a claimed grant's ship is named so (`Ada Co 2`), and the console's `provision` names the ship so
-when it is given no name.
+no ID. One principal has one company.
 
 Content checks the starter venue when it loads ([content](content.md)): it must be one of the
 scenario's venues, public and operational, with more life-support connections and more pads the

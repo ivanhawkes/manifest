@@ -54,18 +54,9 @@ using Jettison::Time::kSecondsPerDay;
 using World::Kind;
 
 
-// UTF-8's forms: a continuation byte's top bits, the least code point each length may encode (a
-// smaller one is an overlong form), the surrogates, which are UTF-16's and never UTF-8's, and the last
-// code point.
+// UTF-8's continuation byte's top bits.
 constexpr unsigned char kContinuationMask = 0xC0;
 constexpr unsigned char kContinuation = 0x80;
-constexpr unsigned kContinuationBits = 6;
-constexpr unsigned char kPayloadMask = 0x3F;
-constexpr std::size_t kMaxSequence = 4;
-constexpr std::array<char32_t, kMaxSequence + 1> kLeastOfLength{0, 0, 0x80, 0x800, 0x10000};
-constexpr char32_t kFirstSurrogate = 0xD800;
-constexpr char32_t kLastSurrogate = 0xDFFF;
-constexpr char32_t kLastCodePoint = 0x10FFFF;
 
 // The control characters, Unicode's Cc: C0, DEL and C1.
 constexpr char32_t kFirstPrintable = 0x20;
@@ -74,37 +65,6 @@ constexpr char32_t kLastC1 = 0x9F;
 
 // The spaces a name is trimmed of: the ASCII space and the ideographic space a Japanese keyboard types.
 constexpr std::array<std::string_view, 2> kSpaces{" ", "\u3000"};
-
-
-// The text's code points, none for bytes that are not UTF-8: a sequence cut short or broken, an
-// overlong form, a surrogate or one past the last code point.
-std::optional<std::vector<char32_t>> CodePoints(std::string_view text)
-{
-	std::vector<char32_t> points;
-	for (std::size_t at = 0; at < text.size();)
-	{
-		const auto lead = static_cast<unsigned char>(text[at]);
-		const std::size_t length = Jettison::Core::Utf8SequenceLength(lead);
-		if (length == 0 || length > text.size() - at)
-			return std::nullopt;
-
-		// The lead byte's own bits: all of an ASCII byte's, else those below its length's marker.
-		char32_t point = length == 1 ? lead : lead & (kPayloadMask >> (length - 1));
-		for (std::size_t next = at + 1; next < at + length; ++next)
-		{
-			const auto byte = static_cast<unsigned char>(text[next]);
-			if ((byte & kContinuationMask) != kContinuation)
-				return std::nullopt;
-			point = (point << kContinuationBits) | (byte & kPayloadMask);
-		}
-		if (point < kLeastOfLength.at(length) || point > kLastCodePoint ||
-		    (point >= kFirstSurrogate && point <= kLastSurrogate))
-			return std::nullopt;
-		points.push_back(point);
-		at += length;
-	}
-	return points;
-}
 
 
 std::string_view Trimmed(std::string_view name)
@@ -135,7 +95,7 @@ std::optional<Result> NameRefused(std::string_view name)
 {
 	if (name.empty())
 		return Result::NameEmpty;
-	const std::optional<std::vector<char32_t>> points = CodePoints(name);
+	const std::optional<std::u32string> points = Content::CodePoints(name);
 	if (!points || std::ranges::any_of(
 	                   *points, [](char32_t point)
 	                   { return point < kFirstPrintable || (point >= kDelete && point <= kLastC1); }))
@@ -474,19 +434,6 @@ std::vector<std::string> ShipNames(const entt::registry &registry, std::string_v
 }
 
 
-// The next ship's name, its numeral past the company's ships and none of theirs: one sold leaves a
-// numeral below another's.
-std::string NextShipName(
-    const entt::registry &registry, entt::entity company, const std::vector<std::string> &names)
-{
-	const std::string &companyName = registry.get<const World::Company>(company).displayName;
-	for (std::size_t numeral = names.size() + 1;; ++numeral)
-		if (std::string name = DefaultShipName(companyName, numeral);
-		    std::ranges::find(names, name) == names.end())
-			return name;
-}
-
-
 Result Claimed(SimWorld &world, Rules &rules, const Actor &actor, const Claim &claim)
 {
 	entt::registry &registry = world.Registry();
@@ -517,8 +464,9 @@ Result Claimed(SimWorld &world, Rules &rules, const Actor &actor, const Claim &c
 	registry.get_or_emplace<World::Claims>(company).grants.push_back(claim.grantId);
 	Commissioned(
 	    world, rules, rules.identities.MustIssue(Kind::Ship),
-	    NextShipName(registry, company, ShipNames(registry, companyId)), companyId, grant->hullId,
-	    grant->venueId, pad,
+	    NextShipName(
+	        registry.get<const World::Company>(company).displayName, ShipNames(registry, companyId)),
+	    companyId, grant->hullId, grant->venueId, pad,
 	    Connected(registry, grant->venueId) < rules.connections->at(grant->venueId));
 	return Result::Succeeded;
 }
@@ -556,6 +504,11 @@ Result ShipBought(SimWorld &world, Rules &rules, const Actor &actor, const BuySh
 	const entt::entity pad = rules.fleet.FreePad(registry, buy.venueId, buy.hullId);
 	if (pad == entt::null)
 		return Result::NoPadFree;
+	std::string name{Trimmed(buy.name)};
+	if (name.empty())
+		name = NextShipName(registry.get<const World::Company>(company).displayName, names);
+	if (const std::optional<Result> refused = NameRefused(name))
+		return *refused;
 	const auto [price, share] =
 	    HullPrice(rules.content, *hull->second, registry.get<World::Fees>(market).shipShareBps);
 	if (buy.price != price)
@@ -576,8 +529,8 @@ Result ShipBought(SimWorld &world, Rules &rules, const Actor &actor, const BuySh
 	        .placeId = buy.venueId,
 	        .credits = -price});
 	Commissioned(
-	    world, rules, shipId, NextShipName(registry, company, names), companyId, buy.hullId,
-	    buy.venueId, pad, Connected(registry, buy.venueId) < rules.connections->at(buy.venueId));
+	    world, rules, shipId, std::move(name), companyId, buy.hullId, buy.venueId, pad,
+	    Connected(registry, buy.venueId) < rules.connections->at(buy.venueId));
 	return Result::Succeeded;
 }
 
@@ -1446,6 +1399,32 @@ bool Encumbered(const entt::registry &registry, entt::entity ship)
 }
 
 
+// RenameShip, a player's or an administrator's by the actor's kind.
+Result ShipRenamed(SimWorld &world, const Rules &rules, const Actor &actor, const RenameShip &rename)
+{
+	entt::registry &registry = world.Registry();
+	const bool administrator = actor.kind == Command::ActorKind::Administrator;
+	const entt::entity entity = rules.identities.Find(Kind::Ship, rename.shipId);
+	if (entity == entt::null)
+		return Result::UnknownTarget;
+	auto &ship = registry.get<World::Ship>(entity);
+	if (!administrator)
+	{
+		if (const auto owned = Owned(registry, rules, actor, rename.shipId);
+		    const Result *refused = std::get_if<Result>(&owned))
+			return *refused;
+		if (ship.nameLocked)
+			return Result::NameLocked;
+	}
+	const std::string_view name = Trimmed(rename.name);
+	if (const std::optional<Result> refused = NameRefused(name))
+		return *refused;
+	ship.displayName = name;
+	ship.nameLocked = administrator || ship.nameLocked;
+	return Result::Succeeded;
+}
+
+
 Result ShipSold(SimWorld &world, const Rules &rules, const Actor &actor, const SellShip &sell)
 {
 	entt::registry &registry = world.Registry();
@@ -2058,6 +2037,15 @@ std::int64_t ResalePrice(
 }
 
 
+std::string NextShipName(std::string_view companyName, std::span<const std::string> names)
+{
+	for (std::size_t numeral = names.size() + 1;; ++numeral)
+		if (std::string name = DefaultShipName(companyName, numeral);
+		    std::ranges::find(names, name) == names.end())
+			return name;
+}
+
+
 std::string DefaultShipName(std::string_view companyName, std::size_t numeral)
 {
 	const std::string suffix = std::format(" {}", numeral);
@@ -2137,7 +2125,11 @@ void RegisterTypes()
 		RegisterType<BuyShip>("Manifest.Company.BuyShip")
 		    .Field<&BuyShip::venueId>("venueId", kSaved)
 		    .Field<&BuyShip::hullId>("hullId", kSaved)
-		    .Field<&BuyShip::price>("price", kSaved);
+		    .Field<&BuyShip::price>("price", kSaved)
+		    .Field<&BuyShip::name>("name", kSaved);
+		RegisterType<RenameShip>("Manifest.Company.RenameShip")
+		    .Field<&RenameShip::shipId>("shipId", kSaved)
+		    .Field<&RenameShip::name>("name", kSaved);
 		RegisterType<SellShip>("Manifest.Company.SellShip").Field<&SellShip::shipId>("shipId", kSaved);
 		RegisterType<SetFees>("Manifest.Company.SetFees")
 		    .Field<&SetFees::venueId>("venueId", kSaved)
@@ -2362,6 +2354,24 @@ void RegisterCommands(
 	    std::string{kSellShip}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SellShip &sell)
 	    { return ShipSold(target, *rules, actor, sell); });
+	for (const auto &[command, sender] :
+	     {std::pair{kRenameShip, Command::ActorKind::Principal},
+	      std::pair{kModerateShipName, Command::ActorKind::Administrator}})
+		requests.Register<RenameShip>(
+		    std::string{command}, kVersion, sender,
+		    [rules](SimWorld &target, const Actor &actor, const RenameShip &rename)
+		    { return ShipRenamed(target, *rules, actor, rename); });
+
+	// A player's names, and those an administrator founds a player's company with, but not the name an
+	// administrator gives a ship.
+	const auto screened = [&content](auto... names)
+	{ return (content.nameFilter.Refuses(names) || ...) ? Result::NameNotAllowed : Result::Succeeded; };
+	requests.Screen<Provision>(
+	    kProvision, [screened](const Provision &provision)
+	    { return screened(provision.companyName, provision.shipName); });
+	requests.Screen<BuyShip>(kBuyShip, [screened](const BuyShip &buy) { return screened(buy.name); });
+	requests.Screen<RenameShip>(
+	    kRenameShip, [screened](const RenameShip &rename) { return screened(rename.name); });
 	requests.Register<SetFees>(
 	    std::string{kSetFees}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetFees &set)

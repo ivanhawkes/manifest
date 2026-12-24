@@ -58,6 +58,10 @@ manifest:
     orders: "注文"
     noOrders: "待機中の注文はありません。"
     cancel: "取消"
+    rename: "改名"
+    newName: "{{screen.namingFrom}}の新しい名前"
+    keepName: "元の名前のままにする"
+    nameLocked: "{{ship.displayName}}は管理者が命名したため、改名できるのは管理者だけです。"
   market:
     title: "市場"
     notDocked: "船が停泊していないため、取引できる市場がありません。"
@@ -449,6 +453,7 @@ manifest:
       complete: "完成：販売中の段階はすべて設置済みです。"
     yard:
       selling: "販売中の船"
+      newName: "購入する船の名前"
       hold: "船倉：{{hull.hold | thousands}} 箱"
       price: "価格：{{hull.price | thousands}} クレジット"
       buy: "購入"
@@ -912,6 +917,8 @@ manifest:
     AlreadyClaimed: "すでに受け取り済みです。"
     InService: "船は整備中です。"
     Encumbered: "この船にはまだ片付いていないものがあります。積荷、負債、予約、貨物契約、保険金請求のいずれかです。"
+    NameNotAllowed: "この名前はここでは使えません。別の名前を選んでください。"
+    NameLocked: "この船は管理者が命名したため、改名できるのは管理者だけです。"
   closed:
     closed: "サーバーが接続を閉じたか、応答しなくなりました。"
     unknownProtocol: "そのサーバーでは Manifest が動いていません。"

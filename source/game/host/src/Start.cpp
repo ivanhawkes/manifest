@@ -82,7 +82,9 @@ Content::ContentSet LoadContent(
 		if (package == packages.end())
 			throw std::runtime_error{"there is no content over the engine's assets"};
 		CheckPackage(*package);
-		return Content::LoadScenario(definitions, scenario);
+		Content::ContentSet content = Content::LoadScenario(definitions, scenario);
+		content.nameFilter = Content::ReadNameFilter(files);
+		return content;
 	}
 	catch (const std::exception &problem)
 	{

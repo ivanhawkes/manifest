@@ -210,8 +210,11 @@ struct TreeDetail
 	int standing{0};
 	bool underWay{false};
 
-	// A dry dock's, at a station that has it: the ships it sells, and the company's docked there.
+	// A dry dock's, at a station that has it: the ships it sells, the name one bought now has unless
+	// the player gives another (Company::NextShipName), empty when none can be, and the company's
+	// docked there.
 	bool yard{false};
+	std::string newName;
 	std::vector<HullForSale> hulls;
 	std::vector<ShipToSell> ships;
 

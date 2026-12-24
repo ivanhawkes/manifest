@@ -13,14 +13,17 @@ manifest_add_module(content
 		include/manifest/content/Definitions.h
 		include/manifest/content/PadPoles.h
 		include/manifest/content/Growth.h
+		include/manifest/content/NameFilter.h
 	SOURCES
 		src/Content.cpp
 		src/ContentIdentity.cpp
 		src/Definitions.cpp
 		src/PadPoles.cpp
 		src/Growth.cpp
+		src/NameFilter.cpp
 	TESTS
 		tests/ContentTests.cpp
+		tests/NameFilterTests.cpp
 	PUBLIC_LIBRARIES
 		EnTT::EnTT
 		Jettison::Dock

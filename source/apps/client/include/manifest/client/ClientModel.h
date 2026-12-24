@@ -81,6 +81,9 @@ struct ShipRow
 	std::string destination;
 	std::string leg;
 	bool underWay{false};
+
+	// Whether an administrator has named it, so that the player cannot (D-213).
+	bool nameLocked{false};
 	std::vector<LotRow> cargo;
 	std::uint64_t aboard{0};
 	std::uint64_t hold{0};
@@ -670,6 +673,10 @@ struct Screen
 	std::string companyId;
 	std::int64_t credits{0};
 	std::vector<ShipRow> ships;
+
+	// The ship the player is naming anew (AskName), and the name it has; empty for none.
+	std::string namingId;
+	std::string namingFrom;
 	std::vector<HoldingRow> holdings;
 	std::vector<OrderRow> orders;
 	std::string venueId;
@@ -949,14 +956,19 @@ class ClientModel
 	Command::Receipt FitStation(std::string_view skillId);
 
 	// A ship of the hull bought at the dry dock of the station chosen, at the price its window shows
-	// (Company::BuyShip); one of the company's docked there asked to be sold, which the window has the
-	// player press again for, and sold (Company::SellShip).
-	Command::Receipt BuyShip(const std::string &hullId);
+	// (Company::BuyShip) and named as given; one of the company's docked there asked to be sold, which
+	// the window has the player press again for, and sold (Company::SellShip).
+	Command::Receipt BuyShip(const std::string &hullId, std::string name = {});
 	void AskSale(std::string shipId)
 	{
 		m_saleAsked = std::move(shipId);
 	}
 	Command::Receipt SellShip(const std::string &shipId);
+
+	// A ship of the company's the player is to name anew, empty for none, until it has another name or
+	// an administrator's; and that ship named so (Company::RenameShip).
+	void AskName(std::string shipId);
+	Command::Receipt RenameShip(std::string name);
 
 	// The project put at the back of the queue of the region chosen, or taken out of it
 	// (Procurement::Queue and CancelProject).
@@ -990,6 +1002,11 @@ class ClientModel
 	// What the company, ship or organisation was named by its player, as the snapshot has it; empty for
 	// an ID it has no name of.
 	std::string_view GivenName(std::string_view id) const;
+
+	const std::vector<Query::NameView> &GivenNames() const
+	{
+		return m_snapshot.names;
+	}
 
 	const Screen &View() const
 	{
@@ -1538,6 +1555,10 @@ class ClientModel
 
 	// The ship asked to be sold and not yet confirmed (AskSale), empty for none.
 	std::string m_saleAsked;
+
+	// The ship being named anew and the name it had as it was asked (AskName).
+	std::string m_namingId;
+	std::string m_namingFrom;
 	std::string m_treeNode;
 	std::optional<SystemTree> m_shipTree;
 	std::optional<SystemTree> m_stationTree;

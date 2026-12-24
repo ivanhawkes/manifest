@@ -112,7 +112,7 @@ std::map<std::string, std::string, std::less<>> BlankForm()
 	      "forwardItem",   "forwardTotes",    "forwardPrice",   "forwardDays",
 	      "loanPrincipal", "loanPercent",     "loanDays",       "creditLimit",
 	      "creditPercent", "serverName",      "serverEndpoint", "serverKey",
-	      "serverToken"})
+	      "serverToken",   "newShip",         "shipName"})
 		form.emplace(pField, std::string{});
 	return form;
 }
@@ -749,7 +749,17 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("fitSystem", [](ClientModel &model, Arguments arguments) { model.FitSystem(Text(arguments)); });
 	act("fitStation",
 	    [](ClientModel &model, Arguments arguments) { model.FitStation(Text(arguments)); });
-	act("buyShip", [](ClientModel &model, Arguments arguments) { model.BuyShip(Text(arguments)); });
+	act("buyShip", [this](ClientModel &model, Arguments arguments)
+	    { model.BuyShip(Text(arguments), m_form["newShip"]); });
+	act("askName",
+	    [this](ClientModel &model, Arguments arguments)
+	    {
+		    model.AskName(Text(arguments));
+		    const auto ship = std::ranges::find(m_screen.ships, Text(arguments), &ShipRow::shipId);
+		    m_form["shipName"] = ship != m_screen.ships.end() ? ship->displayName : std::string{};
+		    m_pData->Changed("form_shipName");
+	    });
+	act("renameShip", [this](ClientModel &model, Arguments) { model.RenameShip(m_form["shipName"]); });
 	act("askSale", [](ClientModel &model, Arguments arguments) { model.AskSale(Text(arguments)); });
 	act("sellShip", [](ClientModel &model, Arguments arguments) { model.SellShip(Text(arguments)); });
 	act("treesOf", [](ClientModel &model, Arguments arguments) { model.ShowTreesOf(Text(arguments)); });
@@ -1357,7 +1367,14 @@ void ClientGame::Present()
 		                    : strings.Text(key);
 	}
 
-	if (screen != m_screen)
+	// A ship named anew shows so at once in the rows that have its ID alone.
+	const bool renamed = m_names != m_model->GivenNames();
+	if (renamed)
+	{
+		m_names = m_model->GivenNames();
+		m_sortKeys.clear();
+	}
+	if (screen != m_screen || renamed)
 	{
 		m_screen = std::move(screen);
 		m_pData->Changed("screen");
@@ -1665,6 +1682,14 @@ void ClientGame::PresentTrees()
 	};
 	worded(detail.hulls);
 	worded(detail.ships);
+
+	// Put in the field once for each ship bought, and not over what the player has typed since.
+	if (!detail.newName.empty() && detail.newName != m_newShipName)
+	{
+		m_newShipName = detail.newName;
+		m_form["newShip"] = detail.newName;
+		m_pData->Changed("form_newShip");
+	}
 	if (trees == m_trees)
 		return;
 	m_trees = std::move(trees);

@@ -90,6 +90,10 @@
 			</div>
 			<div id="tree-yard" data-if="trees.kind == 'stations' &amp;&amp; trees.detail.yard">
 				<h3>[[manifest.trees.yard.selling]]</h3>
+				<div id="new-ship" data-if="trees.detail.newName != ''">
+					<p>[[manifest.trees.yard.newName]]</p>
+					<input type="text" id="new-ship-name" data-attr-value="form_newShip" data-event-change="type('newShip', ev.value)"/>
+				</div>
 				<div data-for="hull, i : trees.detail.hulls"><div class="yard" data-attr-id="'hull-' + i">
 					<button data-attr-id="'buy-ship-' + i" data-if="hull.buyable" data-event-click="buyShip(hull.hullId)">[[manifest.trees.yard.buy]]</button>
 					<p>{{hull.hullId | name}}</p>

@@ -24,6 +24,7 @@
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/content/ContentIdentity.h>
 #include <manifest/content/Definitions.h>
+#include <manifest/content/NameFilter.h>
 
 namespace Jettison::Sim
 {
@@ -109,6 +110,10 @@ struct ContentSet
 
 	// Over every definition loaded, the mode's or not, and the scenario selected.
 	ContentIdentity identity;
+
+	// The words no name may have, a host's to read (ReadNameFilter) and in no identity; none refused
+	// for a set loaded without one.
+	NameFilter nameFilter;
 };
 
 // Loads every definition type into the registry, which reads through its file system, holds the

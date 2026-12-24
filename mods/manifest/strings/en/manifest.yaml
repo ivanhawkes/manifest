@@ -59,6 +59,10 @@ manifest:
     orders: Orders
     noOrders: No orders resting.
     cancel: Cancel
+    rename: "Rename"
+    newName: "New name for {{screen.namingFrom}}"
+    keepName: "Keep the old name"
+    nameLocked: "An administrator has named {{ship.displayName}}, so only an administrator can rename it."
   market:
     title: Market
     notDocked: The ship is not docked, so there is no market to trade in.
@@ -450,6 +454,7 @@ manifest:
       complete: "Complete: the station has every tier on sale."
     yard:
       selling: "Ships for sale"
+      newName: "Name of the ship you buy"
       hold: "Hold: {{hull.hold | thousands}} totes"
       price: "Price: {{hull.price | thousands}} credits"
       buy: "Buy"
@@ -913,6 +918,8 @@ manifest:
     AlreadyClaimed: "You have claimed that already."
     InService: "The ship is being serviced."
     Encumbered: "The ship still has something of its own to settle: cargo, a debt, a booking, a freight contract or an insurance claim."
+    NameNotAllowed: "That name is not allowed here. Please choose another."
+    NameLocked: "An administrator has named this ship, so only an administrator can rename it."
   closed:
     closed: "The server closed the connection, or stopped answering."
     unknownProtocol: "That server does not run Manifest."

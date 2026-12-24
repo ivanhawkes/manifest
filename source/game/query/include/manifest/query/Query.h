@@ -58,6 +58,9 @@ struct ShipView
 	// Its cargo insurance (L23); none before its owner first sets it.
 	std::optional<World::Insurance> insurance{};
 
+	// Whether an administrator has named it, so that its company cannot (Company::RenameShip).
+	bool nameLocked{false};
+
 	bool operator==(const ShipView &) const = default;
 };
 

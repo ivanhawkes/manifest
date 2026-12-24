@@ -20,8 +20,8 @@ namespace Manifest::Company
 // scenario's starter hull, parked on a pad of its starter venue (Travel::Fleet::Park) with an empty
 // hold, every oxygen tank full and every cartridge fresh, once, its reaction mass tanks and pellet
 // magazine full, once (D-107, D-108), and connected to the venue's life support (D-047); no region or
-// polity. The company and the ship are named as given, trimmed of spaces; the ship's is its one naming
-// (D-123). Rejected MalformedPayload for an empty principal ID or one longer than admission allows;
+// polity. The company and the ship are named as given, trimmed of spaces (D-123).
+// Rejected MalformedPayload for an empty principal ID or one longer than admission allows;
 // for the company's name and then the ship's, NameEmpty for one empty once trimmed, NameTooLong for
 // one of more than kMaxNameCodePoints and NameNotPrintable for one not UTF-8 or holding a control
 // character; AlreadyProvisioned for a principal the world has, NoPadFree with no free pad there the
@@ -42,6 +42,10 @@ inline constexpr std::size_t kMaxNameCodePoints = 32;
 // bought: the company's name and the ship's numeral among the company's, from 1, the company's name cut
 // short at a code point where both would be longer than kMaxNameCodePoints.
 std::string DefaultShipName(std::string_view companyName, std::size_t numeral);
+
+// DefaultShipName for a company with ships of the names: the first numeral past them that none of them
+// has, since one sold leaves a numeral below another's.
+std::string NextShipName(std::string_view companyName, std::span<const std::string> names);
 
 // The players' commands that move goods between their company's stock at the venue a ship is docked
 // at and the ship's hold, the one way and the other, neither changing their owner. The venue is the
@@ -128,17 +132,31 @@ struct UpgradeStation
 // station's account and the rest to no one; its price is the buyer's quote, refused when the station's
 // has moved from it. The ship is made as provisioning makes the starter, its life support, tanks and
 // magazine full, on the smallest free pad it fits, connected to the venue's life support where a
-// connection is free, and named DefaultShipName's for the first numeral past the company's ships that
-// none of them has. It checks before it writes: the sender's company, the venue and the hull
+// connection is free, and named as asked, trimmed of spaces, or NextShipName's for a name of nothing
+// else. It checks before it writes: the sender's company, the venue and the hull
 // (UnknownTarget), a hull for sale (ContentSet::hullsForSale; NotForSale), a dry dock (WrongVenue), a
 // private port that denies the company (NotAuthorised), a fleet below company.mostShips
-// (LimitReached), a pad the hull fits (NoPadFits) and one free (NoPadFree), the price quoted
-// (InvalidPrice), and it in the company's account (InsufficientFunds).
+// (LimitReached), a pad the hull fits (NoPadFits) and one free (NoPadFree), a name as Provision's are
+// (NameTooLong, NameNotPrintable), the price quoted (InvalidPrice), and it in the company's account
+// (InsufficientFunds).
 struct BuyShip
 {
 	std::string venueId;
 	std::string hullId;
 	std::int64_t price{0};
+	std::string name{};
+};
+
+// The command that names a ship anew, at once: kRenameShip, a player's for their company's ship, and
+// kModerateShipName, an administrator's for any, after which only an administrator may name it again
+// (D-213). Its name is what the screens show, so nothing else of the ship changes. It checks before it
+// writes: the ship (UnknownTarget), and of a player that their company owns it (NotAuthorised) and no
+// administrator has named it (NameLocked); and the name, trimmed of spaces, as Provision's are
+// (NameEmpty, NameTooLong, NameNotPrintable).
+struct RenameShip
+{
+	std::string shipId;
+	std::string name;
 };
 
 // The players' command that sells their company's ship, docked at a station with a dry dock (L48,
@@ -634,6 +652,8 @@ inline constexpr std::string_view kUpgrade = "Manifest.Company.Upgrade";
 inline constexpr std::string_view kUpgradeStation = "Manifest.Company.UpgradeStation";
 inline constexpr std::string_view kBuyShip = "Manifest.Company.BuyShip";
 inline constexpr std::string_view kSellShip = "Manifest.Company.SellShip";
+inline constexpr std::string_view kRenameShip = "Manifest.Company.RenameShip";
+inline constexpr std::string_view kModerateShipName = "Manifest.Company.ModerateShipName";
 inline constexpr std::string_view kSetFees = "Manifest.Company.SetFees";
 inline constexpr std::string_view kSetRefuel = "Manifest.Company.SetRefuel";
 inline constexpr std::string_view kStartPort = "Manifest.Company.StartPort";

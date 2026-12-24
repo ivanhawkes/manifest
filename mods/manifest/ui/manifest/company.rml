@@ -35,8 +35,16 @@
 				<td data-if="ship.dockedAt != ''">[[manifest.company.docked]]</td>
 				<td data-if="ship.dockedAt == ''">[[manifest.company.underWay]]</td>
 				<td class="number">{{ship.aboard}} / {{ship.hold}} [[manifest.totes]]</td>
+				<td class="actions"><button data-attr-id="'rename-' + i" data-if="!ship.nameLocked" data-event-click="askName(ship.shipId)">[[manifest.company.rename]]</button></td>
 			</tr>
 		</table>
+		<div id="naming" data-if="screen.namingId != ''">
+			<p>[[manifest.company.newName]]</p>
+			<p><input type="text" id="ship-name" data-attr-value="form_shipName" data-event-change="type('shipName', ev.value)"/> <button id="ship-name-set" data-event-click="renameShip">[[manifest.company.rename]]</button> <button id="ship-name-keep" data-event-click="askName('')">[[manifest.company.keepName]]</button></p>
+		</div>
+		<div data-for="ship, i : screen.ships">
+			<p class="muted" data-attr-id="'name-locked-' + i" data-if="ship.nameLocked">[[manifest.company.nameLocked]]</p>
+		</div>
 		<div data-for="ship : screen.ships">
 			<p data-for="lot : ship.cargo">{{ship.displayName}}: {{lot.itemId | name}} {{lot.totes}} [[manifest.totes]]</p>
 		</div>

@@ -439,8 +439,10 @@ struct Ship
 	std::string hullId;
 	std::string dockedAt;
 
-	// Its name, given once as it is made (D-123), which the screens show rather than its ID.
+	// Its name, its company's to change until an administrator has (nameLocked; D-213): what the
+	// screens show rather than its ID, and nothing looks a ship up by.
 	std::string displayName;
+	bool nameLocked{false};
 
 	bool operator==(const Ship &) const = default;
 };

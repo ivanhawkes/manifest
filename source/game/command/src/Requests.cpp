@@ -175,6 +175,10 @@ Receipt Requests::Admit(
 		return Refused(Result::PayloadTooLarge);
 	if (!Decodes(handler->second, payload))
 		return Refused(Result::MalformedPayload);
+	if (handler->second.screen)
+		if (const Result screened = handler->second.screen(handler->second.read(payload));
+		    screened != Result::Succeeded)
+			return Refused(screened);
 	const std::uint64_t next = pLedger ? pLedger->next : kFirstSequence;
 	if (sequence != next)
 		return Refused(Result::SequenceGap);

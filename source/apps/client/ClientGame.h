@@ -367,6 +367,11 @@ class ClientGame final : public Jettison::App::Game
 	std::map<std::string, std::string, std::less<>> m_form;
 	std::map<std::string, std::string> m_denyIds;
 
+	// The name last offered for a ship to be bought (TreeDetail::newName), and the names given, as the
+	// screens last had them.
+	std::string m_newShipName;
+	std::vector<Query::NameView> m_names;
+
 	// The choices KeepChoices let go, by field, to be made again.
 	std::map<std::string, std::string, std::less<>> m_held;
 

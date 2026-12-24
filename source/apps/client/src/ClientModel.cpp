@@ -227,6 +227,7 @@ ShipRow MakeShip(const Query::ShipView &ship)
 	ShipRow row;
 	row.shipId = ship.shipId;
 	row.displayName = ship.displayName;
+	row.nameLocked = ship.nameLocked;
 	row.insure =
 	    Jettison::Reflect::EnumName(ship.insurance ? ship.insurance->when : World::Insure::Never);
 	row.claim = ship.insurance ? ship.insurance->claim : 0;
@@ -301,6 +302,7 @@ void RegisterTypes()
 		RegisterType<ShipRow>("Manifest.Client.ShipRow")
 		    .Field<&ShipRow::shipId>("shipId", kSaved)
 		    .Field<&ShipRow::displayName>("displayName", kSaved)
+		    .Field<&ShipRow::nameLocked>("nameLocked", kSaved)
 		    .Field<&ShipRow::insure>("insure", kSaved)
 		    .Field<&ShipRow::claim>("claim", kSaved)
 		    .Field<&ShipRow::raided>("raided", kSaved)
@@ -744,6 +746,8 @@ void RegisterTypes()
 		    .Field<&Screen::companyId>("companyId", kSaved)
 		    .Field<&Screen::credits>("credits", kSaved)
 		    .Field<&Screen::ships>("ships", kSaved)
+		    .Field<&Screen::namingId>("namingId", kSaved)
+		    .Field<&Screen::namingFrom>("namingFrom", kSaved)
 		    .Field<&Screen::holdings>("holdings", kSaved)
 		    .Field<&Screen::orders>("orders", kSaved)
 		    .Field<&Screen::venueId>("venueId", kSaved)
@@ -896,6 +900,7 @@ void RegisterTypes()
 		    .Field<&TreeDetail::standing>("standing", kSaved)
 		    .Field<&TreeDetail::underWay>("underWay", kSaved)
 		    .Field<&TreeDetail::yard>("yard", kSaved)
+		    .Field<&TreeDetail::newName>("newName", kSaved)
 		    .Field<&TreeDetail::hulls>("hulls", kSaved)
 		    .Field<&TreeDetail::ships>("ships", kSaved);
 		RegisterType<TreeScreen>("Manifest.Client.TreeScreen")
@@ -1266,7 +1271,7 @@ Receipt ClientModel::FitStation(std::string_view skillId)
 }
 
 
-Receipt ClientModel::BuyShip(const std::string &hullId)
+Receipt ClientModel::BuyShip(const std::string &hullId, std::string name)
 {
 	const Content::ContentSet *pContent = Loaded();
 	if (pContent == nullptr)
@@ -1281,7 +1286,8 @@ Receipt ClientModel::BuyShip(const std::string &hullId)
 	return Send(
 	    Company::kBuyShip, Company::kVersion,
 	    Company::BuyShip{
-	        station->id, hullId, HullChargeAt(m_snapshot, *pContent, station->id, *pHull).price});
+	        station->id, hullId, HullChargeAt(m_snapshot, *pContent, station->id, *pHull).price,
+	        std::move(name)});
 }
 
 
@@ -1289,6 +1295,25 @@ Receipt ClientModel::SellShip(const std::string &shipId)
 {
 	m_saleAsked.clear();
 	return Send(Company::kSellShip, Company::kVersion, Company::SellShip{shipId});
+}
+
+
+void ClientModel::AskName(std::string shipId)
+{
+	const auto ship = std::ranges::find(m_screen.ships, shipId, &ShipRow::shipId);
+	m_namingFrom = ship != m_screen.ships.end() ? ship->displayName : std::string{};
+	m_namingId = std::move(shipId);
+}
+
+
+Receipt ClientModel::RenameShip(std::string name)
+{
+	const std::string shipId = m_namingId;
+
+	// The name it has already changes nothing for the field to close on.
+	if (name == m_namingFrom)
+		AskName({});
+	return Send(Company::kRenameShip, Company::kVersion, Company::RenameShip{shipId, std::move(name)});
 }
 
 
@@ -1402,6 +1427,8 @@ void ClientModel::MakeScreen()
 	screen.companyId.clear();
 	screen.credits = 0;
 	screen.ships.clear();
+	screen.namingId.clear();
+	screen.namingFrom.clear();
 	screen.holdings.clear();
 	screen.orders.clear();
 	screen.venueId.clear();
@@ -1463,6 +1490,11 @@ void ClientModel::MakeScreen()
 	for (const Query::ShipView &ship : company.ships)
 	{
 		ShipRow &row = screen.ships.emplace_back(MakeShip(ship));
+		if (ship.shipId == m_namingId && ship.displayName == m_namingFrom && !ship.nameLocked)
+		{
+			screen.namingId = m_namingId;
+			screen.namingFrom = m_namingFrom;
+		}
 		std::uint64_t litres = 0;
 		for (const World::Lot &lot : ship.cargo)
 			litres += lot.totes * LitresPerTote(lot.itemId);

@@ -1,0 +1,123 @@
+version: 1
+
+# The words no player may name a company or a ship with (D-213), by the language they are of; a name is held to all
+# of them, whoever's it is. Case, accents, digits and symbols for letters, and spaces between a word's letters make no
+# difference, so each is listed once. A word is refused as a word, not within a longer one: Scunthorpe and Dickens
+# are names. A * after it refuses what starts with it too, one before it what ends with it, and one at each what holds it
+# anywhere: only for words no innocent one holds (docs/companies.md, "The word filter").
+#
+# A starting list, short on purpose, and a server's own to change: an overlay's filters/names.patch.yaml adds with
+# `en: !append [...]` and takes out with `en: !remove [...]`. No client needs the same one.
+words:
+  en:
+    - "*fuck*"
+    - "*bullshit*"
+    - shit
+    - shits
+    - shitty
+    - shithead*
+    - cunt
+    - cunts
+    - asshole*
+    - arsehole*
+    - bitch
+    - bitches
+    - whore*
+    - slut
+    - sluts
+    - dick
+    - dicks
+    - dickhead*
+    - cocksucker*
+    - twat
+    - twats
+    - wank
+    - wanker*
+    - pussy
+    - pussies
+    - tits
+    - penis
+    - vagina
+    - sex
+    - porn
+    - porno
+    - blowjob*
+    - dildo*
+    - rape
+    - rapist*
+    - pedo
+    - pedos
+    - pedophile*
+    - paedo
+    - paedophile*
+    - nigger*
+    - nigga*
+    - faggot*
+    - fag
+    - fags
+    - kike
+    - kikes
+    - paki
+    - pakis
+    - spic
+    - spics
+    - wog
+    - wogs
+    - nazi
+    - nazis
+    - hitler*
+  fr:
+    - merde*
+    - putain*
+    - pute
+    - putes
+    - salope*
+    - connard*
+    - connasse*
+    - enculé*
+    - enculer
+    - nique
+    - niquer
+    - branleur*
+    - bougnoule*
+    - youpin*
+    - pédé
+    - pédés
+    - violeur*
+  de:
+    - "*scheiß*"
+    - "*arschloch*"
+    - arsch
+    - fotze*
+    - ficken
+    - ficker
+    - fick
+    - gefickt
+    - wichser*
+    - hure
+    - huren
+    - hurensohn*
+    - nutte
+    - nutten
+    - schwuchtel*
+    - kanake
+    - kanaken
+    - neger
+    - missgeburt*
+    - vergewaltig*
+  ja:
+    - まんこ*
+    - おまんこ*
+    - ちんこ*
+    - ちんぽ*
+    - くそ
+    - くそったれ*
+    - 死ね
+    - きちがい*
+    - 気違い
+    - レイプ*
+    - セックス
+    - "*強姦*"
+    - "*売春*"
+    - "*淫乱*"
+    - ニガー

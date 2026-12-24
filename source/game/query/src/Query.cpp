@@ -80,16 +80,26 @@ Snapshot Observe(
 			const auto *pArrears = registry.try_get<World::Arrears>(entity);
 			const World::Cargo &cargo = registry.get<World::Cargo>(entity);
 			owner->ships.push_back(
-			    {identity.id, ship.displayName, ship.hullId, ship.dockedAt, cargo.lots,
-			     pJourney ? std::optional{*pJourney} : std::nullopt, cargo.opened,
-			     registry.get<World::LifeSupport>(entity), identities.Hold(ship, pSystems).value_or(0),
+			    {identity.id,
+			     ship.displayName,
+			     ship.hullId,
+			     ship.dockedAt,
+			     cargo.lots,
+			     pJourney ? std::optional{*pJourney} : std::nullopt,
+			     cargo.opened,
+			     registry.get<World::LifeSupport>(entity),
+			     identities.Hold(ship, pSystems).value_or(0),
 			     pSystems ? pSystems->fitted : std::vector<World::Fitting>{},
 			     Copied(registry.try_get<World::Policy>(entity)),
-			     Copied(registry.try_get<World::Job>(entity)), pFuel ? *pFuel : World::Fuel{},
+			     Copied(registry.try_get<World::Job>(entity)),
+			     pFuel ? *pFuel : World::Fuel{},
 			     identities.FuelTanks(ship, pSystems).value_or(World::Fuel{}),
-			     Copied(registry.try_get<World::Booking>(entity)), pDamage ? pDamage->bill : 0,
-			     pArrears ? pArrears->owed : 0, Copied(registry.try_get<World::HardContact>(entity)),
-			     Copied(registry.try_get<World::Insurance>(entity))});
+			     Copied(registry.try_get<World::Booking>(entity)),
+			     pDamage ? pDamage->bill : 0,
+			     pArrears ? pArrears->owed : 0,
+			     Copied(registry.try_get<World::HardContact>(entity)),
+			     Copied(registry.try_get<World::Insurance>(entity)),
+			     ship.nameLocked});
 		}
 	}
 	for (const auto &[entity, identity, order] :

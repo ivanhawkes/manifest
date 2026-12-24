@@ -1158,7 +1158,8 @@ void RegisterTypes()
 		    .Field<&Ship::companyId>("companyId", kSaved)
 		    .Field<&Ship::hullId>("hullId", kSaved)
 		    .Field<&Ship::dockedAt>("dockedAt", kSaved)
-		    .Field<&Ship::displayName>("displayName", kSaved);
+		    .Field<&Ship::displayName>("displayName", kSaved)
+		    .Field<&Ship::nameLocked>("nameLocked", kSaved);
 		RegisterEnum<Leg>("Manifest.World.Leg")
 		    .Value<Leg::Departing>("Departing")
 		    .Value<Leg::Clearing>("Clearing")

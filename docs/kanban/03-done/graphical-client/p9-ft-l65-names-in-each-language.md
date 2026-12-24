@@ -17,7 +17,7 @@ params:
 
 The screens show a ship by its name already, and the starting ship is named as its player founds
 their company (L54). Naming a later ship and renaming one, once a line of this card, is a card of its own,
-[L117](../../01-to-do/graphical-client/p9-ft-l117-naming-and-renaming-ships.md).
+[L117](p9-ft-l117-naming-and-renaming-ships.md).
 
 ## Built (2026-12-24)
 

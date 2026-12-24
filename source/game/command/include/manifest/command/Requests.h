@@ -119,6 +119,17 @@ class Requests final : public Jettison::Sim::WorldService
 		     }});
 	}
 
+	// What admission asks of a registered command's payload before it queues one, refusing what does
+	// not succeed. No replay asks again and no save holds it, so it may rest on a server's own
+	// settings, which the world does not have; Act, an agent of the world's own, is not asked. Throws
+	// std::out_of_range for a command not registered.
+	template <typename T> void Screen(std::string_view name, std::function<Result(const T &)> screen)
+	{
+		m_handlers.at(std::string{name}).screen =
+		    [screen = std::move(screen)](const entt::meta_any &payload)
+		{ return screen(payload.cast<const T &>()); };
+	}
+
 	// The one way a request reaches the world. A refusal consumes no sequence; a sequence already
 	// admitted answers as the request it named did, or RequestConflict for a different command or
 	// payload, and one pruned from retention is RequestTooOld, never a new request.
@@ -203,6 +214,7 @@ class Requests final : public Jettison::Sim::WorldService
 		Newcomers newcomers{Newcomers::Refused};
 		std::function<entt::meta_any(std::span<const std::byte>)> read;
 		std::function<Result(Jettison::Sim::SimWorld &, const Actor &, const entt::meta_any &)> apply;
+		std::function<Result(const entt::meta_any &)> screen{};
 	};
 
 	using Key = std::pair<ActorKind, std::string>;

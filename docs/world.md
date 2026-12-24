@@ -254,7 +254,9 @@ console resolves the actor from its command line and the [server](server.md) fro
    result and step, and a different one is `RequestConflict`.
 3. The command: registered at exactly this version (`UnsupportedCommand`), sendable by this
    actor's kind, or by any principal where it admits newcomers (`NotAuthorised`), a payload of at most 4,096 bytes (`PayloadTooLarge`) that
-   decodes as the command's type (`MalformedPayload`).
+   decodes as the command's type (`MalformedPayload`), and its screen where it has one (`Requests::Screen`): what
+   the server asks of a payload by its own settings, as the [word filter](companies.md#the-word-filter) does of a name
+   (`NameNotAllowed`). Nothing asks it again, so no save, journal or replay rests on those settings.
 4. The sequence: exactly the actor's next (`SequenceGap`), with room left to count
    (`SequenceExhausted`).
 5. Room: at most 32 pending requests for the actor and 1,024 in the world's queue, its last place the

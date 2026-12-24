@@ -651,7 +651,8 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 			    loose.quantity);
 		for (const Query::ShipView &ship : company.ships)
 		{
-			view << "\n  " << ship.shipId << " '" << ship.displayName << "' " << ship.hullId << ", "
+			view << "\n  " << ship.shipId << " '" << ship.displayName
+			     << (ship.nameLocked ? "' (name locked) " : "' ") << ship.hullId << ", "
 			     << (ship.dockedAt.empty() ? std::string{"undocked"} : "docked at " + ship.dockedAt)
 			     << (ship.journey ? Describe(*ship.journey, snapshot.step) : "")
 			     << (ship.journey ? DescribeRaid(*ship.journey) : "")
@@ -999,10 +1000,13 @@ void ManifestConsole::RegisterCommands()
 	    3, 4, [this](Arguments arguments) { return CommandFit(arguments); });
 	RegisterCommand(
 	    "ship",
-	    "ship buy|sell [principal] <operands>: queues a player's purchase of a ship for their company "
-	    "at a station with a dry dock, at its price as it stands (buy <venue> <hull>), or the sale of "
-	    "one docked there (sell <ship>); the principal only when not connected",
-	    2, 4, [this](Arguments arguments) { return CommandShip(arguments); });
+	    "ship buy|sell|rename [principal] <operands>: queues a player's purchase of a ship for their "
+	    "company at a station with a dry dock, at its price as it stands, named as given or after the "
+	    "company (buy <venue> <hull> [name]), the sale of one docked there (sell <ship>), or a new "
+	    "name "
+	    "for one (rename <ship> <name>); the principal only when not connected. ship moderate <ship> "
+	    "<name>: as an administrator, names any ship, whose company can then name it no more",
+	    2, 5, [this](Arguments arguments) { return CommandShip(arguments); });
 	RegisterCommand(
 	    "policy",
 	    "policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%] "
@@ -1883,15 +1887,33 @@ std::string ManifestConsole::CommandShip(Arguments arguments)
 		        Company::SellShip{Operands(arguments, 1, "ship sell", kShip, 0)[0]},
 		        Company::kVersion));
 	}
+	constexpr std::array<std::string_view, 2> kNaming{"ship", "name"};
+	if (verb == "rename")
+	{
+		const Arguments o = Operands(arguments, 1, "ship rename", kNaming, 0);
+		return Queue(
+		    arguments, 1, Company::kRenameShip, Company::kVersion,
+		    Encode(Company::RenameShip{o[0], o[1]}, Company::kVersion));
+	}
+	if (verb == "moderate")
+	{
+		if (arguments.size() != 1 + kNaming.size())
+			throw std::runtime_error{"usage: ship moderate <ship> <name>"};
+		const std::vector<std::byte> payload =
+		    Encode(Company::RenameShip{arguments[1], arguments[2]}, Company::kVersion);
+		return m_pRemote ? Send(Company::kModerateShipName, Company::kVersion, payload)
+		                 : Admit(kHost, Company::kModerateShipName, Company::kVersion, payload);
+	}
 	if (verb != "buy")
-		throw std::runtime_error{std::format("expected buy or sell, got '{}'", verb)};
-	constexpr std::array<std::string_view, 2> kNames{"venue", "hull"};
-	const Arguments o = Operands(arguments, 1, "ship buy", kNames, 0);
+		throw std::runtime_error{std::format("expected buy, sell, rename or moderate, got '{}'", verb)};
+	constexpr std::array<std::string_view, 3> kNames{"venue", "hull", "name"};
+	const Arguments o = Operands(arguments, 1, "ship buy", kNames, 1);
 	return Queue(
 	    arguments, 1, Company::kBuyShip, Company::kVersion,
 	    Encode(
 	        Company::BuyShip{
-	            o[0], o[1], HullQuote(m_pRemote ? std::string{} : arguments[1], o[0], o[1])},
+	            o[0], o[1], HullQuote(m_pRemote ? std::string{} : arguments[1], o[0], o[1]),
+	            o.size() > 2 ? o[2] : std::string{}},
 	        Company::kVersion));
 }
 
