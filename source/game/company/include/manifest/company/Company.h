@@ -583,19 +583,20 @@ inline constexpr std::string_view kPricingSystem = "manifest.pricing";
 // and one Working ports.workDays is Built, the credits held for it spent, its station made
 // (Travel::OpenStation) and operated by the Corporation its company's principal directs (StartPort), on
 // booking terms that deny no one and add no premium (L04). Building is once: a station already made is
-// not made again. A port built in a frontier region with no concession grants one there (L06, D-160)
-// to its company, for concessions.termHours of running time from the running clock's present count.
-// A site whose region's public port project is Done (L85, D-164) has its station made, unless it is
-// there, run by the region's government on such terms, and a World::Operation on its market. As each
-// day's last step ends, each public port in turn: its operator pays the region the share it owes
-// (due), or is in default, its security forfeit for the share of its term left, rounded down, and the
-// rest returned; a term that ends then ends, its security returned; the venue's account's takings go to
-// the operator, which then owes shareBps of them, rounded to the nearest, a half up, or to the region's
-// public account; and with no operator its operation's tender opens for ports.operation.bidDays, or at
-// its bid close goes to the highest share, then the earliest accepted, then the company's ID, whose
-// company can lock ports.operation.security, its Corporation running the port for
-// ports.operation.termDays, or opens again. A new operator, or the region's government again, starts on
-// terms that deny no one and add no premium.
+// not made again. As each day's last step ends, a port built pays its company its venue's account's
+// takings (L115), less the docking fees a breach could still refund. A port built in a frontier region
+// with no concession grants one there (L06, D-160) to its company, for concessions.termHours of running
+// time from the running clock's present count. A site whose region's public port project is Done (L85,
+// D-164) has its station made, unless it is there, run by the region's government on such terms, and a
+// World::Operation on its market. As each day's last step ends, each public port in turn: its operator
+// pays the region the share it owes (due), or is in default, its security forfeit for the share of its
+// term left, rounded down, and the rest returned; a term that ends then ends, its security returned;
+// the venue's account's takings go to the operator, which then owes shareBps of them, rounded to the
+// nearest, a half up, or to the region's public account; and with no operator its operation's tender
+// opens for ports.operation.bidDays, or at its bid close goes to the highest share, then the earliest
+// accepted, then the company's ID, whose company can lock ports.operation.security, its Corporation
+// running the port for ports.operation.termDays, or opens again. A new operator, or the region's
+// government again, starts on terms that deny no one and add no premium.
 inline constexpr std::string_view kPortSystem = "manifest.ports";
 
 // The extraction system after it (L06, D-160), before the berths: as each simulation hour's last step

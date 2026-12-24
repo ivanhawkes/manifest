@@ -1184,6 +1184,65 @@ TEST_CASE(
 }
 
 
+TEST_CASE("A private port's takings are its company's as each day ends, passed over or stepped alike")
+{
+	constexpr std::int64_t kDocking = 500;
+	Hosted hosted;
+	hosted.StartWorking(kWest);
+
+	// Bought by Bea during the build: the port, and so its takings, stay Ada's company's.
+	REQUIRE(
+	    hosted.Run(
+	        kBea, Company::kBuy,
+	        Company::Buy{"RegionGlaukosWest", "Company2", std::numeric_limits<std::int64_t>::max()}) ==
+	    Result::Succeeded);
+	RunUntil(
+	    hosted, [&] { return hosted.Construction(kWest)->phase == PortPhase::Built; },
+	    hosted.Tuning().workDays + 1);
+	entt::registry &registry = hosted.world.Registry();
+	registry.get<World::Ship>(hosted.Find(Kind::Ship, "Ship1")).dockedAt.clear();
+	const std::uint64_t dayEnd = World::LastStepOf(hosted.world.Clock().Step(), hosted.DaySteps());
+	constexpr std::uint64_t kBefore = 100;
+	hosted.PassTo(dayEnd - kBefore);
+
+	// Fixture bootstrap: the day's fees, among them the docking fee of a booking whose first hour is
+	// not charged yet, which a breach would refund.
+	const entt::entity ship = hosted.Find(Kind::Ship, "Ship2");
+	World::Booking booking;
+	booking.venueId = kWest;
+	booking.companyId = "Company2";
+	booking.state = World::BookingState::Visit;
+	booking.lifeSupport = true;
+	booking.hours = 24;
+	booking.docking = kDocking;
+	booking.cap = kDocking;
+	booking.taken = kDocking;
+	registry.emplace<World::Booking>(ship, booking);
+	Funds(hosted, Kind::VenueAccount, kWest) = kDocking + kTakings;
+	const std::vector<std::byte> saved = hosted.world.Save();
+	const std::int64_t adas = hosted.Balance("Company1");
+	hosted.PassTo(dayEnd);
+	CHECK(hosted.Balance("Company1") == adas);
+	CHECK(CreditsOf(Stepped(hosted), "port-takings") == kTakings);
+	CHECK(hosted.Balance("Company1") == adas + kTakings);
+	CHECK(Funds(hosted, Kind::VenueAccount, kWest) == kDocking);
+
+	// Loaded, stepped the whole way and passed over: the same world.
+	Hosted stepped;
+	stepped.world.Load(saved);
+	while (stepped.world.Clock().Step() <= dayEnd)
+		stepped.Step();
+	CHECK(stepped.world.StateHash() == hosted.world.StateHash());
+
+	// Another day with nothing taken pays nothing.
+	registry.remove<World::Booking>(ship);
+	Funds(hosted, Kind::VenueAccount, kWest) = 0;
+	hosted.PassTo(dayEnd + hosted.DaySteps());
+	const std::vector<World::Activity> raised = Stepped(hosted);
+	CHECK(std::ranges::find(raised, "port-takings", &World::Activity::what) == raised.end());
+}
+
+
 TEST_CASE("A public port's operation is in the snapshot, each sealed bid its company's alone")
 {
 	Hosted hosted{{"Ada", "Bea", "Cy"}};

@@ -41,7 +41,7 @@ canonical one; each system declares its edge, so none depends on registration or
 flowchart LR
     T["manifest.travel<br/>each step"] --> L["manifest.lifeSupport<br/>each step"]
     L --> P["manifest.pricing<br/>each day's last step"]
-    P --> R["manifest.ports<br/>a port's deadline or work done"]
+    P --> R["manifest.ports<br/>a port's deadline, work done or takings"]
     R --> B["manifest.berths<br/>each hour's last step"]
     B --> S["manifest.seizure<br/>each day's last step"]
     S --> O["manifest.observe"]
@@ -342,6 +342,9 @@ the colony's market, its region then in the economy ([D-188](decision-ledger.md#
   denying no one, with no premium. The site's opportunity is used: a later start is `SiteTaken`. On a
   frontier region with no concession yet, its company is granted the region's
   ([economy: frontier concessions and extraction](economy.md#frontier-concessions-and-extraction)).
+- **Each day.** As a day ends its company is paid the port's takings, all its venue's account holds but the
+  docking fees a breach could still refund, as a [public port's](#public-ports) operator is (`port-takings`,
+  L115). They stay its company's whoever governs the region.
 
 The port serves the regions its venue lists, so their tenders may be delivered there once it is built; its
 broker has no treasury or stock, so it trades only what ships offer there.

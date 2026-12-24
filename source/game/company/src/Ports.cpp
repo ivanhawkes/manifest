@@ -389,6 +389,35 @@ std::int64_t Refundable(const entt::registry &registry, std::string_view venueId
 }
 
 
+// What the venue's account took, emptied into whoever collects it, all but what it may have to give
+// back.
+std::int64_t Takings(entt::registry &registry, const PortRules &rules, const std::string &venueId)
+{
+	World::Account &till =
+	    registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, venueId));
+	const std::int64_t takings = till.balance - std::min(till.balance, Refundable(registry, venueId));
+	till.balance -= takings;
+	return takings;
+}
+
+
+// A company's port's day ended: its takings are its company's (L115), whoever governs its region.
+void Collect(
+    SimWorld &world, const PortRules &rules, const std::string &venueId, const std::string &companyId)
+{
+	entt::registry &registry = world.Registry();
+	const std::int64_t takings = Takings(registry, rules, venueId);
+	if (takings == 0)
+		return;
+	Credit(
+	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, companyId)),
+	    takings);
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "port-takings", .companyId = companyId, .placeId = venueId, .credits = takings});
+}
+
+
 // A public port's day ended (L85): its operator pays the region the share it owes of the day before, or
 // is in default; a term that ends now ends; the day's takings in its venue's account go to its
 // operator, which owes the region its share of them, or to the region; and its operation's tender
@@ -427,11 +456,7 @@ void Operate(
 	if (!operation.companyId.empty() && now >= operation.termEnd)
 		End(world, rules, site, market, false);
 
-	World::Account &till =
-	    registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, site.venueId));
-	const std::int64_t takings =
-	    till.balance - std::min(till.balance, Refundable(registry, site.venueId));
-	till.balance -= takings;
+	const std::int64_t takings = Takings(registry, rules, site.venueId);
 	if (!operation.companyId.empty())
 	{
 		Credit(operatorAccount(), takings);
@@ -481,7 +506,11 @@ void Advance(SimWorld &world, const PortRules &rules)
 			continue;
 		}
 		if (pConstruction->phase == PortPhase::Built)
+		{
+			if (dayEnds)
+				Collect(world, rules, site.venueId, pConstruction->companyId);
 			continue;
+		}
 		if (now >= pConstruction->deadline)
 		{
 			Close(world, rules, site, market, "port-expired");
@@ -507,9 +536,9 @@ void Advance(SimWorld &world, const PortRules &rules)
 }
 
 
-// The first step the ports' system has to run in: a construction's deadline, or the step its work is
-// done, whichever is sooner; never with none under way. Goods are delivered only by command, in whose
-// step it runs.
+// The first step the ports' system has to run in: a construction's deadline, the step its work is done
+// or, once built, the day's last, whichever is soonest; never with none. Goods are delivered only by
+// command, in whose step it runs.
 std::uint64_t AdvanceNext(const SimWorld &world, const PortRules &rules)
 {
 	const entt::registry &registry = world.Registry();
@@ -527,7 +556,10 @@ std::uint64_t AdvanceNext(const SimWorld &world, const PortRules &rules)
 	for (const auto [market, construction] : world.Registry().view<const World::Construction>().each())
 	{
 		if (construction.phase == PortPhase::Built)
+		{
+			next = std::min(next, World::LastStepOf(now, rules.daySteps));
 			continue;
+		}
 		next = std::min(next, construction.deadline);
 		if (construction.phase == PortPhase::Working)
 			next = std::min(next, construction.begun + rules.workSteps);

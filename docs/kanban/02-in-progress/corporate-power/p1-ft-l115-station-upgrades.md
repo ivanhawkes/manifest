@@ -30,5 +30,5 @@ A station's operator buys its upgrades, paid in goods delivered to the station a
 - **Outfitting Lines:** ships' upgrades are sold only at a station that has them, its operator taking a share of the price. The
   scenarios' highports start with them.
 - **Refit Docks:** those upgrades cost less there.
-- **Dry Dock:** whole ships are sold there, by [L48](../ships-and-drives/p7-ft-l48-buying-and-selling-ships.md), which it needs.
+- **Dry Dock:** whole ships are sold there, by [L48](../../01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md), which it needs.
 - **Warehousing,** a new skill: more space for consigned goods, and so more storage fees.

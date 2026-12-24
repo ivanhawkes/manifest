@@ -180,7 +180,7 @@ and side by side on 1, 3 and 7 workers to the same state hashes.
 | 12a | `manifest.rescue` | `travel` | after the helm | the step a ship off its pad is out of air | a [rescued](travel.md#rescues) ship's journey, its cruise, drive and helm |
 | 13 | `manifest.lifeSupport` | `company` | after the rescues | each step | connections, onboard oxygen and cartridges, a job's draw |
 | 14 | `manifest.pricing` | `company` | after life support | each day's last step | an AI-run venue's pricing level and fees |
-| 15 | `manifest.ports` | `company` | after pricing and damage, before berths | a port's deadline and the end of its work | a port's construction, its goods and held credits, its operator, terms and station, a frontier region's concession |
+| 15 | `manifest.ports` | `company` | after pricing and damage, before berths | a port's deadline, the end of its work and, once built, each day's last step | a port's construction, its goods and held credits, its operator, terms and station, a frontier region's concession |
 | 16 | `manifest.extraction` | `company` | after ports, before berths | each hour's last step, while a project works; each day's, while a region's debts may take its governor's concession | extraction projects' haul, a region's reserves, the companies' goods and upkeep, a concession its region's largest creditor takes over |
 | 17 | `manifest.colonies` | `company` | after extraction, before berths | each day's last step, while a colony is founded, and a gathering colony's deadline | a colony's region's people; a claim's lapse and a colony's failing (L110) |
 | 18 | `manifest.lobbies` | `company` | after colonies, before berths | each day's last step, while a region is lobbied | a lobbied region's quota and lobby |
