@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -1128,6 +1129,40 @@ TEST_CASE("A company's credits buy its ship a tier of fuel bunkers, and its tank
 }
 
 
+TEST_CASE(
+    "A station's operator takes a share of an upgrade's price, a tenth lower where it has refit docks")
+{
+	for (const auto &[refit, price, share] :
+	     {std::tuple{false, 27'000, 5'400}, std::tuple{true, 24'300, 4'860}})
+	{
+		CAPTURE(refit);
+		Hosted hosted;
+		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+		if (refit)
+			hosted.world.Registry()
+			    .get<World::Systems>(hosted.Find(Kind::Market, "VenueKaupangr"))
+			    .fitted.push_back({"SkillYardRefitDocks", 1});
+		const std::int64_t &till =
+		    hosted.world.Registry()
+		        .get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueKaupangr"))
+		        .balance;
+		const std::int64_t before = till;
+
+		// A credit short of the price, neither pays.
+		Credits(hosted, "Company1").balance = price - 1;
+		CHECK(
+		    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) ==
+		    Result::InsufficientFunds);
+		CHECK(Credits(hosted, "Company1").balance == price - 1);
+		CHECK(till == before);
+		Credits(hosted, "Company1").balance = price;
+		CHECK(hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) == Result::Succeeded);
+		CHECK(Credits(hosted, "Company1").balance == 0);
+		CHECK(till == before + share);
+	}
+}
+
+
 TEST_CASE("A company's credits buy its ship a tier of cargo holds, once, and its hold grows by it")
 {
 	Hosted hosted;
@@ -1265,6 +1300,12 @@ TEST_CASE("A refused upgrade pays nothing and fits nothing")
 		CHECK(hosted.Run(actor, kUpgrade, upgrade) == expected);
 		CHECK(hosted.Seen(kAda) == before);
 	}
+	const entt::entity market = hosted.Find(Kind::Market, "VenueKaupangr");
+	const World::Systems upgrades = hosted.world.Registry().get<World::Systems>(market);
+	hosted.world.Registry().remove<World::Systems>(market);
+	CHECK(hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) == Result::WrongVenue);
+	CHECK(hosted.Seen(kAda) == before);
+	hosted.world.Registry().emplace<World::Systems>(market, upgrades);
 	World::Ship &ship = hosted.Record("Ship1");
 	ship.dockedAt.clear();
 	CHECK(hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) == Result::NotDocked);

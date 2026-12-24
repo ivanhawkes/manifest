@@ -79,7 +79,7 @@ A scenario authors `grants`, each a `grantId`, `hullId`, `venueId` and `price`: 
 chooses the hull and the venue, a player only whether and when to claim. `Claim{grantId}`, sent by a
 company's principal, makes a ship of the grant's hull at its venue as provisioning makes the starter
 (one helper serves both): life support, tanks and magazine full, parked on the smallest free pad it
-fits, connected if a connection is free. The price is paid to no one, as an upgrade's is. Each grant
+fits, connected if a connection is free. The price is paid to no one. Each grant
 once a company, its claims the company's `World::Claims`, shown in its snapshot. Refused
 `UnknownTarget`, `AlreadyClaimed`, `NoPadFree` and `InsufficientFunds`. Content refuses a grant
 whose hull has no `mass`, is not one of the game mode's hulls, or fits no pad of its venue, display
@@ -242,19 +242,22 @@ A company spends its credits on its ship's systems: a bigger hold, bigger reacti
 oxygen bank and an algae recycler ([D-096](decision-ledger.md#d-096), [D-202](decision-ledger.md#d-202)). An offer sells the tiers of one ship skill node at a cost a
 tier. `Upgrade` names the ship, the offer and the tier bought, which must be one above the ship's,
 so a request repeated for a tier the ship has is refused `AlreadyFitted` and pays nothing. The
-ship must be docked, at any venue. The checks, in order:
+ship must be docked, at a station with [Outfitting Lines](stations.md#station-upgrades). The checks, in order:
 
 1. The ship and its owner; the offer, a ship's, of a skill of the [game mode](glossary.md#game-mode)
    (`UnknownTarget`).
-2. Docked (`NotDocked`); a tier above 0 (`InvalidQuantity`); not fitted already (`AlreadyFitted`).
+2. Docked (`NotDocked`), at a station with Outfitting Lines (`WrongVenue`); a tier above 0 (`InvalidQuantity`); not fitted already (`AlreadyFitted`).
 3. The next tier, at most the offer's `maxTier`, and the systems with it fit the hull
    (`NotFittable`).
 4. The hold it would give is a whole number of totes up to the largest and still holds what is
    aboard (`CapacityExceeded`).
-5. The cost is in the company's account (`InsufficientFunds`).
+5. The price is in the company's account (`InsufficientFunds`).
 
-It then pays the cost, which is paid to no one and leaves the economy, and fits the tier. The graphical client buys
-from [the ship's skill tree](client.md#the-skill-trees).
+It then pays the price and fits the tier. The price is `Company::UpgradePrice`: the offer's cost, less a tenth
+(`stations.refitDiscountBps`) where the station has Refit Docks. A fifth of it (`stations.operatorShareBps`) goes
+into the station's account, its operator's takings, and the rest is paid to no one and leaves the economy
+([D-206](decision-ledger.md#d-206)). The graphical client buys from
+[the ship's skill tree](client.md#the-skill-trees).
 
 What a ship may carry is one rule, `Fits` in `Company.cpp`, which the purchase and the save check
 share. Each system must be a Skill node of the game mode that targets a ship

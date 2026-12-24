@@ -77,6 +77,9 @@ constexpr std::string_view kCartridges = "ItemCarbonScrubberCartridge";
 // OfferCargoHolds' tier 1 (D-096), the one credit sink of the loop.
 constexpr std::int64_t kHoldsCost = 27000;
 
+// What of it leaves the economy: the station's operator takes a fifth.
+constexpr std::int64_t kHoldsSunk = 21600;
+
 // A journey from Phestos to Briseis on the power law is minutes, so this bounds one with room to spare.
 constexpr std::uint64_t kJourneySteps = std::uint64_t{60} * 60 * 12;
 
@@ -570,7 +573,7 @@ void FromCruise(Hosted &hosted)
 	// The holds, bought with what the run earned, their capacity the ship's.
 	const Company::Upgrade holds{"Ship1", "OfferCargoHolds", 1};
 	const std::uint64_t sequence = hosted.services.requests.NextSequence(kAda);
-	hosted.sunk += kHoldsCost;
+	hosted.sunk += kHoldsSunk;
 	REQUIRE(hosted.Run(kAda, Company::kUpgrade, Company::kVersion, holds) == Result::Succeeded);
 	const CompanyView upgraded = hosted.Seen();
 	CHECK(upgraded.credits == cancelled.credits - kHoldsCost);
@@ -644,7 +647,7 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 			if (applied.step == step)
 				replayed.world.Commands().Push(applied.command);
 		if (step + 1 == bought->step)
-			replayed.sunk += kHoldsCost;
+			replayed.sunk += kHoldsSunk;
 		replayed.Step();
 	}
 	CheckLedger(replayed);

@@ -434,6 +434,16 @@ ones alone, and uses them up. It moves no credits. Checked in order, writing not
 A contractor that defaults or whose term ends leaves its upgrades to the region, and its goods in the warehouse stay
 its own. Every player sees every station's upgrades (`Snapshot::stations`); a station with none is not listed.
 
+What they do:
+
+- **Outfitting Lines** sell [ships' upgrades](companies.md#upgrades): `Manifest.Company.Upgrade` is refused `WrongVenue`
+  at a station without them. `stations.operatorShareBps` of each price, a fifth, goes into the station's account, which
+  is its operator's company's as the day ends, or a public port's contractor's as its other takings are; 5,400 credits of
+  a tier of cargo holds.
+- **Refit Docks** sell them `stations.refitDiscountBps`, a tenth, cheaper; the operator's share is of the lower price.
+- **Dry Dock** does nothing yet: selling whole ships is
+  [L48](kanban/01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)'s.
+
 What a station may hold is one rule, `Content::StationFits`: yard skills of the game mode, each once, within its
 `maxTiers` and with what it requires held too. A scenario's venues, a purchase and a save are all held to it. Modular Hull Production is not for sale.
 
@@ -539,9 +549,10 @@ owner's to see (`Snapshot::bookings`). The graphical client's owners' screens ar
   `data/ships/oxygen-tanks.yaml` and an endurance above 0, at most 64 tanks) and
   `scrubberCartridges`. A value left out is open, not 0: the compact hull authors no cartridges.
 - **Tuning** (`data/tuning/balance.yaml`) authors `lifeSupport`, `charges`, `bookings` (windows
-  above 0 and at most a year, `priorityBps` at most `maxPriorityBps`, at most 1,000,000) and `ports` (a
+  above 0 and at most a year, `priorityBps` at most `maxPriorityBps`, at most 1,000,000), `ports` (a
   cost above 0, `mobilisationBps` up to 10,000, `workDays` above 0 and below `deadlineDays`, at most 36,500,
-  and its goods). Content refuses
+  and its goods) and `stations` (`operatorShareBps` from 0 to 10,000, `refitDiscountBps` from 0 and below
+  10,000). Content refuses
   rates not above 0, a life-support item of no such ID or in another unit, a pad class unknown,
   charged twice or left out, a fee below 0, an arrears rate above the usury limit, a usury limit
   outside 0 to 1,000,000 and a grace outside 0 to 36,500 days.

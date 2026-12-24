@@ -8,13 +8,21 @@
 #include <entt/entt.hpp>
 
 #include <manifest/content/Content.h>
+#include <manifest/effects/EffectTypes.h>
 #include <manifest/world/State.h>
 
 
-// What a ship's fitted systems make of its hull's life support. The simulation, the policy's estimates
-// and the readouts all read these, so that they cannot disagree (D-202).
+// What a ship's fitted systems make of its hull's life support, and what any fitted add to a stat. The
+// simulation, the policy's estimates and the readouts all read these, so that they cannot disagree
+// (D-202).
 namespace Manifest::World
 {
+// What the fitted systems alone, a ship's or a station's upgrades, add to the stat, over any hull's
+// own; a system of no skill the game mode has adds nothing (a purchase and a load refuse it).
+double Added(
+    const Content::ContentSet &content, std::span<const Fitting> fitted, Core::EffectStat stat);
+
+
 // The capacities of the ship's oxygen tanks, in kilograms: its hull's bank, its endurance lengthened by
 // the days its Life Support adds (Content::TanksOf); none for a hull with no bank.
 std::vector<double> OxygenTanks(

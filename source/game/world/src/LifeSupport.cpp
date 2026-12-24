@@ -12,10 +12,6 @@
 
 namespace Manifest::World
 {
-namespace
-{
-// What the fitted systems alone add to the stat, over any hull's own; a system of no skill the game
-// mode has adds nothing (Company::Upgrade and a load refuse it).
 double Added(const Content::ContentSet &content, std::span<const Fitting> fitted, Core::EffectStat stat)
 {
 	std::map<std::string, int> tiers;
@@ -24,7 +20,6 @@ double Added(const Content::ContentSet &content, std::span<const Fitting> fitted
 			tiers[pSkill->targetEffectID] = fitting.tier;
 	return Core::ShipStat(Core::EffectCatalogue::Default(), {}, tiers, stat);
 }
-} // namespace
 
 
 std::vector<double> OxygenTanks(

@@ -613,7 +613,7 @@ market observations](trading.md).
 ### Offer
 
 Something a company may buy (`Content::OfferDefinition`, `data/offers`): a tier at a time of a
-[skill node](#skill-node) fitted to its ship as a ship system with its own credits
+[skill node](#skill-node) fitted to its ship as a ship system with its own credits, at a station with outfitting lines
 (`Manifest.Company.Upgrade`; [companies, ships and cargo](companies.md)), or to a station it operates with
 goods ([stations: station upgrades](stations.md#station-upgrades)).
 

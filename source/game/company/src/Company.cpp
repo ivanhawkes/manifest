@@ -276,10 +276,11 @@ int Connected(const entt::registry &registry, std::string_view venueId)
 }
 
 
-// The systems bought for the ship, none before its first.
-std::span<const World::Fitting> Fitted(const entt::registry &registry, entt::entity ship)
+// The systems bought for the ship, or the upgrades for the station by its market, none before the
+// first.
+std::span<const World::Fitting> Fitted(const entt::registry &registry, entt::entity holder)
 {
-	const auto *pSystems = registry.try_get<const World::Systems>(ship);
+	const auto *pSystems = registry.try_get<const World::Systems>(holder);
 	return pSystems ? std::span<const World::Fitting>{pSystems->fitted}
 	                : std::span<const World::Fitting>{};
 }
@@ -1285,6 +1286,10 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 		return Result::NotDocked;
 	if (World::SettingOut(registry, shipEntity))
 		return Result::Travelling;
+	const std::span<const World::Fitting> station =
+	    Fitted(registry, rules.identities.Find(Kind::Market, ship.dockedAt));
+	if (World::Added(rules.content, station, Core::EffectStat::YardFitSlots) <= 0.0)
+		return Result::WrongVenue;
 	const Content::OfferDefinition &terms = *offer->second;
 	auto next = NextTier(registry.try_get<World::Systems>(shipEntity), terms, upgrade.tier);
 	if (const Result *refused = std::get_if<Result>(&next))
@@ -1300,10 +1305,18 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 		return Result::CapacityExceeded;
 	World::Account &account =
 	    registry.get<World::Account>(rules.identities.Find(Kind::CompanyAccount, ship.companyId));
-	if (account.balance < terms.cost)
+	const std::int64_t price = UpgradePrice(rules.content, terms, station);
+	if (account.balance < price)
 		return Result::InsufficientFunds;
 
-	account.balance -= terms.cost;
+	account.balance -= price;
+	std::int64_t &till =
+	    registry.get<World::Account>(rules.identities.Find(Kind::VenueAccount, ship.dockedAt)).balance;
+	const std::int64_t share = Jettison::Math::MulDiv(
+	                               price, rules.content.tuning.stations.operatorShareBps,
+	                               Core::kWholeBps, Jettison::Math::Round::HalfUp)
+	                               .value();
+	till += std::min(share, Core::kMaxCredits - till);
 
 	// The tanks its Life Support adds arrive empty.
 	if (auto *pSupport = registry.try_get<World::LifeSupport>(shipEntity))
@@ -1315,7 +1328,7 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 	        .companyId = ship.companyId,
 	        .shipId = upgrade.shipId,
 	        .placeId = ship.dockedAt,
-	        .credits = -terms.cost});
+	        .credits = -price});
 	registry.emplace_or_replace<World::Systems>(shipEntity, std::move(systems));
 	return Result::Succeeded;
 }
@@ -1824,6 +1837,19 @@ std::uint64_t PelletTotes(
 	const double totes = std::max(0.0, capacity - held - aboard) / kilogramsPerTote;
 	return static_cast<std::uint64_t>(
 	    held + aboard < tuning.magazineFillShare * capacity ? std::ceil(totes) : std::floor(totes));
+}
+
+
+std::int64_t UpgradePrice(
+    const Content::ContentSet &content, const Content::OfferDefinition &offer,
+    std::span<const World::Fitting> station)
+{
+	if (World::Added(content, station, Core::EffectStat::YardRefitSlots) <= 0.0)
+		return offer.cost;
+	return offer.cost - Jettison::Math::MulDiv(
+	                        offer.cost, content.tuning.stations.refitDiscountBps, Core::kWholeBps,
+	                        Jettison::Math::Round::Down)
+	                        .value();
 }
 
 

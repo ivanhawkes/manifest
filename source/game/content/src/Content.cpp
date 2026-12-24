@@ -1062,6 +1062,11 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        ports.deadlineDays <= kMostPortDays,
 		    "ports", "needs 0 < workDays < deadlineDays <= 36500");
 		CheckTotes(checker, registry, ports.inputs, "ports.inputs");
+		const StationTuning &stations = tuning.stations;
+		checker.Require(
+		    stations.operatorShareBps >= 0 && stations.operatorShareBps <= Core::kWholeBps &&
+		        stations.refitDiscountBps >= 0 && stations.refitDiscountBps < Core::kWholeBps,
+		    "stations", "needs operatorShareBps in [0, 10000] and refitDiscountBps in [0, 10000)");
 		const PortOperationTuning &operation = ports.operation;
 		checker.Require(
 		    operation.bidDays > 0 && operation.bidDays < operation.termDays &&

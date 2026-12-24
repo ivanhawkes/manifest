@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -86,16 +87,18 @@ struct Service
 };
 
 // The players' command that buys a tier of an offer (Content::OfferDefinition) for their company's
-// ship with the company's credits, paid to no one, while the ship is docked (D-096). The ship's
-// Systems take the offer's skill at the tier, and its hold is then its hull's CargoVolume with every
-// system's effect at its tier, as the effects engine computes a hull's stats. The tier is the one
-// bought, one above the ship's, so a request repeated for a tier the ship has pays nothing and is
-// refused AlreadyFitted. It checks before it writes: the ship (UnknownTarget), that the sender's
-// company owns it (NotAuthorised), the offer, of a skill of the game mode (UnknownTarget), that the
-// ship is docked (NotDocked), a tier above 0 (InvalidQuantity), not fitted already (AlreadyFitted),
-// the next tier, at most the offer's, on a hull with a slot for the skill's effect and every
-// prerequisite fitted to the ship at its tier (NotFittable), a hold of a whole number of totes up to
-// kMaxHoldTotes (CapacityExceeded), and the cost in the company's account (InsufficientFunds).
+// ship with the company's credits, while the ship is docked at a station with outfitting lines (D-096,
+// D-206). It pays UpgradePrice, stations.operatorShareBps of it, to the nearest credit, into the
+// station's account and the rest to no one. The ship's Systems take the offer's skill at the tier, and
+// its hold is then its hull's CargoVolume with every system's effect at its tier, as the effects engine
+// computes a hull's stats. The tier is the one bought, one above the ship's, so a request repeated for
+// a tier the ship has pays nothing and is refused AlreadyFitted. It checks before it writes: the ship
+// (UnknownTarget), that the sender's company owns it (NotAuthorised), the offer, of a skill of the game
+// mode (UnknownTarget), that the ship is docked (NotDocked), at a station with the lines (WrongVenue),
+// a tier above 0 (InvalidQuantity), not fitted already (AlreadyFitted), the next tier, at most the
+// offer's, on a hull with a slot for the skill's effect and every prerequisite fitted to the ship at
+// its tier (NotFittable), a hold of a whole number of totes up to kMaxHoldTotes (CapacityExceeded), and
+// the price in the company's account (InsufficientFunds).
 struct Upgrade
 {
 	std::string shipId;
@@ -238,7 +241,7 @@ void Revoke(
 // docs/ships-plan.md, "A scenario's hull grants"): a ship of the grant's hull at its venue, made as
 // provisioning makes the starter, its life support, tanks and magazine full, parked on the smallest
 // free pad it fits and connected to the venue's life support where a connection is free; the price
-// paid to no one, as an upgrade's is, and the ship named DefaultShipName's for its numeral among the
+// paid to no one, and the ship named DefaultShipName's for its numeral among the
 // company's ships. The sender's company is the one its principal owns; each grant once a company.
 // Refused, writing nothing, for a sender with no company or no such grant (UnknownTarget), a grant
 // claimed already (AlreadyClaimed), no free pad the hull fits (NoPadFree) and the price more than the
@@ -541,6 +544,13 @@ struct HaulMoongate
 std::uint64_t PelletTotes(
     const Content::FuelTuning &tuning, double capacity, double held, double aboard,
     double kilogramsPerTote);
+
+// What a tier of a ship's offer costs at a station with the upgrades (D-206): the offer's cost, less
+// stations.refitDiscountBps of it, rounded down, at one with refit docks. What Upgrade charges, and
+// what a readout is to show.
+std::int64_t UpgradePrice(
+    const Content::ContentSet &content, const Content::OfferDefinition &offer,
+    std::span<const World::Fitting> station);
 
 inline constexpr std::string_view kClaim = "Manifest.Company.Claim";
 inline constexpr std::string_view kProvision = "Manifest.Company.Provision";

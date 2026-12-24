@@ -447,7 +447,8 @@ inline constexpr std::size_t kOfferTargetCount = 2;
 
 // What a company may buy (docs/companies.md, "Upgrades"; docs/stations.md, "Station upgrades"), named
 // by its offerId: a tier at a time of a Skill node fitted to its target, up to its maxTier, the skill's
-// at most. A ship's is paid for in credits and a station's in goods, which leave the economy.
+// at most. A ship's is paid for in credits, a share to the station's operator (StationTuning) and the
+// rest leaving the economy, and a station's in goods, used up.
 struct OfferDefinition
 {
 	std::string offerId;
@@ -1099,6 +1100,14 @@ struct PortTuning
 	PortOperationTuning operation;
 };
 
+// A ship's upgrade bought at a station (L115, D-206): operatorShareBps of its price goes to the
+// station's account, and one with refit docks sells it refitDiscountBps cheaper.
+struct StationTuning
+{
+	int operatorShareBps{0};
+	int refitDiscountBps{0};
+};
+
 // What a hull's contact costs its owner (D-156): one that closed at safeSpeed metres a second or more
 // bills its hull, in credits, creditsPerTonneSpeedSquared for each tonne it weighs and each square
 // metre a second its closing speed passes safeSpeed by.
@@ -1220,6 +1229,7 @@ struct TuningDefinition
 	RaidTuning raids;
 	InsuranceTuning insurance;
 	PortTuning ports;
+	StationTuning stations;
 	BrokerTuning brokers;
 	ConcessionTuning concessions;
 	ExtractionTuning extraction;

@@ -275,7 +275,7 @@ chooses the hull and the venue; a player chooses only whether and when to claim.
 - **`Manifest.Company.Claim{grantId}`**, sent by the company's principal, makes a ship of the
   grant's hull at its venue as provisioning makes the starter (one helper serves both): life
   support, tanks and magazine full, parked on the smallest free pad it fits, connected if a
-  connection is free. The price is paid to no one, as an upgrade's is. Each grant once a company.
+  connection is free. The price is paid to no one. Each grant once a company.
   Refused `UnknownTarget`, `AlreadyClaimed` (a new result), `NoPadFree` and `InsufficientFunds`.
 - **State.** `World::Claims` on a company: the grants it has claimed, by ID, in order.
 - **Content** refuses a grant whose hull has no `mass`, is not one of its scenario's game mode's
