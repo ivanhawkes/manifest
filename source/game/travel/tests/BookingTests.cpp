@@ -749,6 +749,35 @@ TEST_CASE("A ship denied while on its way is refused at the pad, its journey fai
 }
 
 
+TEST_CASE("A tug takes a ship past a nearer private port that denies its company")
+{
+	for (const bool denied : {false, true})
+	{
+		CAPTURE(denied);
+		Hosted hosted;
+		REQUIRE(hosted.Go(kAda, "Ship1") == Result::Succeeded);
+		hosted.StepTo("Ship1", Leg::Cruising);
+		if (denied)
+			REQUIRE(hosted.SetTerms(0, {"Company1"}) == Result::Succeeded);
+		hosted.RunJourney("Ship1");
+		if (!denied)
+		{
+			// Lifted off at Dyflinn with no air, it is brought back there.
+			REQUIRE(hosted.Go(kAda, "Ship1", "VenueJorvik") == Result::Succeeded);
+			hosted.StepTo("Ship1", Leg::Clearing);
+		}
+		const entt::entity ship = hosted.Ship("Ship1");
+		std::ranges::fill(hosted.world.Registry().get<World::LifeSupport>(ship).tanks, 0.0);
+		hosted.Step();
+		hosted.Step();
+		REQUIRE(hosted.Journey("Ship1").Towed());
+		CHECK((hosted.Journey("Ship1").venueId == kDyflinn) == !denied);
+		hosted.RunJourney("Ship1");
+		CHECK(hosted.Journey("Ship1").leg == Leg::Arrived);
+	}
+}
+
+
 TEST_CASE("A standing job routes round a private port that denies its company")
 {
 	// The venues Ada's job chooses to trade between in its first minute, with Dyflinn denying her or

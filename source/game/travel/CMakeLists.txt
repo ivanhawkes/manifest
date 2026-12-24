@@ -15,6 +15,7 @@ manifest_add_module(travel
 	TESTS
 		tests/BookingTests.cpp
 		tests/RaidTests.cpp
+		tests/RescueTests.cpp
 		tests/TravelTests.cpp
 	PUBLIC_LIBRARIES
 		Jettison::Dock

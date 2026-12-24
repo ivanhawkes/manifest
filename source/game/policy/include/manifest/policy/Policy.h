@@ -122,14 +122,28 @@ inline constexpr std::string_view kPurchaseSystem = "manifest.purchases";
 // where not; each leg's life support and fuel
 // rounded up. Its seconds are each leg's cruise and fuel.legAllowanceSeconds. It is fuelled while the
 // tanks can fly every leg with a hundredth and a gram to spare, filled at each venue the ship refuels
-// at that sells the fuel. The ship is a World::Ship with a Sim::Transform, the thrust above 0 and at
-// most full, and now the world's time (Jettison::Time::SimClock::Now).
+// at that sells the fuel. Its air lasts while the ship's own (World::AirOf) would for its seconds, with
+// kAirMarginDays to spare where both of its goods are on sale at the destination, by its owner's
+// reports, and kAirReserveDays where not, to go on to a venue that sells them; a ship in space, with
+// nowhere to wait, needs no more than the way there. The ship is a World::Ship with a Sim::Transform,
+// the thrust above 0 and at most full, and now the world's time (Jettison::Time::SimClock::Now).
 struct Route
 {
 	std::int64_t charges{0};
 	double seconds{0.0};
 	bool fuelled{true};
+	bool airLasts{true};
 };
+
+// The days of air a job keeps past a route's: for a queue at its end, and for the trip on to another
+// planet at full thrust, some five days, from a station that sells none (D-209).
+inline constexpr double kAirMarginDays = 1.0;
+inline constexpr double kAirReserveDays = 6.0;
+
+// The share left of its tanks, or of a cartridge, under which a job fills or replaces it where it is
+// docked: a cartridge thrown away half used costs some 400 credits, and a starter so leaves with at
+// least fifteen days of air.
+inline constexpr double kRestockShare = 0.5;
 
 Route EstimateRoute(
     const entt::registry &registry, const World::Identities &identities,

@@ -411,12 +411,19 @@ glm::vec3 OfSteps(const std::array<std::int8_t, 3> &steps);
 // reference given (null for the ship's own frame).
 Jettison::Physics::FlightControls ControlsOf(const Fly &fly, entt::entity reference);
 
+// What a rescue costs a ship of the hull, in whole credits, at least 1 (D-209): rescue.dockingFees of
+// its fee class's docking fee as the charges author it, whatever any venue posts.
+std::int64_t RescueFee(const Content::ContentSet &content, std::string_view hullId);
+
 // The systems, by the names the step's table gives them: the journeys'; the one that leaves a helm
-// whose lease has run out (World::HelmLease); and the one that bills a hull for the contacts physics
+// whose lease has run out (World::HelmLease); the one that has a tug take a ship whose oxygen or
+// scrubbing is spent to the nearest station (D-209), before manifest.lifeSupport draws the step's air;
+// and the one that bills a hull for the contacts physics
 // began that step, after physics and manifest.travel, which a ship's bill (World::Damage) is held for
 // until it is docked (D-156).
 inline constexpr std::string_view kSystem = "manifest.travel";
 inline constexpr std::string_view kHelmSystem = "manifest.helm";
+inline constexpr std::string_view kRescueSystem = "manifest.rescue";
 inline constexpr std::string_view kDamageSystem = "manifest.damage";
 
 // What a hull of that many kilograms owes for a contact that closed at that speed, in whole credits: 0

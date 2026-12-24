@@ -621,6 +621,10 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    balance, "version: 1\ndamage: {creditsPerTonneSpeedSquared: 0}\n",
 	    "damage.creditsPerTonneSpeedSquared must be in [1, 1000000]");
 	CheckRefused(
+	    balance, "version: 1\nrescue: {dockingFees: 0}\n", "rescue needs dockingFees in [1, 1000000]");
+	CheckRefused(balance, "version: 1\nrescue: {accelerationMilliG: 99}\n", "in [100, 1000]");
+	CheckRefused(balance, "version: 1\nrescue: {airDays: 0}\n", "airDays above 0 and at most 365");
+	CheckRefused(
 	    balance, "version: 1\neconomy: {wageTax: {surplusBps: 9999}}\n",
 	    "needs stepBps in [0, 10000], reservePerPerson at least 0 and surplusBps in [10000, 1000000]");
 	CheckRefused(

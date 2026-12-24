@@ -594,11 +594,21 @@ struct Journey
 	// What raiders have taken from it on the way (L23), its company's goods and freight alike, by item.
 	std::vector<Lot> raided{};
 
+	// What its company pays as it docks for being rescued out of air (D-209), whole credits, above 0
+	// for a tow alone: a tug's journey, whose station is the nearest and whose drive is the tug's.
+	std::int64_t rescueFee{0};
+
 	bool operator==(const Journey &) const = default;
 
 	bool Ended() const
 	{
 		return leg == Leg::Arrived || leg == Leg::Failed;
+	}
+
+	// Whether a tug has it (D-209).
+	bool Towed() const
+	{
+		return rescueFee > 0 && !Ended();
 	}
 };
 
@@ -984,7 +994,7 @@ struct Pantry
 // occupant-days left in each installed scrubber cartridge, in its hull's order; the venue whose station
 // life support it is connected to, empty while it draws on its own; and the step from which the tank
 // exchange under way keeps it docked no longer (L07), 0 for none. Provisioning fills it once; only
-// Refill, Replace and Exchange add to it.
+// Refill, Replace, Exchange and a rescue (D-209) add to it.
 struct LifeSupport
 {
 	std::vector<double> tanks;

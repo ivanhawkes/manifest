@@ -431,6 +431,17 @@ damage:
   safeSpeed: 2
   creditsPerTonneSpeedSquared: 50
 
+# A ship out of oxygen or scrubbing is towed to the nearest station (L45, D-209, the user's, 2026-12-24): a large
+# fee, and the ship and its cargo kept. Best guesses. The fee is fifty of its class's docking fees above, 5,000 for
+# the starter: a fifth of a new company's credits, some six times the 30 days of air it went without and more than
+# twice what a trip between planets burns. The tug pulls a quarter of a g with no boost, so a tow takes
+# twice as long as flying there at full thrust. The ten days of air it leaves are two trips between planets, enough
+# to reach a station that sells more.
+rescue:
+  dockingFees: 50
+  accelerationMilliG: 250
+  airDays: 10
+
 market:
   # What a venue takes from each side of a fill, in basis points of its gross (D-083).
   listingFeeBps: 40

@@ -2049,7 +2049,7 @@ void RegisterCommands(
 	     .access =
 	         Jettison::Ecs::Access::Of<World::LifeSupport, World::Ship, World::Job, World::Systems>()
 	             .Writing<World::LifeSupport, World::Job>(),
-	     .after = {std::string{Travel::kSystem}, std::string{Travel::kHelmSystem}},
+	     .after = {std::string{Travel::kRescueSystem}},
 	     .run = [rules](entt::registry &registry, double step) { Breathe(registry, *rules, step); }},
 	    {.next = [rules](const SimWorld &target) { return BreatheNext(target, *rules); },
 	     .skip = [rules](SimWorld &target, std::uint64_t passed, double)

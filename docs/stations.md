@@ -82,8 +82,9 @@ stateDiagram-v2
 The state diagram shows a ship's connection over its life. On its own, the ship draws its hull's
 `occupants` times the step's share of a day: `lifeSupport.oxygenKilogramsPerOccupantDay` (1 kg)
 from its tanks, first to last, and the same occupant-days from its cartridges, first to last. It
-never draws more than is left, so an empty tank or cartridge stays at 0. Running out has no
-consequence yet. A hull with no occupants uses nothing.
+never draws more than is left, so an empty tank or cartridge stays at 0. A ship off its pad with either
+all spent is towed to the nearest station for a fee ([rescues](travel.md#rescues)); one docked never is,
+connected or not. A hull with no occupants uses nothing.
 
 Two [upgrades](companies.md#upgrades) change this ([D-202](decision-ledger.md#d-202)). An algae recycler
 takes its tier's share (`lifeSupport.recyclerShares`) off both draws. Life Support lengthens the hull's
@@ -93,7 +94,7 @@ Provisioning a player (`Company::Provision`, in [companies](companies.md)) gives
 every tank full and every cartridge fresh, once, connected at the
 [starter venue](glossary.md#starter-venue). It is refused `NoServiceFree` when the starter venue
 has no connection free. Nothing else restores supplies: not docking, not connecting, not a retried
-command, not a load. Only Refill, Replace and Exchange add to them.
+command, not a load. Only Refill, Replace, Exchange and a rescue add to them.
 
 ### Resupply: Refill and Replace
 
@@ -577,7 +578,7 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
 
 - The station's own oxygen is not modelled: a connection draws on nothing, and stations have no
   outages.
-- Running out of oxygen or scrubbing has no consequence yet.
+- A ship docked at a venue with no connection free may stay there with no air at no cost.
 - Consignment storage fees ([D-171](decision-ledger.md#d-171)) are charged to the owner's account by the economy, not as a lot's charges; tolls
   with gates, [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md), and moongates, [L35](kanban/03-done/space/p3-ft-l35-moongates.md).
 - Bookings: one at a time a ship, for docking alone; storage, refuelling and repairs are candidate

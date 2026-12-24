@@ -114,7 +114,12 @@ less the route's charges (`Policy::EstimateRoute`):
   totes the hold has room for, the totes bought weighing with the rest. Only the fuels a drive burns
   hold it to a margin, so a hull with no reaction mass tanks is not taken as unfuelled.
 
-A route the tanks cannot fly with a gram to spare is not a candidate. A trade is kept only when
+A route the tanks cannot fly with a gram to spare is not a candidate, nor one the ship's air would not last
+(`Policy::Route::airLasts`, [D-209](decision-ledger.md#d-209)): its legs' time and a day more where the owner's reports
+have both oxygen and cartridges on sale at its end, or six days, a trip on to another planet, where not. No leg is set out on
+past it either, the job blocking instead, so a job does not live off [rescues](travel.md#rescues). Docked with no lot,
+a job first refills the tanks once they are under half full and replaces each cartridge under half, from the hold and
+the venue's asks through its owner's own commands, where the venue sells them and the account covers them. A trade is kept only when
 its estimate is above the policy's `targetProfit`.
 
 **Margins.** Prices move before a ship lands, by some 5%, so a thin trade often ends in a loss. The job takes

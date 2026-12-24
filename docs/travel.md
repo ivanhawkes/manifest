@@ -249,6 +249,35 @@ the rest still owed.
 
 An autopilot's estimate counts neither the risk nor the premium, and an NPC insures nothing.
 
+### Rescues
+
+A ship off its pad whose own oxygen or scrubbing is all spent is rescued ([D-209](decision-ledger.md#d-209),
+`manifest.rescue`): a tug tows it to the nearest station, and its company pays a large fee and keeps the ship and
+its cargo. The travel screen warns under five days of air and beside each trip the ship's air would not last.
+
+- **Where to.** The nearest station now, in the ship's star system, with a pad its hull fits and that admits its
+  company, so a private port that denies it is passed over. With none in the system it is the one the fewest
+  gates away. Where every pad is taken it waits in the queue as any ship does. A ship already waiting for a pad
+  is seen on to it.
+- **When.** In the step after the last of either is drawn; a ship on a lane as it comes out, and one the docks are
+  still lifting once it is clear. The fast-forward wakes for that step.
+- **The tow** is a journey (`World::Journey`, its `rescueFee` above 0) that the engine flies, saves and
+  passes over as any other: at `rescue.accelerationMilliG`, a quarter of a g with no boost, about twice as long
+  as flying there; on the tug's fuel, its tolls and its docking paid by the tug, and left alone by raiders. The journey it was on
+  ends, what that paid stays paid, and a protected return it held out of a system it is towed from is given
+  back. Its cargo and freight stay aboard, their deadlines running, and a booking stays open until its own
+  windows close it. Its pilot's helm is given up, and neither helm nor journey is given until it docks; a standing
+  job then goes on from there.
+- **The fee**, charged as it docks: `rescue.dockingFees` (50) of the docking fee its fee class is authored, whatever
+  the station posts: 5,000 credits for the starter. It goes evenly to the regions on the station's planet, or to the
+  station where there are none. What the company cannot pay it owes them as it does
+  [a fine](companies.md#fines-owed); no ship is held for it, and no licence is revoked.
+- **What it leaves**, for that fee: `rescue.airDays` (10) of oxygen and scrubbing, as far as the hull holds them, so
+  the ship can fly on to a station that sells more.
+
+It is no cheap ferry: a ship that sets out with no air is towed back to the planet it left, its fare spent. A tow
+that fails on the way, as at a port that has come to deny the company, is begun again to the next nearest, for the one fee.
+
 ### Gate fares
 
 A journey pays the toll of every gate it enters as it starts ([D-130](decision-ledger.md#d-130)). Each toll is
@@ -624,7 +653,10 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
 ## Limits and open work
 
 - The console has no override or licence commands, and no venue sells a tow out of a radius
-  ([ships plan](ships-plan.md#the-exclusion-radius)).
+  ([ships plan](ships-plan.md#the-exclusion-radius)). A [rescue](#rescues) crosses the radii about bodies freely, unfined.
+- A ship out of air in a system no station will take it from is not rescued until one will. Nothing puts one there
+  today: a ship goes only to a system with a station that admits it.
+- Anyone near a rescue's last leg sees an ordinary ship: no tug is drawn.
 - A policy's estimate prices a leg round the bodies its ends orbit, not every body and sphere in the way
   (a `shortcut:` in `Policy.cpp`), and holds its tanks to 1% more. Between two low
   stations of one planet, where a second's difference can change the course found, it has been seen 3% off
@@ -659,7 +691,8 @@ The settled choices are in [decisions](decision-ledger.md#travel-and-fuel). The 
 [D-108](decision-ledger.md#d-108) (the torch and its two fuels),
 [D-132](decision-ledger.md#d-132) (moongates and the fare scale),
 [D-155](decision-ledger.md#d-155) (handing the helm over),
-[D-165](decision-ledger.md#d-165) (crossing a stargate pair) and
+[D-165](decision-ledger.md#d-165) (crossing a stargate pair),
+[D-209](decision-ledger.md#d-209) (rescues) and
 [D-166](decision-ledger.md#d-166) (rival pairs, and a journey kept to its route). How it was built is in the
 [Stage 4 record](history/stage-4-trading-plan.md#delivered-w05-2026-11-20), with W17 and W21 after
 it.
@@ -675,6 +708,6 @@ it.
   `source/game/world/include/manifest/world/State.h`; `Content::FuelTuning`,
   `Content::DriveDefinition` and `Content::CruiseModel` in `source/game/content/include/manifest/content/Definitions.h`.
 - Refuelling and `SetRefuel`: `source/game/company/src/Company.cpp`.
-- Tests: the `travel` suite (`source/game/travel/tests/TravelTests.cpp`); `fixture_cruise` and
+- Tests: the `travel` suite (`source/game/travel/tests/TravelTests.cpp`, and `RescueTests.cpp` for rescues); `fixture_cruise` and
   `fixture_burn` (`source/test/FixtureTests.cpp`) for a cruise fast-forwarded and a policy's burns
   on the manned profile; `policy` for the lot's fuel charge.

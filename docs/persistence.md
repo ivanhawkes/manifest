@@ -320,6 +320,7 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `gate-in`, `gate-out` | A ship goes into the gate `place` for the gate `to`, with the seconds the lane takes, and comes out at `place`. |
 | `docking`, `toll`, `fine`, `berth`, `arrears` | What a journey pays as it starts, the hour's berth fee, with any arrears it pays off, arrears paid on leaving or from a seizure, and a fine owed, paid later to `place` with no ship. |
 | `raided` | Raiders take `totes` of an `item` from a ship on its way `to` a venue ([raiders](travel.md#raiders)), its company's or a shipper's. |
+| `tow`, `rescue` | A tug takes a ship out of air for the station `to` ([rescues](travel.md#rescues)); and what its company pays as it docks at `place`, in negative `credits`, the rest owed and later paid as a `fine`. |
 | `premium`, `uninsured`, `claim-paid` | A ship's cargo insured as it leaves `place` for `to`, in negative `credits`; one set to be insured whose company could not pay; and what the insurer pays for a raid. |
 | `report` | A company buys a venue `place`'s [market report](trading.md#market-observations): its price, in negative `credits`, paid to the venue. |
 | `storage` | A day's storage fee for a company's consignment or [warehouse receipt](trading.md#warehouse-receipts) at the venue `place`: its `totes` of an `item` left on sale or held, the fee in negative `credits`, paid to the venue. |

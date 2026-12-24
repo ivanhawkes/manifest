@@ -393,6 +393,7 @@ TEST_CASE(
 	        "gates",
 	        std::string{Travel::kSystem},
 	        std::string{Travel::kHelmSystem},
+	        std::string{Travel::kRescueSystem},
 	        std::string{Travel::kDamageSystem},
 	        std::string{Company::kLifeSupportSystem},
 	        std::string{Company::kPricingSystem},
@@ -1907,6 +1908,9 @@ TEST_CASE(
 		const Manifest::Content::DriveDefinition &torch =
 		    *Manifest::Content::DriveOf(hosted.fleet->Content(), hosted.Record().hullId);
 		const World::Fuel full = hosted.Fuel();
+
+		// No one aboard to run out of air: at a tenth of a g it is on its way for over its 30 days.
+		registry.remove<World::LifeSupport>(hosted.Ship());
 		const World::Fuel quoted =
 		    hosted.Quote(each.venueId, each.thrustBps, each.accelerationMilliG).needed;
 		REQUIRE(
@@ -2477,5 +2481,11 @@ TEST_CASE("A save whose journey paid less than nothing is refused")
 	CHECK_THROWS_WITH_AS(
 	    loaded.world.Load(hosted.world.Save()),
 	    doctest::Contains("a journey's fuel paid is less than nothing"),
+	    Jettison::Serialise::FormatError);
+	hosted.Journey().paid.pellets = 0.0;
+	hosted.Journey().rescueFee = -1;
+	CHECK_THROWS_WITH_AS(
+	    loaded.world.Load(hosted.world.Save()),
+	    doctest::Contains("a journey's fine, docking fee or rescue's is less than nothing"),
 	    Jettison::Serialise::FormatError);
 }

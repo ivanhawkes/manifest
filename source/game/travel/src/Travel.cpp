@@ -8,7 +8,9 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <numeric>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -32,6 +34,7 @@
 #include <jettison/transit/Link.h>
 #include <jettison/transit/Portal.h>
 #include <jettison/transit/Profile.h>
+#include <jettison/transit/Slot.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Gates.h>
 #include <manifest/space/Lanes.h>
@@ -72,6 +75,10 @@ constexpr double kMilligramsPerKilogram = 1.0e6;
 constexpr double kMillimetresPerMetre = 1000.0;
 constexpr std::int64_t kKilogramsPerTonne = 1000;
 constexpr std::int64_t kSquareMillimetresPerSquareMetre = 1'000'000;
+
+// The share of the steps a ship's air is reckoned to last that it surely does, whatever each step's
+// draw rounds to: past the rounding of a hundred million draws.
+constexpr double kSurelyDrawn = 1.0 - 1.0e-6;
 
 // A share of full as the wire has it, in this many steps either way.
 constexpr int kFullSteps = std::numeric_limits<std::int8_t>::max();
@@ -338,6 +345,33 @@ std::optional<Overridden> OverrideOf(
 }
 
 
+// What is due from the company to a venue's or a region's account, paid as far as the credits go, which
+// it is taken from, and the rest owed (World::Debts) with the organisation that runs it. Whether any
+// is.
+bool Levy(
+    entt::registry &registry, const World::Identities &identities, const std::string &companyId,
+    Kind kind, const std::string &id, const std::string &organisationId, std::int64_t due,
+    std::int64_t &credits)
+{
+	const std::int64_t paid = std::min(due, credits);
+	credits -= paid;
+	const entt::entity account = identities.Find(kind, id);
+	if (account == entt::null)
+		return false;
+	registry.get<World::Account>(account).balance += paid;
+	if (paid == due)
+		return false;
+	std::vector<World::Debt> &debts =
+	    registry.get_or_emplace<World::Debts>(identities.Require(Kind::Company, companyId)).debts;
+	auto debt = std::ranges::find_if(
+	    debts, [&](const World::Debt &each) { return each.kind == kind && each.id == id; });
+	if (debt == debts.end())
+		debt = debts.insert(debt, {kind, id, organisationId});
+	debt->owed += std::min(due - paid, std::numeric_limits<std::int64_t>::max() - debt->owed);
+	return true;
+}
+
+
 // An override's fines charged and its harm done (W22b): a station's sphere's to its venue's account, a
 // planet's evenly to the public accounts of the regions on it, by region ID, the remainder to the
 // first, each paid in that order while the credits last and the rest owed (World::Debts); each region
@@ -363,23 +397,8 @@ void Inflict(
 	const auto fined =
 	    [&](Kind kind, const std::string &id, const std::string &organisationId, std::int64_t fine)
 	{
-		const std::int64_t paid = std::min(fine, credits);
-		credits -= paid;
-		const entt::entity account = rules.identities.Find(kind, id);
-		if (account == entt::null)
-			return;
-		registry.get<World::Account>(account).balance += paid;
-		if (paid == fine)
-			return;
-		std::vector<World::Debt> &debts =
-		    registry.get_or_emplace<World::Debts>(rules.identities.Require(Kind::Company, companyId))
-		        .debts;
-		auto debt = std::ranges::find_if(
-		    debts, [&](const World::Debt &each) { return each.kind == kind && each.id == id; });
-		if (debt == debts.end())
-			debt = debts.insert(debt, {kind, id, organisationId});
-		debt->owed += std::min(fine - paid, std::numeric_limits<std::int64_t>::max() - debt->owed);
-		revoked(organisationId);
+		if (Levy(registry, rules.identities, companyId, kind, id, organisationId, fine, credits))
+			revoked(organisationId);
 	};
 	std::vector<std::string> harmed;
 	for (const auto &[pSphere, each, regionShares] : overridden.spheres)
@@ -1270,7 +1289,9 @@ void Resettle(
 {
 	entt::registry &registry = world.Registry();
 	const Space::CruiseDrive &drive = registry.get<const Space::CruiseDrive>(ship);
-	if (!drive.profile)
+
+	// A tug burns its own (D-209).
+	if (!drive.profile || journey.Towed())
 		return;
 	const Content::DriveDefinition *pClass =
 	    Content::DriveOf(rules.content, registry.get<World::Ship>(ship).hullId);
@@ -1312,7 +1333,7 @@ bool SetOn(SimWorld &world, const Rules &rules, entt::entity ship, World::Journe
 	auto *pDrive = registry.try_get<Space::CruiseDrive>(ship);
 	const Content::DriveDefinition *pClass =
 	    Content::DriveOf(rules.content, registry.get<World::Ship>(ship).hullId);
-	if (!pDrive || !pDrive->profile || !pClass)
+	if (!pDrive || !pDrive->profile || !pClass || journey.Towed())
 		return true;
 	Exclusion exclusion =
 	    ExclusionOf(registry, rules.content, *pSystem, *pClass, pFrame->body, TargetOf(journey));
@@ -1468,6 +1489,70 @@ void TakeDocking(SimWorld &world, const Rules &rules, entt::entity ship, World::
 }
 
 
+// A rescued ship docked (D-209): the fee charged as a planet's fine is (D-140), shared evenly among the
+// regions on the station's planet, by region ID, or its venue's where none are, paid as far as its
+// company can and the rest owed; and the days of air it buys, its tanks and cartridges topped up to
+// them.
+void Rescued(SimWorld &world, const Rules &rules, entt::entity ship, const World::Journey &journey)
+{
+	entt::registry &registry = world.Registry();
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, journey.venueId);
+	JETTISON_VERIFY(pVenue != nullptr);
+	World::Account &account =
+	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, record.companyId));
+	const std::int64_t before = account.balance;
+	std::int64_t credits = before;
+	const auto regions = RegionsOn(registry, pVenue->planetId);
+	for (std::size_t at = 0; at < regions.size(); ++at)
+		(void)Levy(
+		    registry, rules.identities, record.companyId, Kind::PublicAccount, regions[at].first,
+		    registry.get<const World::Region>(regions[at].second).governorId,
+		    World::ShareOf(journey.rescueFee, regions.size(), at), credits);
+	if (regions.empty())
+		(void)Levy(
+		    registry, rules.identities, record.companyId, Kind::VenueAccount, journey.venueId,
+		    pVenue->operatorId, journey.rescueFee, credits);
+	account.balance = credits;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "rescue",
+	        .companyId = record.companyId,
+	        .shipId = registry.get<const World::Identity>(ship).id,
+	        .placeId = journey.venueId,
+	        .credits = credits - before});
+
+	auto *pLifeSupport = registry.try_get<World::LifeSupport>(ship);
+	const Content::ShipClassSpec *pHull = Content::FindHull(rules.content, record.hullId);
+	if (!pLifeSupport || !pHull)
+		return;
+	const auto *pSystems = registry.try_get<const World::Systems>(ship);
+	const std::span<const World::Fitting> fitted =
+	    pSystems ? std::span<const World::Fitting>{pSystems->fitted}
+	             : std::span<const World::Fitting>{};
+	const Content::LifeSupportTuning &tuning = rules.content.tuning.lifeSupport;
+	const double occupantDays = rules.content.tuning.rescue.airDays * pHull->occupants.value_or(0) *
+	                            World::DrawShare(rules.content, fitted);
+	const auto topUp = [](std::vector<double> &reserve, const std::vector<double> &most, double to)
+	{
+		double lacking = to - std::accumulate(reserve.begin(), reserve.end(), 0.0);
+		for (std::size_t at = 0; at < std::min(reserve.size(), most.size()) && lacking > 0.0; ++at)
+		{
+			const double added = std::clamp(lacking, 0.0, std::max(0.0, most[at] - reserve[at]));
+			reserve[at] += added;
+			lacking -= added;
+		}
+	};
+	topUp(
+	    pLifeSupport->tanks, World::OxygenTanks(rules.content, *pHull, fitted),
+	    occupantDays * tuning.oxygenKilogramsPerOccupantDay);
+	topUp(
+	    pLifeSupport->cartridges,
+	    std::vector<double>(pLifeSupport->cartridges.size(), tuning.cartridgeOccupantDays),
+	    occupantDays);
+}
+
+
 // The ship's berth released: it is docked nowhere, and a booked visit there has been served (L04).
 void Released(SimWorld &world, const Rules &rules, entt::entity ship)
 {
@@ -1590,7 +1675,8 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 		case Leg::Cruising:
 			if (registry.all_of<Space::Cruising>(ship))
 				return;
-			Raid(world, rules.fleet, ship);
+			if (!journey.Towed())
+				Raid(world, rules.fleet, ship);
 			if (journey.gate.empty())
 				Ask(world, rules, journey, ship, station, sender);
 			else
@@ -1614,6 +1700,8 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 				journey.leg = Leg::Arrived;
 				SettleDamage(registry, ship, world.Clock().Step());
 				TakeDocking(world, rules, ship, journey);
+				if (journey.rescueFee > 0)
+					Rescued(world, rules, ship, journey);
 				if (const auto *pInsurance = registry.try_get<const World::Insurance>(ship);
 				    pInsurance && pInsurance->when == World::Insure::Always)
 					(void)PayClaim(world, rules.identities, ship);
@@ -1714,6 +1802,218 @@ void AdvanceAll(SimWorld &world, const Rules &rules)
 		Advance(world, rules, ship);
 		Report(world, ship, dockedAt);
 	}
+}
+
+
+// Where a tug takes a ship (D-209): the nearest station with a pad its hull fits that admits its
+// company, one of its own system before any past a gate, then by the gates on the way and the metres
+// cruised, then the scenario's order; and the gates its route enters by. None where no station will do.
+struct Haven
+{
+	std::string venueId;
+	std::vector<std::string> route;
+};
+
+
+std::optional<Haven> NearestStation(const SimWorld &world, const Rules &rules, entt::entity ship)
+{
+	const entt::registry &registry = world.Registry();
+	const Space::StarSystem *pSystem = LiveSystemOf(registry, rules.fleet, ship);
+	if (!pSystem)
+		return std::nullopt;
+	const glm::dvec3 here = registry.get<const Sim::Transform>(ship).position;
+	const auto *pFrame = registry.try_get<const Physics::LocalFrame>(ship);
+	const auto *pCruising = registry.try_get<const Space::Cruising>(ship);
+	const std::string body = pFrame ? pFrame->body : (pCruising ? pCruising->carrier : std::string{});
+	std::optional<Haven> nearest;
+	std::pair<std::size_t, double> least;
+	const auto consider = [&](const Content::VenueDefinition &venue)
+	{
+		const entt::entity station = rules.fleet.StationOf(registry, venue.venueId);
+		if (station == entt::null ||
+		    !Content::PadFits(
+		        rules.content, venue.venueId, registry.get<const World::Ship>(ship).hullId) ||
+		    !World::Admits(registry, rules.identities, rules.content, venue.venueId, ship))
+			return;
+		Haven haven{venue.venueId, {}};
+		double metres = 0.0;
+		if (venue.systemId == pSystem->name)
+			metres = glm::distance(here, registry.get<const Sim::Transform>(station).position);
+		else if (
+		    const std::optional<Itinerary> way = Plan(
+		        registry, rules.content, Sim::FrameId(pSystem->name), here, body, venue.venueId, false,
+		        entt::null))
+		{
+			for (const Content::Jump &jump : way->jumps)
+				haven.route.push_back(jump.gate);
+			for (const Hop &hop : way->hops)
+				metres += hop.metres;
+		}
+		else
+			return;
+		if (const std::pair far{haven.route.size(), metres}; !nearest || far < least)
+		{
+			least = far;
+			nearest = std::move(haven);
+		}
+	};
+	const std::vector<Content::VenueDefinition> &venues =
+	    Content::SelectedScenario(rules.content).venues;
+	for (const Content::VenueDefinition &venue : venues)
+		if (venue.systemId == pSystem->name)
+			consider(venue);
+	if (!nearest)
+		for (const Content::VenueDefinition &venue : venues)
+			if (venue.systemId != pSystem->name)
+				consider(venue);
+	return nearest;
+}
+
+
+// The step a ship is next to be looked at for a rescue in: the next once its own oxygen or scrubbing is
+// spent, a lane's end first where it is on one; until then one no later than it can run out in; none
+// for a ship docked, whose crew have the station's air, one under tow, or one never out of air.
+std::optional<std::uint64_t> OutOfAirBy(const SimWorld &world, const Rules &rules, entt::entity ship)
+{
+	const entt::registry &registry = world.Registry();
+	if (!registry.get<const World::Ship>(ship).dockedAt.empty())
+		return std::nullopt;
+	if (const auto *pJourney = registry.try_get<const World::Journey>(ship);
+	    pJourney && pJourney->Towed())
+		return std::nullopt;
+	const double days = World::AirOf(registry, rules.content, ship).Days();
+	if (!std::isfinite(days))
+		return std::nullopt;
+	const std::uint64_t now = world.Clock().Step();
+	if (days > 0.0)
+		return now +
+		       Jettison::Math::SaturatingCast<std::uint32_t>(std::max(
+		           0.0, std::floor(
+		                    days * Jettison::Time::kSecondsPerDay / world.FixedStep() * kSurelyDrawn) -
+		                    1.0));
+	const auto *pLane = registry.try_get<const Space::OnLane>(ship);
+	return pLane ? std::max(now, Jettison::Transit::StepBefore(pLane->arrivalStep)) : now;
+}
+
+
+// A ship out of air taken by a tug (D-209), its journey ended where it is and the tug's begun: its
+// cruise broken off, its pilot's helm, its flight and its place at a gate given up, brought to rest,
+// and towed on the tug's drive to the nearest station (NearestStation). What it paid for the journey
+// stays paid, and a protected return it held out of the system is given back as one that leaves another
+// way (Admit). One already holding or waiting for a pad is at its station, which the tug sees it on to.
+void Rescue(SimWorld &world, const Rules &rules, entt::entity ship)
+{
+	entt::registry &registry = world.Registry();
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	const Sim::Controller sender = ControllerOf(record.companyId);
+	auto *pJourney = registry.try_get<World::Journey>(ship);
+	const auto *pDocking = registry.try_get<const Dock::Docking>(ship);
+
+	// Still lifting off its pad: as soon as it is clear.
+	if (pDocking && pDocking->stage == Dock::Stage::Leaving)
+		return;
+	const std::int64_t fee = RescueFee(rules.content, record.hullId);
+	const bool again = pJourney && pJourney->leg == Leg::Failed && pJourney->rescueFee > 0;
+	World::Journey tow;
+	if (pDocking && pJourney && pJourney->leg == Leg::Arriving)
+	{
+		pJourney->rescueFee = fee;
+		if (registry.all_of<Sim::Helm>(ship))
+			Leave(world, ship, sender);
+	}
+	else
+	{
+		const std::optional<Haven> haven = NearestStation(world, rules, ship);
+		if (!haven)
+			return;
+		if (pDocking)
+			world.Apply(Dock::ReleaseBerth{sender, ship, true});
+		if (registry.all_of<Space::Cruising>(ship))
+			world.Apply(Space::BreakOffCruise{sender, ship});
+		if (registry.all_of<Sim::Helm>(ship))
+			Leave(world, ship, sender);
+		if (registry.all_of<Ai::Destination>(ship))
+			world.Apply(Ai::ClearDestination{sender, ship});
+		if (registry.all_of<Space::Transit>(ship))
+			Jettison::Transit::GiveUp<Space::Gate, Space::Transit>(registry, ship);
+		registry.emplace_or_replace<Physics::Velocity>(ship);
+
+		tow.venueId = haven->venueId;
+		tow.leg = Leg::Clearing;
+		tow.started = world.Clock().Step();
+		tow.dockingPaid = true;
+		tow.gate = haven->route.empty() ? std::string{} : haven->route.front();
+		tow.route = haven->route;
+		if (pJourney)
+			tow.raided = pJourney->raided;
+		tow.rescueFee = fee;
+
+		// Beside where it is going it flies in with no cruise, which has to be in that frame.
+		const entt::entity target =
+		    tow.gate.empty() ? rules.fleet.StationOf(registry, tow.venueId)
+		                     : Space::Gates::FindGate(
+		                           registry, registry.get<const Sim::InFrame>(ship).frame, tow.gate);
+		if (const Space::StarSystem *pSystem = LiveSystemOf(registry, rules.fleet, ship);
+		    pSystem && target != entt::null && Near(registry, *pSystem, ship, target))
+			registry.emplace_or_replace<Physics::LocalFrame>(
+			    ship, registry.get<const Physics::LocalFrame>(target));
+
+		if (auto *pDrive = registry.try_get<Space::CruiseDrive>(ship); pDrive && pDrive->profile)
+		{
+			pDrive->profile = Profile(
+			    *ModeOf(registry, rules.content, ship), kFullThrustBps,
+			    rules.content.tuning.rescue.accelerationMilliG);
+			pDrive->departureClearance = 0.0;
+			pDrive->arrivalClearance = 0.0;
+			pDrive->keepouts.clear();
+		}
+		if (!tow.route.empty())
+		{
+			const std::string &shipId = registry.get<const World::Identity>(ship).id;
+			Admission leaving;
+			for (const auto [entity, expedition] : registry.view<const World::Expedition>().each())
+				if (std::ranges::find(expedition.returns, shipId, &World::PairReturn::shipId) !=
+				    expedition.returns.end())
+					leaving.returnPair = entity;
+			Admit(registry, rules, leaving, ship);
+		}
+		pJourney = &registry.emplace_or_replace<World::Journey>(ship, std::move(tow));
+	}
+
+	// Told once, whatever stops the tow on the way: the next step begins another.
+	if (again)
+		return;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "tow",
+	        .companyId = record.companyId,
+	        .shipId = registry.get<const World::Identity>(ship).id,
+	        .toId = pJourney->venueId});
+}
+
+
+// Each ship out of air rescued, in entity order.
+void RescueAll(SimWorld &world, const Rules &rules)
+{
+	const std::uint64_t now = world.Clock().Step();
+	for (const entt::entity ship : Sim::InEntityOrder<World::LifeSupport>(world.Registry()))
+		if (OutOfAirBy(world, rules, ship) == now &&
+		    World::AirOf(world.Registry(), rules.content, ship).Days() <= 0.0)
+			Rescue(world, rules, ship);
+}
+
+
+// The first step a ship may be out of air in (Jettison::Sim::Quiet), never for one no station will
+// take.
+std::uint64_t RescueNext(const SimWorld &world, const Rules &rules)
+{
+	const std::uint64_t now = world.Clock().Step();
+	std::uint64_t next = std::numeric_limits<std::uint64_t>::max();
+	for (const auto [ship, lifeSupport] : world.Registry().view<const World::LifeSupport>().each())
+		if (const std::optional<std::uint64_t> by = OutOfAirBy(world, rules, ship);
+		    by && *by < next && (*by > now || NearestStation(world, rules, ship)))
+			next = *by;
+	return next;
 }
 
 
@@ -2006,7 +2306,7 @@ Result Helmed(SimWorld &world, const Rules &rules, const Actor &actor, const Hel
 		return Result::Succeeded;
 	}
 	if (const auto *pJourney = registry.try_get<World::Journey>(ship);
-	    pJourney && !pJourney->Ended() && pJourney->leg != Leg::Arriving)
+	    pJourney && !pJourney->Ended() && (pJourney->leg != Leg::Arriving || pJourney->Towed()))
 		return Result::Travelling;
 	world.Apply(Ai::TakeHelm{pilot, ship});
 	if (!AtHelm(registry, ship, pilot))
@@ -2174,6 +2474,21 @@ std::int64_t RepairBill(const Content::DamageTuning &tuning, double kilograms, f
 	           *rate, *square, kKilogramsPerTonne * kSquareMillimetresPerSquareMetre,
 	           Jettison::Math::Round::HalfUp)
 	    .value_or(Core::kMaxCredits);
+}
+
+
+std::int64_t RescueFee(const Content::ContentSet &content, std::string_view hullId)
+{
+	const auto fees = std::ranges::find(
+	    content.tuning.charges.padClasses, Content::FeeClass(content, hullId),
+	    &Content::ClassChargesTuning::padClass);
+	JETTISON_VERIFY(fees != content.tuning.charges.padClasses.end());
+
+	// At least a credit, as World::Journey tells a tow by its fee.
+	return std::max<std::int64_t>(
+	    1, Jettison::Math::MulDiv(
+	           fees->dockingFee, content.tuning.rescue.dockingFees, 1, Jettison::Math::Round::Down)
+	           .value_or(Core::kMaxCredits));
 }
 
 
@@ -2840,6 +3155,15 @@ Fleet &Register(
 	     .run = [&world](entt::registry &, double) { Expire(world); }},
 	    {.next = [](const SimWorld &target) { return ExpireNext(target); }});
 
+	world.RegisterSystem(
+	    {.name = std::string{kRescueSystem},
+	     .phase = Jettison::Ecs::TickPhase::Simulation,
+	     // Nothing declared, for the travel system's reasons.
+	     .access = {},
+	     .after = {std::string{kHelmSystem}},
+	     .run = [rules, &world](entt::registry &, double) { RescueAll(world, *rules); }},
+	    {.next = [rules](const SimWorld &target) { return RescueNext(target, *rules); }});
+
 	// Nothing to bill in a step physics is quiet in, as it begins no contact then.
 	world.RegisterSystem(
 	    {.name = std::string{kDamageSystem},
@@ -2848,7 +3172,7 @@ Fleet &Register(
 	         Access::Of<World::Ship>().Writing<World::Damage, World::Arrears, World::HardContact>(),
 	     .after =
 	         {std::string{Physics::PhysicsWorld::kSystemName}, std::string{kSystem},
-	          std::string{kHelmSystem}},
+	          std::string{kRescueSystem}},
 	     .run = [rules, &world](entt::registry &, double) { BillContacts(world, *rules); }},
 	    {.next = [](const SimWorld &) { return std::numeric_limits<std::uint64_t>::max(); }});
 	return rules->fleet;

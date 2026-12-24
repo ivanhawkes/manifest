@@ -1106,6 +1106,16 @@ struct DamageTuning
 	std::int64_t creditsPerTonneSpeedSquared{0};
 };
 
+// A ship out of air towed to the nearest station (D-209): its fee, that many of its fee class's own
+// docking fees as the charges author them; the tug's acceleration, in thousandths of standard gravity;
+// and the days of air its fee leaves the ship with.
+struct RescueTuning
+{
+	std::int64_t dockingFees{0};
+	std::uint32_t accelerationMilliG{0};
+	double airDays{0.0};
+};
+
 // What driving people past the normal rate does (D-142). A governor's quota goes up to maxBps of it,
 // which takes the points of happiness given, and a lower one its share of them. The rest it takes by
 // how long it lasts: after wearyDays people are as worn down as their quota wears them, which at maxBps
@@ -1200,6 +1210,7 @@ struct TuningDefinition
 	FinesTuning fines;
 	GateFareTuning gateFares;
 	DamageTuning damage;
+	RescueTuning rescue;
 	MarketTuning market;
 	ChargesTuning charges;
 	CreditTuning credit;

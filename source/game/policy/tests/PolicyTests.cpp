@@ -36,6 +36,7 @@
 #include <manifest/query/Query.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/World.h>
 
@@ -2256,6 +2257,159 @@ TEST_CASE("Its hold full of a lot, a policy estimates a refuel at the pellets th
 	CHECK_FALSE(fuelled());
 	registry.get<World::Cargo>(ship).lots = {{"ItemFurs", 159}};
 	CHECK(fuelled());
+}
+
+
+TEST_CASE("A job fills its ship's tanks and changes its cartridges where it is docked, once half spent")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	auto &lifeSupport = hosted.world.Registry().get<World::LifeSupport>(hosted.Ship("Ship1"));
+	const World::LifeSupport full = lifeSupport;
+
+	// Over half of each left, it buys none.
+	lifeSupport.tanks.front() = 0.0;
+	lifeSupport.cartridges.front() *= 0.6;
+	const double scrubbing = lifeSupport.cartridges.front();
+	const std::int64_t before = hosted.Balance("Company1");
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+	hosted.world.Step();
+	CHECK(lifeSupport.tanks.front() == 0.0);
+	CHECK(lifeSupport.cartridges.front() == doctest::Approx(scrubbing));
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", false, 0, 0}) == Result::Succeeded);
+
+	Hosted low;
+	REQUIRE(low.Provision("Ada") == Result::Succeeded);
+	auto &spent = low.world.Registry().get<World::LifeSupport>(low.Ship("Ship1"));
+	std::ranges::fill(spent.tanks, 1.0);
+	spent.cartridges.front() = 2.0;
+	REQUIRE(low.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+	low.world.Step();
+	CHECK(spent.cartridges.front() == doctest::Approx(full.cartridges.front()).epsilon(1.0e-3));
+	double oxygen = 0.0;
+	double most = 0.0;
+	for (std::size_t at = 0; at < full.tanks.size(); ++at)
+	{
+		oxygen += spent.tanks[at];
+		most += full.tanks[at];
+	}
+	CHECK(oxygen == doctest::Approx(most).epsilon(1.0e-3));
+	CHECK(low.Balance("Company1") < before);
+}
+
+
+TEST_CASE("A route's air lasts with a margin where both its goods are on sale, and a reserve where not")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	const entt::entity ship = hosted.Ship("Ship1");
+	auto &lifeSupport = hosted.world.Registry().get<World::LifeSupport>(ship);
+	const auto route = [&]
+	{
+		return EstimateRoute(
+		    hosted.world.Registry(), hosted.identities, hosted.content, ship,
+		    hosted.world.Clock().Now(), "", "VenueBreidablik", World::kFullThrustBps, 0.0);
+	};
+	const double needed = route().seconds / 86'400.0;
+	CHECK(route().airLasts);
+
+	// The starter's one occupant breathes a kilogram a day.
+	const auto holding = [&](double days)
+	{
+		std::ranges::fill(lifeSupport.tanks, 0.0);
+		for (double &tank : lifeSupport.tanks)
+		{
+			tank = std::min(days, 10.0);
+			days -= tank;
+		}
+		return route().airLasts;
+	};
+	CHECK_FALSE(holding(needed + 0.9));
+	CHECK(holding(needed + 1.1));
+	hosted.Forget("VenueBreidablik");
+	CHECK_FALSE(holding(needed + 5.9));
+	CHECK(holding(needed + 6.1));
+
+	// Its scrubbing alike.
+	lifeSupport.cartridges.front() = needed + 5.9;
+	CHECK_FALSE(route().airLasts);
+}
+
+
+TEST_CASE("A job whose ship's air would not last any trip stays where it is docked, and is not rescued")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	auto &lifeSupport = hosted.world.Registry().get<World::LifeSupport>(hosted.Ship("Ship1"));
+	std::ranges::fill(lifeSupport.tanks, 0.0);
+
+	// Without the credits for a tote of oxygen it buys none, so it stays.
+	hosted.Fund("Company1", 5);
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+	for (int step = 0; step < 600; ++step)
+		hosted.world.Step();
+	CHECK_FALSE(hosted.world.Registry().get<World::Ship>(hosted.Ship("Ship1")).dockedAt.empty());
+
+	// With them it breathes again.
+	hosted.Fund("Company1", 25'000);
+	const std::uint64_t day = hosted.world.Clock().Step() + 24 * 60 * 60 * 60;
+	hosted.PassTo(day);
+	CHECK(lifeSupport.tanks.back() > 0.0);
+}
+
+
+TEST_CASE("A job whose ship is rescued trades on from where the tug leaves it")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+	const entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship("Ship1");
+	const auto pass = [&](auto done, std::uint64_t days)
+	{
+		const std::uint64_t until = hosted.world.Clock().Step() + days * 24 * 60 * 60 * 60;
+		while (!done() && hosted.world.Clock().Step() < until)
+			if (hosted.world.FastForward(hosted.world.Clock().Step() + 36'000) == 0)
+				hosted.world.Step();
+		return done();
+	};
+	const auto cruising = [&] { return registry.all_of<Manifest::Space::Cruising>(ship); };
+	REQUIRE(pass(cruising, 20));
+	std::ranges::fill(hosted.world.Registry().get<World::LifeSupport>(ship).tanks, 0.0);
+	hosted.world.Step();
+	REQUIRE(registry.get<const World::Journey>(ship).Towed());
+	const auto docked = [&]
+	{ return registry.get<const World::Journey>(ship).leg == World::Leg::Arrived; };
+	REQUIRE(pass(docked, 20));
+
+	// Its next journey is its job's, on its own drive.
+	const auto on = [&]
+	{
+		const auto &journey = registry.get<const World::Journey>(ship);
+		return journey.rescueFee == 0 && !journey.Ended();
+	};
+	CHECK(pass(on, 10));
+}
+
+
+TEST_CASE("Forty days on, no trader in the scenario has been rescued")
+{
+	Hosted hosted;
+	const std::uint64_t until = std::uint64_t{40} * 24 * 60 * 60 * 60;
+	std::uint64_t rescued = 0;
+	while (hosted.world.Clock().Step() < until)
+	{
+		if (hosted.world.FastForward(until) == 0)
+			hosted.world.Step();
+		for (const Jettison::Sim::SimEvent &raised : hosted.world.Events().Take())
+			if (const auto *pActivity = raised.event.try_cast<World::Activity>())
+				rescued += pActivity->what == "tow" ? 1 : 0;
+	}
+	CHECK(rescued == 0);
+
+	// Past the thirty days they started with, each has bought more.
+	for (const auto [ship, job] : hosted.world.Registry().view<const World::Job>().each())
+		CHECK(World::AirOf(hosted.world.Registry(), hosted.content, ship).Days() > 5.0);
 }
 
 

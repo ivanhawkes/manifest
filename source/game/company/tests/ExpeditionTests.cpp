@@ -2329,6 +2329,43 @@ TEST_CASE("A colony's port is built and paid into once, and ships fly there and 
 }
 
 
+TEST_CASE("A ship out of air where no station admits it is towed out through a pair to one that does")
+{
+	Hosted hosted;
+	hosted.BuildPort();
+	hosted.Store("Company1", 10);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Find(Kind::Ship, "Ship2");
+	REQUIRE(hosted.Go(kBea, "Ship2", kFrontierPort) == Result::Succeeded);
+	const std::uint64_t until = hosted.world.Clock().Step() + hosted.DaySteps();
+	while (registry.get<const Jettison::Sim::InFrame>(ship).frame !=
+	           Jettison::Sim::FrameId(kFrontier) &&
+	       hosted.world.Clock().Step() < until)
+		hosted.world.Step();
+	REQUIRE(
+	    registry.get<const Jettison::Sim::InFrame>(ship).frame == Jettison::Sim::FrameId(kFrontier));
+	REQUIRE(hosted.Expedition().returns.size() == 1);
+
+	// The system's one port turns her away as her air runs out, and the way out is Ada's pair: the
+	// return she holds on it is given back, for the tug pays its own way.
+	registry.emplace_or_replace<World::Terms>(
+	    hosted.Find(Kind::Market, std::string{kFrontierPort}), World::Terms{1, 0, {"Company2"}});
+	std::ranges::fill(registry.get<World::LifeSupport>(ship).tanks, 0.0);
+	const std::int64_t before = hosted.Balance("Company2");
+	const std::int64_t held = hosted.Expedition().returns[0].fee;
+	hosted.world.Step();
+	const auto &journey = registry.get<const World::Journey>(ship);
+	REQUIRE(journey.Towed());
+	REQUIRE_FALSE(journey.route.empty());
+	CHECK(journey.route.front() == kFrontierGate);
+	CHECK(hosted.Expedition().returns.empty());
+	CHECK(hosted.Balance("Company2") == before + held);
+	hosted.Fly("Ship2");
+	CHECK(registry.get<const World::Journey>(ship).leg == World::Leg::Arrived);
+	CHECK(registry.get<const Jettison::Sim::InFrame>(ship).frame != Jettison::Sim::FrameId(kFrontier));
+}
+
+
 TEST_CASE(
     "A colony on a generated world left with no port counts short days after colony.portGraceDays, and "
     "fails at portGraceDays + failDays unless fed")

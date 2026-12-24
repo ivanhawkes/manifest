@@ -386,6 +386,33 @@ using Cruises = std::map<
     std::optional<Manifest::Space::CruiseEstimate>>;
 
 
+// Whether the ship's own air lasts the route's seconds (Route::airLasts).
+bool AirLasts(
+    const entt::registry &registry, const World::Identities &identities,
+    const Content::ContentSet &content, entt::entity ship, const World::Markets &markets,
+    const std::vector<Leg> &legs, double seconds)
+{
+	const double days = World::AirOf(registry, content, ship).Days();
+	const double needed = seconds / kSecondsPerDay;
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	if (legs.empty() || needed + kAirReserveDays <= days)
+		return true;
+	if (record.dockedAt.empty())
+		return needed <= days;
+	const auto sells = [&](const std::string &itemId)
+	{
+		const std::string &venueId = legs.back().toId;
+		const World::Line *pLine =
+		    Trade::MayBuy(registry, identities, content, record.companyId, venueId, itemId)
+		        ? LineOf(markets, venueId, itemId)
+		        : nullptr;
+		return pLine && !pLine->asks.empty();
+	};
+	return needed + kAirMarginDays <= days && sells(content.tuning.lifeSupport.oxygenItemId) &&
+	       sells(content.tuning.lifeSupport.cartridgeItemId);
+}
+
+
 // The route's legs flown at the thrust, as EstimateRoute is. lotTonnes is the mass of a lot not yet
 // bought; a lot already aboard is counted by Travel::TonnesAboard, so callers pass 0 for it.
 Route Priced(
@@ -557,6 +584,7 @@ Route Priced(
 		                       content, *pClass, burned, price(pMass, tuning.reactionMassItemId),
 		                       price(pPellets, pClass->pelletItemId)));
 	}
+	route.airLasts = AirLasts(registry, identities, content, ship, markets, legs, route.seconds);
 	return route;
 }
 
@@ -810,7 +838,7 @@ struct Context
 
 	// Starts the ship's journey to the venue, an override where that earns more of a job estimated to
 	// make so much (Overriding), its docking fee, tolls and fine charges of the lot aboard; blocked
-	// when the journey is refused.
+	// when the journey is refused, or the ship's air would not last the way (D-209).
 	void Go(const std::string &venueId, Phase phase, std::int64_t estimate) const
 	{
 		// To its source, the rest of the route goes on to its destination, unless that is the same.
@@ -818,6 +846,8 @@ struct Context
 		    phase == Phase::ToSource && Job().destinationId != venueId ? venueId : std::string{};
 		const std::string to = via.empty() ? venueId : Job().destinationId;
 		std::vector<Leg> legs = Legs(via, to);
+		if (!Priced(legs, Thrust(), 0.0).airLasts)
+			return Block(World::Blockage::Refused);
 		const auto sent = [&](bool override)
 		{
 			return Act(Travel::kTravel, Travel::kVersion,
@@ -881,7 +911,8 @@ bool Makes(const Context &context, const Deal &trade, double margin)
 }
 
 
-// A route's charges with that many totes of the lot aboard, none where its tanks cannot fly it.
+// A route's charges with that many totes of the lot aboard, none where its tanks cannot fly it or its
+// air does not last it.
 using ChargesOf = std::function<std::optional<std::int64_t>(std::uint64_t totes)>;
 
 
@@ -1285,7 +1316,7 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			const ChargesOf chargesOf = [&](std::uint64_t totes)
 			{
 				const Route route = priced(thrustBps, totes);
-				return route.fuelled ? std::optional{route.charges} : std::nullopt;
+				return route.fuelled && route.airLasts ? std::optional{route.charges} : std::nullopt;
 			};
 			std::optional<Deal> trade = Estimate(
 			    context, item.itemId, *candidate.pAsk, *candidate.pBid, chargesOf, balance, free);
@@ -1377,7 +1408,7 @@ std::optional<Sale> ChooseDestination(const Context &context)
 		if (!pBid || pBid->bids.empty() || !context.Fits(venueId))
 			continue;
 		const Route route = context.Priced(context.Legs({}, venueId), context.Thrust(), 0.0);
-		if (!route.fuelled)
+		if (!route.fuelled || !route.airLasts)
 			continue;
 		const std::int64_t charges = route.charges;
 		const std::optional<std::int64_t> limit = WalkLimit(
@@ -1482,7 +1513,7 @@ std::optional<Supply> SupplyOf(
 			continue;
 		const Route route = context.Priced(legs, *thrust, tonnes);
 		const std::int64_t spent = SaturatingAdd(buy->total, route.charges);
-		if (route.seconds > seconds || (best && spent >= best->spent))
+		if (!route.airLasts || route.seconds > seconds || (best && spent >= best->spent))
 			continue;
 		const Supply each{
 		    sourceId, spent, SaturatingAdd(*escrow, route.charges), *thrust, route.seconds};
@@ -1667,6 +1698,86 @@ std::pair<bool, bool> ChooseContract(const Context &context)
 }
 
 
+// Units of the item aboard the ship, what they lack bought at its venue's asks and loaded, as far as
+// the venue, the hold and the account go.
+void StockUp(const Context &context, const std::string &itemId, double units)
+{
+	const entt::registry &registry = context.Registry();
+	const World::Ship &record = context.Record();
+	const std::string venueId = record.dockedAt;
+	const Core::ItemNode *pItem = Content::FindItem(context.rules.content, itemId);
+	JETTISON_VERIFY(pItem != nullptr);
+	const double perTote = Content::UnitsPerTote(*pItem);
+	const double lacking =
+	    units - World::Aboard(registry.get<const World::Cargo>(context.ship), itemId, perTote);
+	const World::Line *pLine = Trade::MayBuy(
+	                               registry, context.rules.identities, context.rules.content,
+	                               record.companyId, venueId, itemId)
+	                               ? LineOf(context.Markets(), venueId, itemId)
+	                               : nullptr;
+	if (!(lacking > 0.0) || !pLine)
+		return;
+	const std::uint64_t totes = std::min(
+	    {static_cast<std::uint64_t>(std::ceil(lacking / perTote)), context.FreeHold(itemId),
+	     Totes(pLine->asks)});
+	const std::optional<Walked> buy = Walk(pLine->asks, totes, perTote, context.rules.feeBps, true);
+	const std::optional<std::int64_t> escrow =
+	    buy ? Escrow(buy->limit, totes, perTote, context.rules.feeBps) : std::nullopt;
+	if (totes == 0 || !escrow || *escrow > context.Balance())
+		return;
+	const std::uint64_t held = context.Available(venueId, itemId);
+	(void)context.Act(
+	    Trade::kPlace, Trade::kVersion,
+	    Trade::Place{venueId, itemId, World::Side::Buy, totes, buy->limit});
+	context.CancelRest(venueId, itemId);
+	if (const std::uint64_t bought = context.Available(venueId, itemId) - held; bought > 0)
+		(void)context.Act(
+		    Company::kLoad, Company::kVersion, Company::Move{context.shipId, venueId, itemId, bought});
+
+	// What it has just bought is off the asks its trade is chosen from.
+	context.markets.reset();
+}
+
+
+// A docked ship's own air made good before its job chooses (D-209), through its owner's own commands
+// (D-094): its tanks refilled once under kRestockShare of what they hold, and each cartridge under it
+// replaced, from what is aboard and the venue's asks. Where the venue sells none, or its company cannot
+// pay, it goes on with what it has, on trips that lasts (Route::airLasts).
+void Restock(const Context &context)
+{
+	const entt::registry &registry = context.Registry();
+	const Content::ContentSet &content = context.rules.content;
+	const Content::LifeSupportTuning &tuning = content.tuning.lifeSupport;
+	const World::Ship &record = context.Record();
+	const auto *pLifeSupport = registry.try_get<const World::LifeSupport>(context.ship);
+	const Content::ShipClassSpec *pHull = Content::FindHull(content, record.hullId);
+	if (record.dockedAt.empty() || !pLifeSupport || !pHull || pHull->occupants.value_or(0) == 0)
+		return;
+	const auto *pSystems = registry.try_get<const World::Systems>(context.ship);
+	const std::vector<double> tanks = World::OxygenTanks(
+	    content, *pHull,
+	    pSystems ? std::span<const World::Fitting>{pSystems->fitted}
+	             : std::span<const World::Fitting>{});
+	const double most = std::accumulate(tanks.begin(), tanks.end(), 0.0);
+	const double oxygen = std::accumulate(pLifeSupport->tanks.begin(), pLifeSupport->tanks.end(), 0.0);
+	const Company::Service service{context.shipId};
+	if (oxygen < most * kRestockShare)
+	{
+		StockUp(context, tuning.oxygenItemId, most - oxygen);
+		(void)context.Act(Company::kRefill, Company::kVersion, service);
+	}
+	const auto worn = std::ranges::count_if(
+	    pLifeSupport->cartridges,
+	    [&](double left) { return left < tuning.cartridgeOccupantDays * kRestockShare; });
+	if (worn == 0)
+		return;
+	StockUp(context, tuning.cartridgeItemId, static_cast<double>(worn));
+	for (std::ptrdiff_t each = 0; each < worn; ++each)
+		if (context.Act(Company::kReplace, Company::kVersion, service) != Result::Succeeded)
+			return;
+}
+
+
 // A decision of a choosing job: its contract's next leg, or with a lot aboard a destination for it, and
 // the journey or the trading it leads to; with neither and its policy's contracts on, a contract its
 // company has won (TakeContract); then a trade, a bid placed on a tender as it goes (BidOnTender).
@@ -1675,6 +1786,8 @@ bool Choose(const Context &context)
 {
 	World::Job &job = context.Job();
 	const std::string &docked = context.Record().dockedAt;
+	if (job.totes == 0)
+		Restock(context);
 	if (const auto [contracted, goesOn] = ChooseContract(context); contracted)
 		return goesOn;
 	if (job.totes > 0)
@@ -1739,7 +1852,7 @@ void Buy(const Context &context)
 	const ChargesOf chargesOf = [&](std::uint64_t totes)
 	{
 		const Route route = context.Priced(legs, thrustBps, static_cast<double>(totes) * tonnesPerTote);
-		return route.fuelled ? std::optional{route.charges} : std::nullopt;
+		return route.fuelled && route.airLasts ? std::optional{route.charges} : std::nullopt;
 	};
 	const std::int64_t before = context.Balance();
 	const std::optional<Deal> trade = pAsk && bid ? Estimate(

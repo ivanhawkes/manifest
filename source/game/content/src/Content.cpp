@@ -763,6 +763,13 @@ constexpr double kMostSafeSpeed = 100.0;
 // The most a tonne is billed for each square metre a second, as the other rates' bound of a million.
 constexpr std::int64_t kMostDamageRate = 1'000'000;
 
+// A rescue's bounds (D-209): its fee's, as the other rates'; a tug that pulls no less than a journey
+// may ask and no more than the crew stand for days; and no more than a year of air left with a ship.
+constexpr std::int64_t kMostRescueFees = 1'000'000;
+constexpr std::uint32_t kLeastTowMilliG = 100;
+constexpr std::uint32_t kMostTowMilliG = 1000;
+constexpr double kMostRescueAirDays = 365.0;
+
 // The longest a booking's window may be, in hours: a year, past which a reserve would outlive any plan.
 constexpr double kMostBookingHours = 365.0 * 24.0;
 
@@ -1068,6 +1075,15 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    tuning.damage.creditsPerTonneSpeedSquared > 0 &&
 		        tuning.damage.creditsPerTonneSpeedSquared <= kMostDamageRate,
 		    "damage.creditsPerTonneSpeedSquared", "must be in [1, 1000000]");
+		const RescueTuning &rescue = tuning.rescue;
+		checker.Require(
+		    rescue.dockingFees > 0 && rescue.dockingFees <= kMostRescueFees &&
+		        rescue.accelerationMilliG >= kLeastTowMilliG &&
+		        rescue.accelerationMilliG <= kMostTowMilliG && FinitePositive(rescue.airDays) &&
+		        rescue.airDays <= kMostRescueAirDays,
+		    "rescue",
+		    "needs dockingFees in [1, 1000000], accelerationMilliG in [100, 1000] and airDays above 0 "
+		    "and at most 365");
 		const OverworkTuning &overwork = tuning.overwork;
 		checker.Require(
 		    overwork.maxBps > Core::kWholeBps && overwork.maxBps <= 100'000 &&

@@ -110,7 +110,8 @@ The licences are the company's `World::Licences`, in the order granted, shown in
 
 ### Fines owed
 
-What a company cannot pay of an [override's fine](travel.md#the-emergency-override) it owes
+What a company cannot pay of an [override's fine](travel.md#the-emergency-override), or of a
+[rescue's fee](travel.md#rescues), it owes
 (`World::Debts`, [D-140](decision-ledger.md#d-140)): an entry for each venue's or region's account, with
 the polity or other organisation that ran it when the fine was made.
 

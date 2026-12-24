@@ -1,7 +1,11 @@
 #pragma once
 
+#include <algorithm>
+#include <limits>
 #include <span>
 #include <vector>
+
+#include <entt/entt.hpp>
 
 #include <manifest/content/Content.h>
 #include <manifest/world/State.h>
@@ -21,4 +25,25 @@ std::vector<double> OxygenTanks(
 // The share of its occupants' oxygen and scrubbing the ship takes from its own tanks and cartridges:
 // 1, less what its algae recycler supplies (lifeSupport.recyclerShares).
 double DrawShare(const Content::ContentSet &content, std::span<const Fitting> fitted);
+
+
+// The days a ship's own oxygen, and its own cartridges, keep its occupants: without end for a hull that
+// carries no one or authors none of them, and 0 only once the last is drawn.
+struct Air
+{
+	double oxygenDays{std::numeric_limits<double>::infinity()};
+	double scrubbingDays{std::numeric_limits<double>::infinity()};
+
+	double Days() const
+	{
+		return std::min(oxygenDays, scrubbingDays);
+	}
+};
+
+Air AirOf(
+    const Content::ContentSet &content, const Content::ShipClassSpec &hull,
+    std::span<const Fitting> fitted, const LifeSupport &lifeSupport);
+
+// The ship's (World::Ship), without end for one with no life support.
+Air AirOf(const entt::registry &registry, const Content::ContentSet &content, entt::entity ship);
 } // namespace Manifest::World
