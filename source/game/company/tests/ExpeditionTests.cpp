@@ -2,6 +2,7 @@
 #include "TestHelpers.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +29,7 @@
 #include <manifest/content/Content.h>
 #include <manifest/host/Start.h>
 #include <manifest/procurement/Procurement.h>
+#include <manifest/query/Query.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Gates.h>
 #include <manifest/space/Lanes.h>
@@ -50,6 +52,7 @@ using Manifest::World::Kind;
 namespace Company = Manifest::Company;
 namespace Content = Manifest::Content;
 namespace Procurement = Manifest::Procurement;
+namespace Query = Manifest::Query;
 namespace Trade = Manifest::Trade;
 namespace Space = Manifest::Space;
 namespace World = Manifest::World;
@@ -498,11 +501,14 @@ struct Hosted
 	}
 
 
-	// Ada's colony on the first generated system's region, founded through her pair there.
-	void FoundColony()
+	// Ada's colony on the first generated system's region, founded through her pair there. Fixture
+	// bootstrap: that region of the kind of world given (L33), whatever the seed drew.
+	void FoundColony(Content::WorldKind kind = Content::WorldKind::Resource)
 	{
 		Crowd();
 		Interval();
+		world.Registry().get<World::Deposits>(Find(Kind::Region, std::string{kFrontierRegion})).kind =
+		    kind;
 		REQUIRE(
 		    Run(kAda, Company::kStartColony,
 		        Company::StartColony{std::string{kFrontierRegion}, "Company1", "New Ithaca"}) ==
@@ -550,9 +556,16 @@ struct Hosted
 
 
 	// Ada's colony founded and its port built over it, so its market is open (L90).
-	void BuildPort()
+	void BuildPort(Content::WorldKind kind = Content::WorldKind::Resource)
 	{
-		FoundColony();
+		FoundColony(kind);
+		OpenPort();
+	}
+
+
+	// The port of Ada's colony, founded, built.
+	void OpenPort()
+	{
 		REQUIRE(StartPort() == Result::Succeeded);
 		REQUIRE(DeliverPort(Contents().tuning.ports.inputs) == Result::Succeeded);
 		PassTo(Port()->begun + (DaySteps() * Contents().tuning.ports.workDays) + 1);
@@ -564,7 +577,8 @@ struct Hosted
 	// given runs, then back where it was, its hold emptied.
 	template <typename T>
 	Result AtPort(
-	    const std::vector<Content::ItemTotes> &goods, std::string_view command, const T &payload)
+	    const std::vector<Content::ItemTotes> &goods, std::string_view command, const T &payload,
+	    std::uint32_t version = Company::kVersion)
 	{
 		World::Ship &ship = world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship1"));
 		const std::string was = ship.dockedAt;
@@ -574,10 +588,149 @@ struct Hosted
 		for (const Content::ItemTotes &good : goods)
 			cargo.lots.push_back({good.itemId, good.totes});
 		std::ranges::sort(cargo.lots, {}, &World::Lot::itemId);
-		const Result result = Run(kAda, command, payload);
+		const Result result = Run(kAda, command, payload, version);
 		world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship1")).dockedAt = was;
 		world.Registry().get<World::Cargo>(Find(Kind::Ship, "Ship1")).lots.clear();
 		return result;
+	}
+
+
+	// Fixture bootstrap: what ships would do at the colony's port through each of the days, its broker
+	// left with the stock it aims to hold of each good they bring, half of it of each its region
+	// makes, but copper, a quarter more of water, below which its people wait for the price to rise,
+	// and its people as well and happy as they can be.
+	void LiveFor(std::uint64_t days)
+	{
+		entt::registry &registry = world.Registry();
+		for (std::uint64_t day = 0; day < days; ++day)
+		{
+			World::Stock &broker =
+			    registry.get<World::Stock>(Find(Kind::Broker, std::string{kFrontierPort}));
+			for (const Content::MarketEntry &row :
+			     Content::FindVenue(Contents(), kFrontierPort)->market)
+			{
+				if (row.itemId == "ItemCopper")
+					continue;
+				std::uint64_t left = row.production > 0.0 ? row.stock / 2 : row.stock;
+				if (row.itemId == "ItemDrinkingWater")
+					left = row.stock + row.stock / 4;
+				const auto held =
+				    std::ranges::find(broker.holdings, row.itemId, &World::Holding::itemId);
+				if (held == broker.holdings.end())
+					broker.holdings.push_back({std::string{kFrontierPort}, row.itemId, left, 0});
+				else
+					held->available = left;
+			}
+			std::ranges::sort(broker.holdings, {}, World::KeyOf);
+			World::Region &people =
+			    registry.get<World::Region>(Find(Kind::Region, std::string{kFrontierRegion}));
+			people.health = 100.0;
+			people.happiness = 100.0;
+			PassTo(world.Clock().Step() + DaySteps());
+		}
+	}
+
+
+	Result QueueWork(const std::string &projectId, std::string_view regionId = kFrontierRegion)
+	{
+		return Run(
+		    kAda, Procurement::kQueue, Procurement::Queue{std::string{regionId}, projectId},
+		    Procurement::kVersion);
+	}
+
+
+	// The colony's project queued by its director, tendered from its treasury, its goods delivered by
+	// Ada's own company and worked to its end.
+	void Develop(const std::string &projectId)
+	{
+		entt::registry &registry = world.Registry();
+		const std::string region{kFrontierRegion};
+		REQUIRE(QueueWork(projectId) == Result::Succeeded);
+		REQUIRE(
+		    Run(kAda, Procurement::kSetDevelopment, Procurement::SetDevelopment{region, true, kWealth},
+		        Procurement::kVersion) == Result::Succeeded);
+		const auto phase = [&]
+		{
+			return registry
+			    .get<const World::Project>(Find(Kind::Project, World::ProjectId(region, projectId)))
+			    .phase;
+		};
+		constexpr int kMostDays = 14;
+		for (int day = 0; day < kMostDays && phase() != World::ProjectPhase::Done; ++day)
+		{
+			std::vector<std::pair<std::string, World::Tender>> tenders;
+			for (const auto [entity, identity, tender] :
+			     registry.view<const World::Identity, const World::Tender>().each())
+				if (tender.regionId == region && tender.projectId == projectId)
+					tenders.emplace_back(identity.id, tender);
+			std::ranges::sort(tenders, {}, &std::pair<std::string, World::Tender>::first);
+			for (const auto &[id, tender] : tenders)
+				if (tender.state == World::TenderState::Open && world.Clock().Step() < tender.bidClose)
+					(void)Run(
+					    kAda, Procurement::kBid, Procurement::Bid{id, "Company1", tender.budget},
+					    Procurement::kVersion);
+				else if (tender.state == World::TenderState::Awarded)
+					REQUIRE(
+					    AtPort(
+					        {{tender.itemId, tender.totes}}, Procurement::kDeliver,
+					        Procurement::Deliver{id, "Ship1"},
+					        Procurement::kVersion) == Result::Succeeded);
+			LiveFor(1);
+		}
+		REQUIRE_MESSAGE(phase() == World::ProjectPhase::Done, projectId);
+	}
+
+
+	// What the colony's employer makes of the item a day, in its unit, at the rate its batch under way
+	// is worked for an hour, its people well and happy.
+	double MadePerDay(const std::string &itemId)
+	{
+		entt::registry &registry = world.Registry();
+		const auto progress = [&]
+		{
+			const auto &batches =
+			    registry
+			        .get<const World::Production>(Find(Kind::Employer, std::string{kFrontierRegion}))
+			        .batches;
+			const auto batch = std::ranges::find(batches, itemId, &World::Batch::itemId);
+			return batch == batches.end() ? 0.0 : batch->progress;
+		};
+		const auto &market = Content::FindVenue(Contents(), kFrontierPort)->market;
+		const auto row = std::ranges::find(market, itemId, &Content::MarketEntry::itemId);
+		REQUIRE(row != market.end());
+		constexpr int kMostHours = 24;
+		constexpr double kSecondsPerHour = 3'600.0;
+		for (int hour = 0; hour < kMostHours; ++hour)
+		{
+			World::Region &people =
+			    registry.get<World::Region>(Find(Kind::Region, std::string{kFrontierRegion}));
+			people.health = 100.0;
+			people.happiness = 100.0;
+			const double before = progress();
+			PassTo(world.Clock().Step() + DaySteps() / 24);
+
+			// A batch finished within the hour, or none under way, tells nothing.
+			if (before > 0.0 && progress() > before)
+				return row->production * (progress() - before) / kSecondsPerHour;
+		}
+		FAIL("no batch was worked through an hour");
+		return 0.0;
+	}
+
+
+	// The colony's people's need of staples a day, as many as they are now.
+	double StapleNeed() const
+	{
+		CHECK(
+		    world.Registry().get<const World::Colony>(Find(Kind::Colony, "Colony1")).phase ==
+		    World::ColonyPhase::Founded);
+		const auto &needs = Contents().tuning.needs;
+		return std::ranges::find(needs, "NeedStapleFood", &Content::NeedDefinition::needId)
+		           ->perThousandPerDay *
+		       world.Registry()
+		           .get<const World::Region>(Find(Kind::Region, std::string{kFrontierRegion}))
+		           .population /
+		       1'000.0;
 	}
 
 
@@ -1608,6 +1761,7 @@ TEST_CASE("A crowded map grows a system at its edge each interval, the same from
 		CHECK(held.governorId.empty());
 		const World::Deposits &deposits = registry.get<const World::Deposits>(region);
 		CHECK(deposits.frontier);
+		CHECK(Content::FindWorld(hosted.Contents().tuning.colony, deposits.kind) != nullptr);
 		REQUIRE(deposits.reserves.size() == tuning.deposits.size());
 		for (const Content::ItemTotes &deposit : tuning.deposits)
 		{
@@ -2131,7 +2285,8 @@ TEST_CASE("A colony's port is built and paid into once, and ships fly there and 
 	for (const Hosted *pHosted : {&hosted, &earlier, &later})
 		CHECK(
 		    Content::FindVenue(pHosted->Contents(), kFrontierPort)->market.size() ==
-		    hosted.Contents().tuning.colony.market.size());
+		    Content::FindWorld(hosted.Contents().tuning.colony, Content::WorldKind::Resource)
+		        ->market.size());
 	CHECK(later.services.fleet.StationOf(later.world.Registry(), kFrontierPort) != entt::null);
 
 	// Bea's ship crosses Ada's pair to it, paying the toll and its docking fee, and goes back.
@@ -2240,14 +2395,17 @@ TEST_CASE(
 	const std::string region{kFrontierRegion};
 	const std::string port{kFrontierPort};
 
-	// Its region is in the economy, and its port's market is colony.market's, every row its region's.
+	// Its region is in the economy, and its port's market is its kind of world's, every row its
+	// region's.
 	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
 	CHECK(
 	    std::ranges::find(scenario.regions, region, &Content::RegionDefinition::regionId) !=
 	    scenario.regions.end());
 	const Content::VenueDefinition *pPort = Content::FindVenue(content, kFrontierPort);
 	REQUIRE(pPort != nullptr);
-	REQUIRE(pPort->market.size() == colony.market.size());
+	REQUIRE(
+	    pPort->market.size() ==
+	    Content::FindWorld(colony, Content::WorldKind::Resource)->market.size());
 	for (const Content::MarketEntry &entry : pPort->market)
 		CHECK(entry.regionId == region);
 
@@ -2325,6 +2483,138 @@ TEST_CASE(
 	CHECK(held("ItemWheat") + held("ItemRice") < stocked);
 	CHECK(pressure("NeedStapleFood") < hungry);
 	CHECK(people.health > sickened);
+}
+
+
+TEST_CASE(
+    "A colony on an undeveloped world grows part of its staples, and all of them once its treasury has "
+    "raised its ranks")
+{
+	Hosted hosted;
+	hosted.BuildPort(Content::WorldKind::Undeveloped);
+	const auto treasury = [&]
+	{
+		return hosted.world.Registry()
+		    .get<const World::Account>(hosted.Find(Kind::PublicAccount, std::string{kFrontierRegion}))
+		    .balance;
+	};
+	const Content::ColonyWorld &world =
+	    *Content::FindWorld(hosted.Contents().tuning.colony, Content::WorldKind::Undeveloped);
+
+	// Its company put its treasury up with the port.
+	CHECK(treasury() == world.treasury);
+	hosted.LiveFor(1);
+	const auto staples = [&]
+	{ return hosted.MadePerDay("ItemWheat") + hosted.MadePerDay("ItemChickpeas"); };
+
+	// It grows half to four fifths of its need.
+	const double founded = staples() / hosted.StapleNeed();
+	CHECK(founded >= 0.5);
+	CHECK(founded <= 0.8);
+
+	// Nothing there is ruined, so there is nothing to restore.
+	CHECK(hosted.QueueWork("ProjectRemediation") == Result::UnknownTarget);
+
+	// Two ranks of agriculture and three of irrigation, bought from its treasury alone, feed its
+	// people, more of them by then.
+	for (const std::string projectId :
+	     {"ProjectAgriculture1", "ProjectIrrigation1", "ProjectAgriculture2", "ProjectIrrigation2",
+	      "ProjectIrrigation3"})
+		hosted.Develop(projectId);
+	CHECK(treasury() < world.treasury);
+	const double grown = staples();
+	const double need = hosted.StapleNeed();
+	INFO("makes ", grown, " t of the ", need, " t needed, treasury ", treasury());
+	CHECK(grown >= need);
+
+	// Loaded, the world is of its kind still and goes on alike.
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	for (Hosted *pHosted : {&hosted, &loaded})
+		pHosted->LiveFor(1);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+}
+
+
+TEST_CASE("A colony on a ruined world stays short, and its remediation wins some of it back, once")
+{
+	Hosted hosted;
+	hosted.FoundColony(Content::WorldKind::Ruined);
+
+	// In no economy till its port is built, it has nothing to raise.
+	CHECK(hosted.QueueWork("ProjectRemediation") == Result::UnknownTarget);
+	hosted.OpenPort();
+	hosted.LiveFor(1);
+	const double output = hosted.Contents().tuning.remediation.output;
+	const auto made = [&]
+	{
+		return std::array{
+		    hosted.MadePerDay("ItemRice"), hosted.MadePerDay("ItemLentils"),
+		    hosted.MadePerDay("ItemDrinkingWater"), hosted.MadePerDay("ItemCopper")};
+	};
+	const auto before = made();
+	CHECK(before[0] + before[1] < hosted.StapleNeed());
+	hosted.Develop("ProjectRemediation");
+	const auto after = made();
+	constexpr double kConditionDrift = 0.02;
+	for (std::size_t at = 0; at < before.size(); ++at)
+		CHECK(
+		    after[at] / before[at] ==
+		    doctest::Approx(at == 3 ? 1.0 : 1.0 + output).epsilon(kConditionDrift));
+	CHECK(after[0] + after[1] > before[0] + before[1]);
+	CHECK(after[0] + after[1] < hosted.StapleNeed());
+	CHECK(hosted.QueueWork("ProjectRemediation") == Result::AlreadyQueued);
+
+	// Loaded, it is restored still and goes on alike.
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	for (Hosted *pHosted : {&hosted, &loaded})
+		pHosted->LiveFor(1);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+}
+
+
+TEST_CASE("An AI-run ruined region orders its remediation, and no other region does")
+{
+	Hosted hosted;
+	hosted.PassTo(hosted.DaySteps());
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(hosted.Contents());
+	std::size_t ordered = 0;
+	for (const Content::RegionDefinition &region : scenario.regions)
+		if (hosted.services.identities.Find(
+		        Kind::Project, World::ProjectId(region.regionId, "ProjectRemediation")) != entt::null)
+		{
+			INFO(region.regionId);
+			CHECK(region.kind == Content::WorldKind::Ruined);
+			++ordered;
+		}
+	CHECK(ordered > 0);
+}
+
+
+TEST_CASE("A generated world is of a kind drawn by its weight, published before anyone claims it")
+{
+	Jettison::Test::Scratch overlay{Manifest::Test::ScratchName("expedition-worlds")};
+	overlay.Put("mod.yaml", "version: 1\nname: WorldsOverlay\nrelease: 0.0.1\nrequires: [manifest]\n");
+	overlay.Put(
+	    "defs/tuning/balance.patch.yaml",
+	    "version: 1\ncolony: {worlds: [{kind: Resource, weight: 0}, {kind: Ruined, weight: 1}]}\n");
+	const Hosted shipped;
+	CHECK(shipped.Contents().tuning.colony.worlds.size() == Content::kWorldKindCount - 1);
+	Hosted hosted{{"Ada", "Bea"}, {overlay.Directory()}};
+	hosted.Crowd();
+	hosted.Interval();
+	const Query::Snapshot seen = Query::Observe(hosted.world, hosted.services.identities, kBea);
+	std::size_t generated = 0;
+	for (const Query::DepositsView &view : seen.deposits)
+		if (view.regionId.starts_with("RegionFrontier"))
+		{
+			CHECK(view.deposits.kind == Content::WorldKind::Ruined);
+			++generated;
+		}
+	CHECK(generated > 0);
 }
 
 

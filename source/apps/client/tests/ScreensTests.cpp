@@ -568,6 +568,7 @@ TEST_CASE("The frontier, expeditions, tender, public-port and tank screens act a
 	redraw();
 	const Jettison::Ui::DocumentHandle frontier = game.Document(ClientGame::kFrontier);
 	CHECK(ui.ElementText(frontier, "deposit-1") == "RegionGlaukosSouth");
+	CHECK(ui.ElementText(frontier, "world-1").find("Developed") != std::string::npos);
 	CHECK(ui.ElementText(frontier, "reserves-1") == "480");
 	CHECK(ui.ElementText(frontier, "concession-1").find("72 hours") != std::string::npos);
 	CHECK(ui.ElementText(frontier, "haul-venue-0") == "VenueJorvik");

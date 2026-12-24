@@ -677,6 +677,19 @@ struct TerraformStage
 	double growth{0.0};
 };
 
+// What a world can feed its people from (L33, D-105): a developed one near its need in a grain and a
+// legume, an undeveloped one short and growing into it by its ranks, a ruined one short for good, some
+// of it won back by remediation, and a resource one, a mine or the like, importing its food.
+enum class WorldKind
+{
+	Developed,
+	Undeveloped,
+	Ruined,
+	Resource
+};
+
+inline constexpr std::size_t kWorldKindCount = 4;
+
 struct MarketEntry
 {
 	std::string itemId;
@@ -710,13 +723,25 @@ struct CapitalTuning
 	}
 };
 
+// A kind of world the frontier generates (L33), any but a developed one: how often, by its weight among
+// the others'; the credits a company puts up for its region's treasury beside colony.capital, for the
+// public works that raise what it grows; and its market once its port is built (L90): each row as a
+// venue's, its region the colony's, so its employer makes the production and its households buy their
+// needs there.
+struct ColonyWorld
+{
+	std::optional<WorldKind> kind;
+	double weight{0.0};
+	std::int64_t treasury{0};
+	std::vector<MarketEntry> market;
+};
+
 // A company's colony on a frontier region (L87): its equipment, life support and settlers, delivered
 // to found it; the people who arrive as it is founded, carried among its inputs as settlerItem (L13);
 // the share its people grow by each day their needs are met; and the people a region keeps as its
 // employer makes settlerItem for sale (L90): a batch of them that would leave it fewer is not started.
-// The stages its world is terraformed by, in order; and its market's working capital, and its market
-// once its port is built (L90): each row as a venue's, its region the colony's, so its employer makes
-// the production and its households buy their needs there. Its claim (L110): the credits held from its
+// The stages its world is terraformed by, in order; its market's working capital, and the kinds of
+// world it may stand on, each with its market (L33). Its claim (L110): the credits held from its
 // company as it starts, returned as it is founded and, less chargeBps of them, as it lapses at
 // deadlineDays unfounded or is abandoned; the short days in a row a founded colony fails at; and the
 // days after its founding from which they count with no port built (portGraceDays).
@@ -729,7 +754,7 @@ struct ColonyTuning
 	double emigrationFloor{0.0};
 	std::vector<TerraformStage> terraforming;
 	CapitalTuning capital;
-	std::vector<MarketEntry> market;
+	std::vector<ColonyWorld> worlds;
 	std::int64_t deposit{0};
 	int chargeBps{0};
 	std::uint32_t deadlineDays{0};
@@ -779,7 +804,8 @@ struct MoongateTuning
 // world has fewer people than peoplePerShip for each ship, a star system is generated edgeLightYears
 // beyond the farthest from the galaxy's middle, of one to mostPlanets planets (at most
 // kMostFrontierPlanets, lettered b to z), each with a gate site and a frontier region no one lives in,
-// whose deposits are each of these, of half its totes to all of them.
+// whose deposits are each of these, of half its totes to all of them, and whose kind of world is one of
+// colony.worlds'.
 inline constexpr std::uint32_t kMostFrontierPlanets = 25;
 
 struct FrontierTuning
@@ -852,10 +878,13 @@ enum class FacilityKind
 	NuclearPlant,
 	WindFarm,
 	GridBattery,
-	FusionPlant
+	FusionPlant,
+
+	// What restores a ruined world's soil and water (L33).
+	Remediation
 };
 
-inline constexpr std::size_t kFacilityKindCount = 20;
+inline constexpr std::size_t kFacilityKindCount = 21;
 
 // A region's public project: its inputs, consumed once when every one is held, then its simulation
 // days of work, unlocking its recipe, teaching its skill, building the region's public port on its
@@ -930,6 +959,14 @@ struct RanksTuning
 	std::vector<ItemSelection> recycledItems;
 	std::vector<double> recycled;
 	std::vector<RankedSkill> skills;
+};
+
+// What a ruined region's remediation wins back (L33): the items it makes that much more of, as a share
+// of what it made without, once its FacilityKind::Remediation stands.
+struct RemediationTuning
+{
+	double output{0.0};
+	std::vector<ItemSelection> items;
 };
 
 struct RecipeDefinition
@@ -1157,6 +1194,7 @@ struct TuningDefinition
 	ProcurementTuning procurement;
 	std::vector<ProjectDefinition> projects;
 	RanksTuning ranks;
+	RemediationTuning remediation;
 	std::vector<RecipeDefinition> recipes;
 };
 
@@ -1243,6 +1281,7 @@ struct RegionDefinition
 {
 	std::string regionId;
 	std::string planetId;
+	WorldKind kind{WorldKind::Developed};
 	std::string civilisationId;
 
 	// An organisation; empty for one no one governs yet.

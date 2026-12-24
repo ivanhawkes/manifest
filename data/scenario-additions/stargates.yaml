@@ -481,6 +481,7 @@ regions:
     happiness: 100
   - regionId: RegionAriadneBirka
     planetId: PlanetAriadne
+    kind: Resource
     civilisationId: CivilisationAriadneBirka
     governorId: OrganisationBirkaCouncil
     population: 6000
@@ -491,6 +492,7 @@ regions:
     happiness: 100
   - regionId: RegionBrontesBrokkr
     planetId: PlanetBrontes
+    kind: Resource
     civilisationId: CivilisationBrontesBrokkr
     governorId: OrganisationBrokkrCouncil
     population: 6000
@@ -511,6 +513,7 @@ regions:
     happiness: 100
   - regionId: RegionCirceHvammr
     planetId: PlanetCirce
+    kind: Undeveloped
     civilisationId: CivilisationCirceHvammr
     governorId: OrganisationHvammrCouncil
     population: 10000
@@ -521,6 +524,7 @@ regions:
     happiness: 100
   - regionId: RegionElektraJotunheimr
     planetId: PlanetElektra
+    kind: Resource
     civilisationId: CivilisationElektraJotunheimr
     governorId: OrganisationJotunheimrCouncil
     population: 6000
@@ -541,6 +545,7 @@ regions:
     happiness: 100
   - regionId: RegionKeleosNidaros
     planetId: PlanetKeleos
+    kind: Ruined
     civilisationId: CivilisationKeleosNidaros
     governorId: OrganisationNidarosCouncil
     population: 20000
@@ -561,6 +566,7 @@ regions:
     happiness: 100
   - regionId: RegionNefeliSkalholt
     planetId: PlanetNefeli
+    kind: Ruined
     civilisationId: CivilisationNefeliSkalholt
     governorId: OrganisationSkalholtCouncil
     population: 20000
@@ -571,6 +577,7 @@ regions:
     happiness: 100
   - regionId: RegionNereidaStraumfjordr
     planetId: PlanetNereida
+    kind: Ruined
     civilisationId: CivilisationNereidaStraumfjordr
     governorId: OrganisationStraumfjordrCouncil
     population: 20000
@@ -581,6 +588,7 @@ regions:
     happiness: 100
   - regionId: RegionOcypeteUppsalir
     planetId: PlanetOcypete
+    kind: Ruined
     civilisationId: CivilisationOcypeteUppsalir
     governorId: OrganisationUppsalirCouncil
     population: 20000

@@ -2292,6 +2292,7 @@ TEST_CASE("The client's model runs the frontier's extraction and colony as the c
 	ada.Refresh();
 	CHECK(ada.View().deposits.size() == 2);
 	CHECK(deposit(ada).frontier);
+	CHECK(deposit(ada).kind == "Developed");
 	CHECK(deposit(ada).reserves == 480);
 	CHECK(deposit(ada).concessionCompanyId.empty());
 	CHECK(deposit(ada).hoursLeft == 72);

@@ -787,6 +787,18 @@ def water(t, full):
 	return parts + drop(48, 56, 17 if full else 13, t) + (flat(round_(42, 48, 3.5), '#ffffff') if full else '')
 
 
+@icon('FacilityRemediation', 'farming')
+def remediation(t, full):
+	# Fouled ground, cracked and bare, washed by a treatment tank until it grows again.
+	bed = path('M38,84C44,66 82,66 90,84Z', t[2] if full else STEEL[2])
+	if full:
+		bed = stroke('M65,72V50', t[1], 5) + leaf(65, 56, 24, -35, GOLD) + leaf(65, 56, 24, -145, t) + bed
+	else:
+		bed += stroke('M62,72L57,77L63,83M74,74L78,82', CRUST, 2.5, edge=0)
+	pipe = stroke('M22,24V14H65V24', STEEL[0], 5)
+	return pipe + tank(8, 26, 28, 56, t if full else STEEL) + drop(65, 38 if full else 46, 7 if full else 10, t) + bed + ground()
+
+
 # --- Industry.
 
 

@@ -4,7 +4,7 @@
 	<link type="text/rcss" href="/ui/base.rcss"/>
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
-<!-- The frontier screen (docs/client.md, "Screens"): each region's reserves and concession (L06), the venues
+<!-- The frontier screen (docs/client.md, "Screens"): each region's kind of world (L33), reserves and concession (L06), the venues
      an extraction project may haul to and the projects (started, equipped from the first ship), and the
      colonies (L87), a frontier region no one governs colonised under a name the player gives. -->
 <body data-model="manifest">
@@ -32,12 +32,14 @@
 		<table data-if="screen.deposits.size > 0">
 			<tr>
 				<td class="site">[[manifest.frontier.region]]</td>
+				<td>[[manifest.frontier.world]]</td>
 				<td class="number">[[manifest.frontier.reserves]]</td>
 				<td>[[manifest.frontier.concession]]</td>
 				<td></td>
 			</tr>
 			<tr data-for="deposit, i : screen.deposits">
 				<td data-attr-id="'deposit-' + i">{{deposit.regionId}}</td>
+				<td data-attr-id="'world-' + i"><span data-if="deposit.kind == 'Developed'">[[manifest.frontier.developed]]</span><span data-if="deposit.kind == 'Undeveloped'">[[manifest.frontier.undeveloped]]</span><span data-if="deposit.kind == 'Ruined'">[[manifest.frontier.ruined]]</span><span data-if="deposit.kind == 'Resource'">[[manifest.frontier.resource]]</span></td>
 				<td class="number" data-attr-id="'reserves-' + i">{{deposit.reserves | thousands}}</td>
 				<td data-attr-id="'concession-' + i">
 					<span data-if="!deposit.frontier">[[manifest.frontier.core]]</span>

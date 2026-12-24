@@ -139,11 +139,34 @@ glm::dvec3 EdgeOf(const FrontierRules &rules, double turn)
 }
 
 
+// A kind of world drawn by the weights of colony.worlds (L33), at least one of which the content set
+// holds above 0.
+Content::WorldKind KindFrom(
+    Jettison::Math::Random &random, const std::vector<Content::ColonyWorld> &worlds)
+{
+	double left = 0.0;
+	for (const Content::ColonyWorld &world : worlds)
+		left += world.weight;
+	left *= random.NextDouble();
+	Content::WorldKind kind{};
+	for (const Content::ColonyWorld &world : worlds)
+	{
+		if (world.weight <= 0.0)
+			continue;
+		kind = world.kind.value();
+		left -= world.weight;
+		if (left < 0.0)
+			break;
+	}
+	return kind;
+}
+
+
 // The next system, the count-th generated, from the world's generator as it stands (which nothing draws
 // on, so its seed) and the count, published in this step: its frame with its gate sites and their
 // gates (Jettison's frames defined while the world runs, J115), and on each of its planets a frontier
-// region no one lives in and, where the scenario has port sites, one for a colony's port (L90), half a
-// turn from the gate, so a save holds all of it or none.
+// region no one lives in, of a kind of world (L33), and, where the scenario has port sites, one for a
+// colony's port (L90), half a turn from the gate, so a save holds all of it or none.
 void Generate(SimWorld &world, const FrontierRules &rules, std::uint64_t count)
 {
 	entt::registry &registry = world.Registry();
@@ -189,6 +212,8 @@ void Generate(SimWorld &world, const FrontierRules &rules, std::uint64_t count)
 
 	const std::uint64_t frame = FrameId(system.name);
 	const glm::dvec3 position = EdgeOf(rules, kFullTurn * random.NextDouble());
+	for (Content::RegionDefinition &region : regions)
+		region.kind = KindFrom(random, rules.content.tuning.colony.worlds);
 	const entt::entity holder = registry.create();
 	registry.emplace<Jettison::Physics::RunTimeFrame>(holder, frame);
 	registry.emplace<Space::GeneratedSystem>(holder, std::move(system), position);

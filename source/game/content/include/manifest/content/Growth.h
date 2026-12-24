@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,12 +29,14 @@ std::string RegionOn(std::string_view planetId);
 // generated whatever order they are given in, and for each Station body of theirs the port site it is
 // (L90): a venue as the scenario's first port site is, over its planet's region, unbuilt, with no
 // market; none in a scenario with no port site. A site among those opened, its colony's port built
-// there, has colony.market's rows of the items the scenario trades as its market, each its region's,
-// and that region is in the scenario's after its own, so in its economy. Throws
-// Jettison::Serialise::FormatError for a system that does not resolve, and as SelectedScenario does.
+// there, has its kind of world's rows (colony.worlds, L33) of the items the scenario trades as its
+// market, each its region's, and that region, of the kind given for its ID, is in the scenario's after
+// its own, so in its economy. Throws
+// Jettison::Serialise::FormatError for a system that does not resolve or a site opened on a region of
+// no kind in colony.worlds, and as SelectedScenario does.
 Growth GrownBy(
     const ContentSet &base, std::vector<Manifest::Space::GeneratedSystem> generated,
-    const std::vector<std::string> &opened);
+    const std::vector<std::string> &opened, const std::map<std::string, WorldKind, std::less<>> &kinds);
 
 // Puts the lists in the set in place of its own: every pointer, reference and view into them is then
 // dangling.

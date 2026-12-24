@@ -321,7 +321,8 @@ the colony's market, its region then in the economy ([D-188](decision-ledger.md#
   its account in the construction; with less than the cost it is `InsufficientFunds` and holds nothing. The
   sender's Corporation, which will operate the port, is made then where they direct none, named for the company.
   On a generated planet the company's colony has to be founded there first (`Closed`), and the colony's working
-  capital, `colony.capital`, is held with the cost.
+  capital, `colony.capital`, and its kind of world's `treasury` ([kinds of world](economy.md#kinds-of-world)) are held
+  with the cost.
 - **The goods.** `Manifest.Company.DeliverPort{venueId, shipId}` unloads from the company's ship, docked at a
   venue serving the site's region, as many totes of each of `ports.inputs` as the port still needs, into the
   market's `Stock` at that venue, as a project's goods are delivered. When all are in, `manifest.ports`
@@ -331,10 +332,10 @@ the colony's market, its region then in the economy ([D-188](decision-ledger.md#
   closes as an abandoned one does. No delivery moves it, and a governor who changes meanwhile changes nothing.
 - **Abandoning.** `Manifest.Company.AbandonPort{venueId}`, from its company's principal, before it is built
   (`Closed` after): the site opens again and the work is lost. The held credits come back less the share of
-  the work done, a colony's working capital whole, and goods not yet consumed go to the company's stock at the
+  the work done, a colony's working capital and treasury whole, and goods not yet consumed go to the company's stock at the
   venues they were delivered at.
 - **Built.** The held credits are spent, a colony's working capital paid to its region's employer and households
-  and the port's broker; the station is made on the site's body
+  and the port's broker, and its treasury to its region's; the station is made on the site's body
   (`Travel::OpenStation`, unless it is there already, so a replayed building makes one); the company's
   Corporation operates it, setting its fees and terms as any owner does; and its terms start at revision 1,
   denying no one, with no premium. The site's opportunity is used: a later start is `SiteTaken`. On a

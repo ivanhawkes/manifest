@@ -574,25 +574,86 @@ colony:
   deadlineDays: 21
   failDays: 10
   portGraceDays: 21
-  # Its market once its port is built (L90, D-188), each row its region's, as a venue's in a scenario (stock its broker's
-  # target, of which it holds none at first). Its employer makes copper from the land, about a thousand credits a day
-  # of wages for a thousand people, twice their essentials, and drinking water enough for them; its people buy the
-  # staples, salt, soap and medical supplies ships bring; and its broker buys the copper its concession's extraction
-  # hauls up, a good it can afford a tote of. New best guesses, for the user's review.
-  market:
-    - {itemId: ItemCopper, production: 0.17, demand: 0, stock: 10}
-    - {itemId: ItemDrinkingWater, production: 3.5, demand: 0, stock: 120}
-    - {itemId: ItemRice, production: 0, demand: 0.25, stock: 24}
-    - {itemId: ItemWheat, production: 0, demand: 0.25, stock: 24}
-    - {itemId: ItemOats, production: 0, demand: 0, stock: 2}
-    - {itemId: ItemBarley, production: 0, demand: 0, stock: 2}
-    - {itemId: ItemBeans, production: 0, demand: 0, stock: 2}
-    - {itemId: ItemLentils, production: 0, demand: 0, stock: 2}
-    - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 2}
-    - {itemId: ItemPeas, production: 0, demand: 0, stock: 2}
-    - {itemId: ItemSalt, production: 0, demand: 0.05, stock: 4}
-    - {itemId: ItemSoap, production: 0, demand: 30, stock: 2}
-    - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 5, stock: 4}
+  # The kinds of world the frontier generates (L33, D-105, D-201), one drawn for each by weight, and each one's market
+  # once its port is built (L90, D-188), each row its region's, as a venue's in a scenario (stock its broker's
+  # target, of which it holds none at first). Every one's employer makes copper from the land, about a thousand credits
+  # a day of wages for a thousand people, twice their essentials; its people buy the staples, salt, soap and medical
+  # supplies ships bring; and its broker buys the copper its concession's extraction hauls up, a good it can afford
+  # a tote of. A thousand founders eat half a tonne of staples and drink 3 kilolitres a day. treasury is what its company
+  # puts up beside capital for its region's public works, the wage tax of a thousand people being a hundred credits a
+  # day; both kinds that farm list what those works are built and kept up with, and copper last, so that its broker bids
+  # for it with all the other goods leave. Best guesses, for the user's review.
+  worlds:
+    # Fertile and unworked: a grain and a legume for 79% of its founders' staples, which two ranks of agriculture and
+    # three of irrigation, some 45,000 credits of goods at base prices tendered at twice that, make more than all of it.
+    - kind: Undeveloped
+      weight: 2
+      treasury: 100000
+      market:
+        - {itemId: ItemWheat, production: 0.23, demand: 0.15, stock: 24}
+        - {itemId: ItemChickpeas, production: 0.165, demand: 0.1, stock: 24}
+        - {itemId: ItemDrinkingWater, production: 3.5, demand: 0, stock: 120}
+        - {itemId: ItemRice, production: 0, demand: 0.25, stock: 24}
+        - {itemId: ItemOats, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemBarley, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemBeans, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemLentils, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemPeas, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemSalt, production: 0, demand: 0.05, stock: 4}
+        - {itemId: ItemSoap, production: 0, demand: 30, stock: 2}
+        - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 5, stock: 4}
+        - {itemId: ItemTools, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemIron, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemSteel, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemMachinery, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemCopperWire, production: 0, demand: 0, stock: 1}
+        - {itemId: ItemRobots, production: 0, demand: 0, stock: 1}
+        - {itemId: ItemElectronics, production: 0, demand: 0, stock: 1}
+        - {itemId: ItemCopper, production: 0.17, demand: 0, stock: 10}
+    # Its soil worn out and its water fouled: 46% of its founders' staples and 90% of their water. The last ranks of both
+    # skills would make the staples 86% and its remediation 99%, so it is short for good (a test holds it to that).
+    - kind: Ruined
+      weight: 1
+      treasury: 100000
+      market:
+        - {itemId: ItemRice, production: 0.13, demand: 0.15, stock: 24}
+        - {itemId: ItemLentils, production: 0.1, demand: 0.1, stock: 24}
+        - {itemId: ItemDrinkingWater, production: 2.7, demand: 0.3, stock: 120}
+        - {itemId: ItemWheat, production: 0, demand: 0.25, stock: 24}
+        - {itemId: ItemOats, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemBarley, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemBeans, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemPeas, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemSalt, production: 0, demand: 0.05, stock: 4}
+        - {itemId: ItemSoap, production: 0, demand: 30, stock: 2}
+        - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 5, stock: 4}
+        - {itemId: ItemTools, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemIron, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemSteel, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemMachinery, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemCopperWire, production: 0, demand: 0, stock: 1}
+        - {itemId: ItemRobots, production: 0, demand: 0, stock: 1}
+        - {itemId: ItemElectronics, production: 0, demand: 0, stock: 1}
+        - {itemId: ItemCopper, production: 0.17, demand: 0, stock: 10}
+    # A mine, growing nothing: it makes drinking water enough for its people and imports all they eat.
+    - kind: Resource
+      weight: 2
+      treasury: 0
+      market:
+        - {itemId: ItemCopper, production: 0.17, demand: 0, stock: 10}
+        - {itemId: ItemDrinkingWater, production: 3.5, demand: 0, stock: 120}
+        - {itemId: ItemRice, production: 0, demand: 0.25, stock: 24}
+        - {itemId: ItemWheat, production: 0, demand: 0.25, stock: 24}
+        - {itemId: ItemOats, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemBarley, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemBeans, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemLentils, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemPeas, production: 0, demand: 0, stock: 2}
+        - {itemId: ItemSalt, production: 0, demand: 0.05, stock: 4}
+        - {itemId: ItemSoap, production: 0, demand: 30, stock: 2}
+        - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 5, stock: 4}
   # Its generated world terraformed (L90, D-183), a stage after the last: a day's work uses the totes given of what its
   # company has delivered, and none is done on a day short of any. By the share of a stage done the world meets that
   # much of a need itself and its people grow that much faster. Some 1.25 million at base prices in all, about what
@@ -677,7 +738,8 @@ moongates:
 # region, whose deposits are each of these, of half its totes to all of them. Best guesses: at 63,000 people a
 # ship, ships earned 811 credits a day over the last five of 15 days and lost money on the second, and at
 # 32,000 nothing (L12's measurements, 2026-12-08); a week is an expedition's origin gate's work; 4 light years
-# is Pylos from Tiryns; the deposits are a resource-rich frontier's (D-018), about the governance world's tin.
+# is Pylos from Tiryns; the deposits are a resource-rich frontier's (D-018), about the governance world's tin. Each
+# region's kind of world is drawn by colony.worlds' weights (L33).
 frontier:
   peoplePerShip: 63000
   intervalDays: 7
@@ -819,6 +881,10 @@ projects:
   - {projectId: ProjectRobotFactory, builds: RobotFactory, workDays: 4, priorityPremium: 1, lotCredits: 45000,
      requires: [{skillId: SkillElectrification}],
      inputs: [{itemId: ItemSteel, totes: 20}, {itemId: ItemMachinery, totes: 30}, {itemId: ItemElectronics, totes: 1}]}
+  # A ruined world's remediation (L33), once a region: its fouled ground and water cleared and treated (remediation).
+  # A governor orders it as any other, and an AI builds it once its treasury covers it. Best guesses.
+  - {projectId: ProjectRemediation, builds: Remediation, workDays: 5, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemSteel, totes: 30}, {itemId: ItemMachinery, totes: 10}]}
   # Compute (L31d): machine learning, the AI lab it lets a region build and the server farms that feed it, each as
   # often as the lab wants another; and advanced lithography, worked at a chip fab by a region with half its AI
   # capability, which prints the AI Age's chips.
@@ -1085,6 +1151,22 @@ ranks:
     - skillId: SkillRobotics
       outputPerRank: 0.1
       items: [{itemId: ItemRobots}]
+
+# What a ruined world's remediation wins back (L33): this share more of its staples and its drinking water than it made
+# without, once and for good, at no upkeep. A best guess: less than a colony's shortfall at any rank (the content
+# suite holds it to that).
+remediation:
+  output: 0.15
+  items:
+    - itemId: ItemRice
+    - itemId: ItemWheat
+    - itemId: ItemOats
+    - itemId: ItemBarley
+    - itemId: ItemBeans
+    - itemId: ItemLentils
+    - itemId: ItemChickpeas
+    - itemId: ItemPeas
+    - itemId: ItemDrinkingWater
 
 recipes:
   - recipeId: RecipeBronze

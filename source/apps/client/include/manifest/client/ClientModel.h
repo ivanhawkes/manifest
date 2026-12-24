@@ -450,13 +450,15 @@ struct QuoteRow
 	bool operator==(const QuoteRow &) const = default;
 };
 
-// A region's ground as the frontier screen shows it (L06): its reserves left in totes, and, on the
+// A region's ground as the frontier screen shows it (L06): its kind of world (Manifest.WorldKind's
+// name, L33), its reserves left in totes, and, on the
 // frontier, its concession: the company it is granted to, empty before a first port gives it one,
 // whether it is exclusive still and the hours of its term left; before one, the hours it will be
 // granted. A frontier region no one governs and no colony is on can be colonised (L87).
 struct DepositRow
 {
 	std::string regionId;
+	std::string kind;
 	std::uint64_t reserves{0};
 	bool frontier{false};
 	std::string concessionCompanyId;

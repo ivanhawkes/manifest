@@ -381,31 +381,12 @@ Gold, the other precious metals, gems and jewellery trade in a [case](glossary.m
 
 <a id="regional-staple-self-sufficiency-selected-2026-11-21"></a>
 
-Where a region's staples come from depends on what kind of world it is, and the shortfalls between
-regions are the trade. Queue: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md); decided in
-[D-105](decision-ledger.md#d-105).
+Built ([L33](kanban/03-done/economy/p5-ft-l33-regions-by-kind-of-world.md), [D-105](decision-ledger.md#d-105),
+[D-201](decision-ledger.md#d-201)): a developed, undeveloped, ruined or resource world's staples, and a ruined one's
+remediation, are in [kinds of world](economy.md#kinds-of-world).
 
-**Selected**
-
-| Kind of world | Its staples |
-| --- | --- |
-| Developed, governed | Nearly self-sufficient: a surplus of a complementary grain and legume (together a complete protein), deficits in the others, the total near its need (about 100% to 110%). |
-| Undeveloped | Short, perhaps half to four fifths of its need, growing into sufficiency as its infrastructure and technology advance (irrigation, ploughs, fertilisers). |
-| Ruined, advanced | Short for good through pollution, soil erosion and depleted soil, until remediation projects win some back. |
-| Resource (mining and other colonies) | Little or no food of its own: it imports its food, and the little water it cannot recycle (2026-12-08). |
-
-The scenarios already follow these kinds. In `data/scenarios/trading.yaml` Phestos Highlands grows rice
-and lentils and Briseis Coast wheat and chickpeas; Phestos Deeps and Briseis Saltworks are mining colonies
-growing none. In `data/scenarios/governance.yaml` Glaukos's regions grow their staples and Cassiopea
-sells tin. L33 applies the kinds to regions generated as they are spawned.
-
-**Open**
-
-- Each kind's ranges. The trading fixture's developed regions grow half again their need (its
-  header comment), above the 100% to 110% selected.
-- The remediation projects of ruined worlds, and the projects that grow an undeveloped world into
-  sufficiency. It waits for L06 and [L31](#l31-the-power-grid-compute-and-the-ai-economy).
-- The evidence: each kind's staple balance, and an undeveloped world growing into it.
+- **Open:** the scenarios' developed regions grow half again their need or more, above the 100% to 110% D-105's plan
+  first named.
 
 ## Long-run circulation (no task yet)
 

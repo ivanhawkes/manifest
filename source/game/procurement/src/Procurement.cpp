@@ -103,7 +103,8 @@ struct Area
 	std::vector<std::string> venues;
 	std::string site;
 
-	// What the recipes its venues' markets have it make are worked in (L31c), each once.
+	// What the recipes its venues' markets have it make are worked in (L31c), and a ruined world's
+	// remediation (L33), each once.
 	std::set<Content::FacilityKind> industry;
 };
 
@@ -1091,6 +1092,12 @@ Result Queues(SimWorld &world, const Rules &rules, const Actor &actor, const Que
 		if (registry.all_of<World::Construction>(rules.pIdentities->Require(Kind::Market, pArea->site)))
 			return Result::SiteTaken;
 	}
+
+	// Only a ruined world has soil and water to restore (L33).
+	if (rules.plans.at(queue.projectId).builds == Content::FacilityKind::Remediation)
+		if (const Area *pArea = rules.AreaOf(queue.regionId);
+		    !pArea || !pArea->industry.contains(Content::FacilityKind::Remediation))
+			return Result::UnknownTarget;
 	return Enqueue(registry, rules, queue.regionId, queue.projectId);
 }
 
@@ -1221,8 +1228,8 @@ bool Affords(SimWorld &world, const Rules &rules, const Area &area, const Plan &
 
 
 // The project of the facility the AI builds a region next (L31c), empty for none: the first by project
-// ID that builds what a recipe its markets have it make is worked in, not standing there, whose skills
-// it knows, whose goods some venue makes and which it affords.
+// ID that builds what a recipe its markets have it make is worked in, or a ruined world's remediation
+// (L33), not standing there, whose skills it knows, whose goods some venue makes and which it affords.
 std::string FacilityNeeded(
     SimWorld &world, const Rules &rules, const Area &area, const World::Knowledge &knowledge,
     const World::Facilities &facilities)
@@ -1639,6 +1646,8 @@ Rules MakeRules(
 	{
 		Area &area = rules.areas.emplace_back();
 		area.regionId = region.regionId;
+		if (region.kind == Content::WorldKind::Ruined)
+			area.industry.insert(Content::FacilityKind::Remediation);
 		for (const Content::VenueDefinition &venue : scenario.venues)
 			if (std::ranges::find(
 			        venue.regions, region.regionId, &Content::RegionSelection::regionId) !=

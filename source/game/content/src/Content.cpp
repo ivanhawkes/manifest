@@ -1396,27 +1396,43 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "colony",
 		    "needs a deposit of 0 or more, a chargeBps in [0, 10000], and deadlineDays, failDays and "
 		    "portGraceDays above 0");
-		// Each a third at most of what is left beside a port's cost, so a company can hold them all.
+		// Each a quarter at most of what is left beside a port's cost, so a company can hold them all
+		// and its kind of world's treasury.
 		const CapitalTuning &capital = tuning.colony.capital;
+		const std::int64_t mostCapital = (Core::kMaxCredits - ports.cost) / 4;
 		checker.Require(
 		    std::min({capital.employer, capital.households, capital.broker}) >= 0 &&
-		        std::max({capital.employer, capital.households, capital.broker}) <=
-		            (Core::kMaxCredits - ports.cost) / 3,
+		        std::max({capital.employer, capital.households, capital.broker}) <= mostCapital,
 		    "colony.capital", "needs credits of 0 or more that a company can hold with a port's cost");
-		// Its market's rows (L90), each made its region's: a good listed once, made from the land
-		// alone.
-		std::set<std::string, std::less<>> listed;
-		for (const MarketEntry &entry : tuning.colony.market)
+		std::set<WorldKind> kinds;
+		double weights = 0.0;
+		for (const ColonyWorld &world : tuning.colony.worlds)
+		{
 			checker.Require(
-			    FindAuthored(registry, entry.itemId, &Core::ItemNode::itemId) != nullptr &&
-			        listed.insert(entry.itemId).second && entry.regionId.empty() &&
-			        entry.recipeId.empty() && FiniteNonNegative(entry.production) &&
-			        FiniteNonNegative(entry.demand) && entry.stock <= Core::kMaxWarehouseTotes,
-			    "colony.market",
-			    std::format(
-			        "'{}' needs an item listed once, no region or recipe, rates of 0 or more and the "
-			        "stock a warehouse holds",
-			        entry.itemId));
+			    world.kind && world.kind != WorldKind::Developed && kinds.insert(*world.kind).second &&
+			        FiniteNonNegative(world.weight) && world.treasury >= 0 &&
+			        world.treasury <= mostCapital,
+			    "colony.worlds",
+			    "needs each a kind given once, none of them Developed, a weight of 0 or more and a "
+			    "treasury a company can hold with a port's cost");
+			weights += world.weight;
+
+			// Its market's rows (L90), each made its region's: a good listed once, made from the land
+			// alone.
+			std::set<std::string, std::less<>> listed;
+			for (const MarketEntry &entry : world.market)
+				checker.Require(
+				    FindAuthored(registry, entry.itemId, &Core::ItemNode::itemId) != nullptr &&
+				        listed.insert(entry.itemId).second && entry.regionId.empty() &&
+				        entry.recipeId.empty() && FiniteNonNegative(entry.production) &&
+				        FiniteNonNegative(entry.demand) && entry.stock <= Core::kMaxWarehouseTotes,
+				    "colony.worlds.market",
+				    std::format(
+				        "'{}' needs an item listed once, no region or recipe, rates of 0 or more and "
+				        "the stock a warehouse holds",
+				        entry.itemId));
+		}
+		checker.Require(FinitePositive(weights), "colony.worlds", "needs a weight above 0");
 		const auto *pSettler =
 		    FindAuthored(registry, tuning.colony.settlerItem, &Core::ItemNode::itemId);
 		const auto settlers =
@@ -1559,12 +1575,13 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			checker.Require(
 			    !project.builds || project.builds == FacilityKind::ServerFarm ||
 			        project.builds == FacilityKind::AiLab ||
+			        project.builds == FacilityKind::Remediation ||
 			        Contains(tuning.power.plants, project.builds, &PowerPlant::kind) ||
 			        Contains(tuning.recipes, project.builds, &RecipeDefinition::facility),
 			    "projects",
 			    std::format(
-			        "'{}' builds what is no power plant, server farm or AI lab and no recipe is "
-			        "worked in",
+			        "'{}' builds what is no power plant, server farm, AI lab or remediation and no "
+			        "recipe is worked in",
 			        project.projectId));
 			checker.Require(
 			    !project.buildsPort || !std::exchange(port, true), "projects",
@@ -1613,6 +1630,13 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			}
 		};
 		itemsNamed(ranks.recycledItems);
+		checker.Require(
+		    FiniteNonNegative(tuning.remediation.output), "remediation",
+		    "needs an output of 0 or more");
+		for (const ItemSelection &item : tuning.remediation.items)
+			checker.Require(
+			    FindAuthored(registry, item.itemId, &Core::ItemNode::itemId) != nullptr, "remediation",
+			    std::format("'{}' names no item", item.itemId));
 		std::set<std::string, std::less<>> ranked;
 		for (const RankedSkill &skill : ranks.skills)
 		{
@@ -2571,6 +2595,13 @@ const VenueDefinition *FindVenue(const ContentSet &content, std::string_view ven
 	const std::vector<VenueDefinition> &venues = selected->second.venues;
 	const auto venue = std::ranges::find(venues, venueId, &VenueDefinition::venueId);
 	return venue == venues.end() ? nullptr : &*venue;
+}
+
+
+const ColonyWorld *FindWorld(const ColonyTuning &colony, WorldKind kind)
+{
+	const auto world = std::ranges::find(colony.worlds, kind, &ColonyWorld::kind);
+	return world == colony.worlds.end() ? nullptr : &*world;
 }
 
 

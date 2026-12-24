@@ -1369,7 +1369,8 @@ void RegisterTypes()
 		RegisterType<Deposits>("Manifest.World.Deposits")
 		    .Field<&Deposits::frontier>("frontier", kSaved)
 		    .Field<&Deposits::termMilliseconds>("termMilliseconds", kSaved)
-		    .Field<&Deposits::reserves>("reserves", kSaved);
+		    .Field<&Deposits::reserves>("reserves", kSaved)
+		    .Field<&Deposits::kind>("kind", kSaved);
 		RegisterType<Concession>("Manifest.World.Concession")
 		    .Field<&Concession::id>("id", kSaved)
 		    .Field<&Concession::planetId>("planetId", kSaved)

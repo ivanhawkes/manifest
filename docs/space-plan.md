@@ -299,7 +299,8 @@ built it and settled what that left open as [D-167](decision-ledger.md#d-167):
   day; at 32,000, nothing.
 - **What.** From the world's seed and the count of systems generated, the same in every run: a star, one to
   `frontier.mostPlanets` (3) planets, each with a gate site and an empty frontier region whose deposits are
-  `frontier.deposits`, half to all of each; `frontier.edgeLightYears` (4) beyond the system farthest from
+  `frontier.deposits`, half to all of each, and whose [kind of world](economy.md#kinds-of-world) is drawn by
+  `colony.worlds`' weights (L33); `frontier.edgeLightYears` (4) beyond the system farthest from
   the galaxy's middle, so none established moves.
 - **Published whole.** Its record, frame, gates and regions in one step, by Jettison's frames defined while
   the world runs (J115), saved with the world and generated again by a replay.

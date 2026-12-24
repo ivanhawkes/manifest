@@ -103,6 +103,9 @@ struct Row
 	const Content::ProjectDefinition *pUnlock{nullptr};
 	std::vector<Raised> raised{};
 
+	// Whether a ruined region's remediation makes more of it (L33).
+	bool restored{false};
+
 	// A made row's planned batch (Plan): the rules alone decide it, so it is worked out with them.
 	std::optional<World::Batch> planned{};
 };
@@ -251,6 +254,10 @@ Rules MakeRules(
 					Row &row = economy.made.emplace_back(venue.venueId, entry.itemId, entry.production);
 					if (!entry.recipeId.empty())
 						SetRecipe(row, rules, content.tuning, entry.recipeId);
+					row.restored =
+					    std::ranges::find(
+					        content.tuning.remediation.items, entry.itemId,
+					        &Content::ItemSelection::itemId) != content.tuning.remediation.items.end();
 					for (const Content::RankedSkill &skill : content.tuning.ranks.skills)
 						if (std::ranges::find(
 						        skill.items, entry.itemId, &Content::ItemSelection::itemId) !=
@@ -2482,11 +2489,16 @@ double WorkedAt(const entt::registry &registry, const Rules &rules, entt::entity
 }
 
 
-// How fast the region's ranks let it make the row, 1 at those it started with, kept up: a skill's rank,
-// not lost, raises its goods' rate, and upkeep not paid lowers it (D-139).
-double RankRate(const Rules &rules, const World::Knowledge &knowledge, const Row &row)
+// How fast the region's development lets it make the row, 1 at the ranks it started with, kept up, and
+// its land as it was: a skill's rank, not lost, raises its goods' rate, and upkeep not paid lowers it
+// (D-139); and a ruined world's remediation raises what it grows (L33).
+double RankRate(
+    const Rules &rules, const World::Knowledge &knowledge, const World::Facilities &facilities,
+    const Row &row)
 {
-	double rate = 1.0;
+	double rate = row.restored && World::Operational(facilities, Content::FacilityKind::Remediation)
+	                  ? 1.0 + rules.pContent->tuning.remediation.output
+	                  : 1.0;
 	for (const Raised &raised : row.raised)
 		if (const World::SkillRank *pKnown = World::Find(knowledge, raised.pSkill->skillId))
 			rate *= KeptShare(*pKnown, rules.pContent->tuning.ranks) *
@@ -2532,6 +2544,7 @@ Worked Working(
 	const entt::entity regionEntity = rules.identities.Require(Kind::Region, economy.regionId);
 	const World::Region &region = registry.get<const World::Region>(regionEntity);
 	const auto &knowledge = registry.get<const World::Knowledge>(regionEntity);
+	const auto &facilities = registry.get<const World::Facilities>(regionEntity);
 	const double rate = WorkedAt(registry, rules, regionEntity);
 	const int taxBps = region.wageTaxBps;
 	const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
@@ -2544,7 +2557,7 @@ Worked Working(
 		const auto batch = std::ranges::find_if(
 		    underWay, [&](const World::Batch &held)
 		    { return held.venueId == row.venueId && held.itemId == row.itemId; });
-		const double work = fixedStep * rate * RankRate(rules, knowledge, row);
+		const double work = fixedStep * rate * RankRate(rules, knowledge, facilities, row);
 		if (batch == underWay.end() || !(work < batch->duration - batch->progress))
 			break;
 		worked.added.emplace_back(static_cast<std::size_t>(batch - underWay.begin()), work);
@@ -2564,7 +2577,7 @@ Worked Working(
 			    production.batches, [&](const World::Batch &batch)
 			    { return std::tie(batch.venueId, batch.itemId) == key; });
 		};
-		double work = fixedStep * rate * RankRate(rules, knowledge, row);
+		double work = fixedStep * rate * RankRate(rules, knowledge, facilities, row);
 		while (true)
 		{
 			auto batch = find();
@@ -3640,15 +3653,16 @@ double IndustryDraw(const SimWorld &world, const Rules &rules, const Economy &ec
 	    rules.identities.Require(Kind::Employer, economy.regionId));
 	if (Struck(production, world.Clock().Step()))
 		return 0.0;
-	const auto &knowledge =
-	    registry.get<const World::Knowledge>(rules.identities.Require(Kind::Region, economy.regionId));
+	const entt::entity region = rules.identities.Require(Kind::Region, economy.regionId);
+	const auto &knowledge = registry.get<const World::Knowledge>(region);
+	const auto &facilities = registry.get<const World::Facilities>(region);
 	double wagesPerDay = 0.0;
 	for (const Row &row : economy.made)
 		if (row.planned && std::ranges::any_of(
 		                       production.batches, [&](const World::Batch &batch)
 		                       { return batch.venueId == row.venueId && batch.itemId == row.itemId; }))
 			wagesPerDay += static_cast<double>(row.planned->wages) * kSecondsPerDay /
-			               row.planned->duration * RankRate(rules, knowledge, row) *
+			               row.planned->duration * RankRate(rules, knowledge, facilities, row) *
 			               (row.pRecipe == nullptr ? 1.0 : row.pRecipe->drawTimes);
 	return rules.pContent->tuning.power.industryWattsPerCredit * wagesPerDay / kWattsPerMegawatt;
 }
@@ -4075,7 +4089,9 @@ template <typename Visit> void EachUnderWay(const SimWorld &world, const Rules &
 			continue;
 		const entt::entity regionEntity = rules.identities.Require(Kind::Region, economy.regionId);
 		const double work = world.FixedStep() * WorkedAt(registry, rules, regionEntity);
-		visit(economy, employer, work, registry.get<const World::Knowledge>(regionEntity));
+		visit(
+		    economy, employer, work, registry.get<const World::Knowledge>(regionEntity),
+		    registry.get<const World::Facilities>(regionEntity));
 	}
 }
 
@@ -4099,7 +4115,7 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 	EachUnderWay(
 	    world, rules,
 	    [&](const Economy &economy, entt::entity employer, double regionWork,
-	        const World::Knowledge &knowledge)
+	        const World::Knowledge &knowledge, const World::Facilities &facilities)
 	    {
 		    const World::Production &production = registry.get<const World::Production>(employer);
 		    for (const Row &row : economy.made)
@@ -4137,7 +4153,7 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 				    continue;
 			    }
 
-			    const double work = regionWork * RankRate(rules, knowledge, row);
+			    const double work = regionWork * RankRate(rules, knowledge, facilities, row);
 
 			    // Short of its end by more than the steps to next can add, rounding included, it is not
 			    // due.
@@ -4170,7 +4186,7 @@ void EconomySkip(SimWorld &world, const Rules &rules, std::uint64_t passed)
 	EachUnderWay(
 	    world, rules,
 	    [&](const Economy &economy, entt::entity employer, double work,
-	        const World::Knowledge &knowledge)
+	        const World::Knowledge &knowledge, const World::Facilities &facilities)
 	    {
 		    std::vector<World::Batch> &batches = registry.get<World::Production>(employer).batches;
 		    for (const Row &row : economy.made)
@@ -4178,8 +4194,8 @@ void EconomySkip(SimWorld &world, const Rules &rules, std::uint64_t passed)
 			            batches, [&](const World::Batch &held)
 			            { return held.venueId == row.venueId && held.itemId == row.itemId; });
 			        batch != batches.end() && batch->progress < batch->duration)
-				    batch->progress =
-				        Added(batch->progress, work * RankRate(rules, knowledge, row), passed);
+				    batch->progress = Added(
+				        batch->progress, work * RankRate(rules, knowledge, facilities, row), passed);
 	    });
 }
 

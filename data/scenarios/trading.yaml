@@ -112,6 +112,7 @@ regions:
     happiness: 100
   - regionId: RegionPhestosDeeps
     planetId: PlanetPhestos
+    kind: Resource
     civilisationId: CivilisationAlbaMiners
     governorId: "OrganisationPhestosDeepsBoard"
     # Boards that can be bought (L02).
@@ -124,6 +125,7 @@ regions:
     happiness: 100
   - regionId: RegionPhestosFells
     planetId: PlanetPhestos
+    kind: Undeveloped
     civilisationId: CivilisationPhestosFells
     governorId: "OrganisationPhestosFellsElders"
     population: 10000
@@ -134,6 +136,7 @@ regions:
     happiness: 100
   - regionId: RegionPhestosSteppe
     planetId: PlanetPhestos
+    kind: Ruined
     civilisationId: CivilisationPhestosSteppe
     governorId: "OrganisationPhestosSteppeAssembly"
     population: 20000
@@ -164,6 +167,7 @@ regions:
     happiness: 100
   - regionId: RegionBriseisReach
     planetId: PlanetBriseis
+    kind: Ruined
     civilisationId: CivilisationBriseisReach
     governorId: "OrganisationBriseisReachAssembly"
     population: 20000
@@ -174,6 +178,7 @@ regions:
     happiness: 100
   - regionId: RegionBriseisShoals
     planetId: PlanetBriseis
+    kind: Undeveloped
     civilisationId: CivilisationBriseisShoals
     governorId: "OrganisationBriseisShoalsElders"
     population: 10000
@@ -184,6 +189,7 @@ regions:
     happiness: 100
   - regionId: RegionBriseisSaltworks
     planetId: PlanetBriseis
+    kind: Resource
     civilisationId: CivilisationAlbaMiners
     governorId: "OrganisationBriseisSaltworksBoard"
     corruption: 0.8

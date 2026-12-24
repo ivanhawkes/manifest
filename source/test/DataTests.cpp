@@ -457,7 +457,7 @@ TEST_CASE("the_balance_tuning_reproduces_the_plans_worked_examples")
 		return result;
 	};
 	using Totes = std::vector<std::pair<std::string, std::uint64_t>>;
-	REQUIRE(tuning.projects.size() == 98);
+	REQUIRE(tuning.projects.size() == 99);
 
 	// L85's public port: a company's port's goods, its operation run for a term of a month.
 	const auto port =

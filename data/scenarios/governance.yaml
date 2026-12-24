@@ -106,6 +106,7 @@ regions:
     happiness: 100
   - regionId: RegionCassiopeaLowlands
     planetId: PlanetCassiopea
+    kind: Resource
     civilisationId: CivilisationCassiopea
     governorId: OrganisationCassiopeaAssembly
     population: 25000

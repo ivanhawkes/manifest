@@ -71,11 +71,25 @@ bool OnGenerated(const entt::registry &registry, const Content::VenueDefinition 
 }
 
 
-// The working capital a port on the site holds beside its cost, for its colony's market (L90, D-184).
+// What a port on the generated site puts up for its region's treasury, by its kind of world (L33).
+std::int64_t TreasuryOf(
+    const entt::registry &registry, const PortRules &rules, const Content::VenueDefinition &site)
+{
+	const Content::ColonyWorld *pWorld = Content::FindWorld(
+	    rules.content.tuning.colony,
+	    registry.get<const World::Deposits>(rules.identities.Require(Kind::Region, site.site)).kind);
+	return pWorld == nullptr ? 0 : pWorld->treasury;
+}
+
+
+// The working capital a port on the site holds beside its cost, for its colony's market and treasury
+// (L90, D-184).
 std::int64_t CapitalOf(
     const entt::registry &registry, const PortRules &rules, const Content::VenueDefinition &site)
 {
-	return OnGenerated(registry, site) ? rules.content.tuning.colony.capital.Total() : 0;
+	return OnGenerated(registry, site)
+	           ? rules.content.tuning.colony.capital.Total() + TreasuryOf(registry, rules, site)
+	           : 0;
 }
 
 
@@ -184,7 +198,8 @@ void Credit(World::Account &account, std::int64_t credits)
 
 
 // The colony's working capital paid in as its port is built (D-184): to its region's employer, its
-// households, shared among the classes as a region's opening funds are, and the market's broker.
+// households, shared among the classes as a region's opening funds are, the market's broker, and its
+// treasury.
 void Invest(entt::registry &registry, const PortRules &rules, const Content::VenueDefinition &site)
 {
 	const Content::CapitalTuning &capital = rules.content.tuning.colony.capital;
@@ -193,6 +208,7 @@ void Invest(entt::registry &registry, const PortRules &rules, const Content::Ven
 	pay(Kind::EmployerAccount, site.site, capital.employer);
 	pay(Kind::HouseholdAccount, site.site, capital.households);
 	pay(Kind::BrokerAccount, site.venueId, capital.broker);
+	pay(Kind::PublicAccount, site.site, TreasuryOf(registry, rules, site));
 	std::vector<World::ClassHome> &classes =
 	    registry.get<World::Pantry>(rules.identities.Require(Kind::Household, site.site)).classes;
 	const std::vector<Content::PopulationClass> &people = rules.content.tuning.classes;

@@ -1598,10 +1598,10 @@ TEST_CASE(
 	// The term is published before anyone builds: no port there, no concession, nothing to exploit.
 	const std::string state = Execute(session, "concession state Ada").text;
 	MANIFEST_CHECK_CONTAINS(state, "Running 0.00 h. An extraction project takes 1 totes an hour");
-	MANIFEST_CHECK_CONTAINS(state, "RegionCassiopeaLowlands: 0 ItemTin, the core");
+	MANIFEST_CHECK_CONTAINS(state, "RegionCassiopeaLowlands, Resource world: 0 ItemTin, the core");
 	MANIFEST_CHECK_CONTAINS(
-	    state,
-	    "RegionGlaukosSouth: 480 ItemTin, frontier: its first port's company is granted 72.00 h");
+	    state, "RegionGlaukosSouth, Developed world: 480 ItemTin, frontier: its first port's company "
+	           "is granted 72.00 h");
 	Execute(session, "concession start Ada RegionGlaukosSouth Company1 VenueJorvik");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.StartExtraction: Closed");
 	Execute(session, "concession deliver Ada Extraction1 Ship1");

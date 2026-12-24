@@ -139,6 +139,7 @@ entt::entity CreateRegion(
 		for (const Content::ItemTotes &reserve : region.deposits)
 			deposits.reserves.push_back({reserve.itemId, reserve.totes});
 		std::ranges::sort(deposits.reserves, {}, &Lot::itemId);
+		deposits.kind = region.kind;
 	}
 	CreateAccount(world, identities, Kind::PublicAccount, region.regionId, region.publicFunds);
 	CreateAccount(world, identities, Kind::HouseholdAccount, region.regionId, region.householdFunds);

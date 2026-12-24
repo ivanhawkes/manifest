@@ -2561,7 +2561,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x9524df2ff5db995dULL);
+	CHECK(hosted.world.StateHash() == 0x2c2d93ecfd40c2a5ULL);
 }
 
 
@@ -2920,7 +2920,7 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0xe087c1b3dc36c649ULL);
+	CHECK(hosted.world.StateHash() == 0x31f9c9533d0c7743ULL);
 }
 
 
@@ -3223,8 +3223,8 @@ TEST_CASE("Straumfjordr ranks the skills of the industry it has, and makes more 
 	const entt::entity region = identities.Find(Kind::Region, std::string{kStraumfjordr});
 	const entt::entity employer = identities.Find(Kind::Employer, std::string{kStraumfjordr});
 
-	// Fixture bootstrap: the fab, what a batch is made of and then the project's goods, by hand, for
-	// the ships that would bring them.
+	// Fixture bootstrap: the fab, the remediation its governor would order first, what a batch is made
+	// of and then the project's goods, by hand, for the ships that would bring them.
 	const auto give = [&](entt::entity owner, const std::string &itemId, std::uint64_t totes)
 	{
 		auto &holdings = registry.get<World::Stock>(owner).holdings;
@@ -3239,6 +3239,8 @@ TEST_CASE("Straumfjordr ranks the skills of the industry it has, and makes more 
 	auto &facilities = registry.get<World::Facilities>(region).facilities;
 	facilities.push_back(
 	    {"FacilityStraumfjordrChipFab", Manifest::Content::FacilityKind::ChipFab, true});
+	facilities.push_back(
+	    {"FacilityStraumfjordrRemediation", Manifest::Content::FacilityKind::Remediation, true});
 	std::ranges::sort(facilities, {}, &World::Facility::facilityId);
 	const auto supply = [&]
 	{

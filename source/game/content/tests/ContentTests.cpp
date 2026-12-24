@@ -416,15 +416,33 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    balance, "version: 1\ncolony: {capital: {households: 9223372036854775807}}\n",
 	    "colony.capital needs credits of 0 or more that a company can hold with a port's cost");
 	constexpr std::string_view kColonyRow =
-	    "colony.market 'ItemRice' needs an item listed once, no region or recipe, rates of 0 or more "
-	    "and the stock a warehouse holds";
+	    "colony.worlds.market 'ItemRice' needs an item listed once, no region or recipe, rates of 0 or "
+	    "more and the stock a warehouse holds";
+	for (const std::string_view rows :
+	     {"{itemId: ItemRice, demand: 1}, {itemId: ItemRice}", "{itemId: ItemRice, regionId: RegionX}",
+	      "{itemId: ItemRice, demand: -1}"})
+		CheckRefused(
+		    balance,
+		    std::format(
+		        "version: 1\ncolony: {{worlds: [{{kind: Resource, weight: 1, market: [{}]}}]}}\n",
+		        rows),
+		    kColonyRow);
+	for (const std::string_view worlds :
+	     {"{weight: 1}", "{kind: Developed, weight: 1}",
+	      "{kind: Ruined, weight: 1}, {kind: Ruined, weight: 1}", "{kind: Ruined, weight: -1}",
+	      "{kind: Ruined, weight: 1, treasury: -1}"})
+		CheckRefused(
+		    balance, std::format("version: 1\ncolony: {{worlds: [{}]}}\n", worlds),
+		    "colony.worlds needs each a kind given once, none of them Developed, a weight of 0 or more "
+		    "and a treasury a company can hold with a port's cost");
 	CheckRefused(
-	    balance, "version: 1\ncolony: {market: [{itemId: ItemRice, demand: 1}, {itemId: ItemRice}]}\n",
-	    kColonyRow);
+	    balance, "version: 1\ncolony: {worlds: [{kind: Ruined, weight: 0}]}\n",
+	    "colony.worlds needs a weight above 0");
 	CheckRefused(
-	    balance, "version: 1\ncolony: {market: [{itemId: ItemRice, regionId: RegionX}]}\n", kColonyRow);
+	    balance, "version: 1\nremediation: {output: -1}\n", "remediation needs an output of 0 or more");
 	CheckRefused(
-	    balance, "version: 1\ncolony: {market: [{itemId: ItemRice, demand: -1}]}\n", kColonyRow);
+	    balance, "version: 1\nremediation: {items: [{itemId: ItemNone}]}\n",
+	    "remediation 'ItemNone' names no item");
 	const std::string_view guild =
 	    "{projectId: ProjectSmeltersGuild, inputs: [{itemId: ItemCopper, totes: 3}], "
 	    "workDays: 3";
@@ -451,8 +469,8 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    "'SkillPowerGeneration' facilities must each be a power plant or a server farm");
 	CheckRefused(
 	    balance, "version: 1\npower: {plants: [{kind: SolarFarm, megawatts: 1}]}\n",
-	    "'ProjectCoalPlant' builds what is no power plant, server farm or AI lab and no recipe is "
-	    "worked in");
+	    "'ProjectCoalPlant' builds what is no power plant, server farm, AI lab or remediation and no "
+	    "recipe is worked in");
 	CheckRefused(
 	    balance,
 	    "version: 1\nrecipes: [{recipeId: RecipeBronze, inputs: [{itemId: ItemCopper, totes: 1}], "
@@ -1919,7 +1937,7 @@ TEST_CASE(
 	};
 	const std::vector<Manifest::Space::GeneratedSystem> both{
 	    generated("10", 90.0), generated("2", 80.0)};
-	Grow(content, GrownBy(base, both, {}));
+	Grow(content, GrownBy(base, both, {}, {}));
 
 	REQUIRE(content.systems.size() == base.systems.size() + 2);
 	REQUIRE(content.galaxy.systems.size() == content.systems.size());
@@ -1945,9 +1963,12 @@ TEST_CASE(
 	CHECK(pVenue->market.empty());
 	CHECK(scenario.regions.size() == SelectedScenario(base).regions.size());
 
-	// Its colony's port built (L90), a site has colony.market's rows of the items the scenario trades,
-	// each its region's, and its region is the scenario's after its own; an untraded item is left out.
-	const std::vector<MarketEntry> &rows = base.tuning.colony.market;
+	// Its colony's port built (L90), a site has its kind of world's rows (L33) of the items the
+	// scenario trades, each its region's, and its region, of that kind, is the scenario's after its
+	// own; an untraded item is left out.
+	const std::map<std::string, WorldKind, std::less<>> kinds{
+	    {"RegionFrontier10B", WorldKind::Resource}, {"RegionFrontier2B", WorldKind::Ruined}};
+	const std::vector<MarketEntry> &rows = FindWorld(base.tuning.colony, WorldKind::Ruined)->market;
 	REQUIRE(rows.size() > 1);
 	ContentSet fewer = base;
 	std::erase_if(
@@ -1956,7 +1977,7 @@ TEST_CASE(
 	for (const ContentSet *pFrom : {&base, static_cast<const ContentSet *>(&fewer)})
 	{
 		ContentSet opened = *pFrom;
-		Grow(opened, GrownBy(*pFrom, both, {"VenueFrontier2B"}));
+		Grow(opened, GrownBy(*pFrom, both, {"VenueFrontier2B"}, kinds));
 		CHECK(FindVenue(opened, "VenueFrontier10B")->market.empty());
 		const VenueDefinition *pOpen = FindVenue(opened, "VenueFrontier2B");
 		REQUIRE(pOpen != nullptr);
@@ -1981,20 +2002,146 @@ TEST_CASE(
 		REQUIRE(grown.regions.size() == SelectedScenario(*pFrom).regions.size() + 1);
 		CHECK(grown.regions.back().regionId == "RegionFrontier2B");
 		CHECK(grown.regions.back().planetId == "PlanetFrontier2B");
+		CHECK(grown.regions.back().kind == WorldKind::Ruined);
 	}
 
+	// Opened on a region of no kind a colony is on, it is refused.
+	for (const std::map<std::string, WorldKind, std::less<>> &none :
+	     {std::map<std::string, WorldKind, std::less<>>{},
+	      std::map<std::string, WorldKind, std::less<>>{{"RegionFrontier2B", WorldKind::Developed}}})
+		CHECK_THROWS_AS(
+		    (void)GrownBy(base, both, {"VenueFrontier2B"}, none), Jettison::Serialise::FormatError);
+
 	// Grown again by fewer it holds fewer, and by a system that does not resolve it is refused.
-	Grow(content, GrownBy(base, {generated("2", 80.0)}, {}));
+	Grow(content, GrownBy(base, {generated("2", 80.0)}, {}, {}));
 	CHECK(content.galaxy.Find("SystemFrontier10") == -1);
 	CHECK(FindVenue(content, "VenueFrontier10B") == nullptr);
 	Manifest::Space::GeneratedSystem broken = generated("3", 70.0);
 	broken.system.bodies.back().parent = "PlanetNowhere";
-	CHECK_THROWS_AS((void)GrownBy(base, {broken}, {}), Jettison::Serialise::FormatError);
+	CHECK_THROWS_AS((void)GrownBy(base, {broken}, {}, {}), Jettison::Serialise::FormatError);
 
 	// A scenario with no port site gives a station no venue.
 	ContentSet closed = base;
 	std::erase_if(
 	    closed.scenarios.at("stargates").venues,
 	    [](const VenueDefinition &venue) { return !venue.site.empty(); });
-	CHECK(GrownBy(closed, both, {}).venues.size() == closed.scenarios.at("stargates").venues.size());
+	CHECK(
+	    GrownBy(closed, both, {}, {}).venues.size() == closed.scenarios.at("stargates").venues.size());
+}
+
+
+TEST_CASE("Each kind of world's staples are on its side of its people's need")
+{
+	Jettison::Vfs::FileSystem files;
+	files.AddMount({"base", MANIFEST_MOD_DIRECTORY});
+	Jettison::Sim::DefinitionRegistry registry{files};
+	const ContentSet shipped = LoadScenario(registry, "stargates");
+	const TuningDefinition &tuning = shipped.tuning;
+	const auto need = std::ranges::find(tuning.needs, "NeedStapleFood", &NeedDefinition::needId);
+	REQUIRE(need != tuning.needs.end());
+	const auto staple = [&](const std::string &itemId)
+	{ return std::ranges::find(need->items, itemId, &ItemSelection::itemId) != need->items.end(); };
+
+	// A row's production were its region, now at the ranks given by `from`, at the last rank of
+	// each skill that raises it.
+	constexpr int kLastRank = 5;
+	const auto climbed = [&](const MarketEntry &row, const std::vector<SkillRank> &from)
+	{
+		double made = row.production;
+		for (const RankedSkill &skill : tuning.ranks.skills)
+			if (std::ranges::find(skill.items, row.itemId, &ItemSelection::itemId) != skill.items.end())
+			{
+				const auto known = std::ranges::find(from, skill.skillId, &SkillRank::skillId);
+				made *= (1.0 + skill.outputPerRank * kLastRank) /
+				        (1.0 + skill.outputPerRank * (known == from.end() ? 0 : known->rank));
+			}
+		return made;
+	};
+	const auto holds = [&](WorldKind kind, double made, double last)
+	{
+		switch (kind)
+		{
+			case WorldKind::Developed: CHECK(made >= 1.0); break;
+			case WorldKind::Undeveloped:
+				CHECK(made >= 0.5);
+				CHECK(made <= 0.8);
+				CHECK(last >= 1.0);
+				break;
+			case WorldKind::Ruined:
+				CHECK(made > 0.0);
+				CHECK(last < 1.0);
+				break;
+			case WorldKind::Resource: CHECK(made == 0.0); break;
+		}
+	};
+
+	// The frontier's, for a colony's founders: a grain and a legume, where it grows any.
+	const std::set<std::string> grains{"ItemRice", "ItemWheat", "ItemOats", "ItemBarley"};
+	CHECK(tuning.colony.worlds.size() == kWorldKindCount - 1);
+	const double founders = need->perThousandPerDay * tuning.colony.founders / 1'000.0;
+	for (const ColonyWorld &world : tuning.colony.worlds)
+	{
+		INFO("a colony on a world of kind ", static_cast<int>(world.kind.value()));
+		double made = 0.0;
+		double last = 0.0;
+		std::multiset<bool> grown;
+		for (const MarketEntry &row : world.market)
+			if (staple(row.itemId) && row.production > 0.0)
+			{
+				made += row.production / founders;
+				last += climbed(row, {}) / founders;
+				grown.insert(grains.contains(row.itemId));
+			}
+		CHECK(
+		    grown == (world.kind == WorldKind::Resource ? std::multiset<bool>{}
+		                                                : std::multiset<bool>{false, true}));
+		holds(*world.kind, made, last);
+
+		// Remediation wins a ruined one some of its shortfall back, never all.
+		if (world.kind == WorldKind::Ruined)
+		{
+			CHECK(tuning.remediation.output > 0.0);
+			CHECK(last * (1.0 + tuning.remediation.output) < 1.0);
+		}
+	}
+
+	// The scenarios', the regions of a kind that share a market together.
+	for (const std::string scenarioName : {"trading", "governance", "stargates"})
+	{
+		const ContentSet content = LoadScenario(registry, scenarioName);
+		const ScenarioDefinition &scenario = SelectedScenario(content);
+		struct Balance
+		{
+			double need{0.0};
+			double made{0.0};
+			double last{0.0};
+		};
+		std::map<std::pair<std::string, WorldKind>, Balance> balances;
+		for (const RegionDefinition &region : scenario.regions)
+		{
+			const auto home = std::ranges::find_if(
+			    scenario.venues,
+			    [&](const VenueDefinition &venue)
+			    {
+				    return std::ranges::find(
+				               venue.regions, region.regionId, &RegionSelection::regionId) !=
+				           venue.regions.end();
+			    });
+			REQUIRE(home != scenario.venues.end());
+			Balance &balance = balances[{home->venueId, region.kind}];
+			balance.need += need->perThousandPerDay * region.population / 1'000.0;
+			for (const VenueDefinition &venue : scenario.venues)
+				for (const MarketEntry &row : venue.market)
+					if (row.regionId == region.regionId && staple(row.itemId))
+					{
+						balance.made += row.production;
+						balance.last += climbed(row, region.skills);
+					}
+		}
+		for (const auto &[where, balance] : balances)
+		{
+			INFO(scenarioName, " ", where.first);
+			holds(where.second, balance.made / balance.need, balance.last / balance.need);
+		}
+	}
 }

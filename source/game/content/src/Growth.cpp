@@ -1,6 +1,9 @@
 #include <manifest/content/Growth.h>
 
 #include <algorithm>
+#include <format>
+#include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -24,26 +27,34 @@ std::string RegionOn(std::string_view planetId)
 
 namespace
 {
-// The colony's market at the site, its port built (L90): colony.market's rows of the items the
+// The colony's market at the site, its port built (L90): its kind of world's rows of the items the
 // scenario trades, each the site's region's, which joins the scenario's.
 void Open(
-    const ContentSet &base, const ScenarioDefinition &scenario, VenueDefinition &site,
+    const ContentSet &base, const ScenarioDefinition &scenario,
+    const std::map<std::string, WorldKind, std::less<>> &kinds, VenueDefinition &site,
     std::vector<RegionDefinition> &regions)
 {
-	for (const MarketEntry &row : base.tuning.colony.market)
+	const auto kind = kinds.find(site.site);
+	const ColonyWorld *pWorld =
+	    kind == kinds.end() ? nullptr : FindWorld(base.tuning.colony, kind->second);
+	if (pWorld == nullptr)
+		throw Jettison::Serialise::FormatError{
+		    std::format("'{}' has a market and is no kind of world a colony is on", site.site)};
+	for (const MarketEntry &row : pWorld->market)
 		if (std::ranges::find(scenario.items, row.itemId, &ItemSelection::itemId) !=
 		    scenario.items.end())
 			site.market.emplace_back(row).regionId = site.site;
 	RegionDefinition &region = regions.emplace_back();
 	region.regionId = site.site;
 	region.planetId = site.planetId;
+	region.kind = kind->second;
 }
 } // namespace
 
 
 Growth GrownBy(
     const ContentSet &base, std::vector<Manifest::Space::GeneratedSystem> generated,
-    const std::vector<std::string> &opened)
+    const std::vector<std::string> &opened, const std::map<std::string, WorldKind, std::less<>> &kinds)
 {
 	const ScenarioDefinition &scenario = SelectedScenario(base);
 	Growth growth{base.systems, base.galaxy.systems, scenario.venues, scenario.regions};
@@ -72,7 +83,7 @@ Growth GrownBy(
 			venue.regions = {{venue.site}};
 			venue.market.clear();
 			if (std::ranges::find(opened, venue.venueId) != opened.end())
-				Open(base, scenario, venue, growth.regions);
+				Open(base, scenario, kinds, venue, growth.regions);
 		}
 		growth.galaxy.push_back({each.system.name, each.position});
 		growth.systems.push_back(std::move(each.system));

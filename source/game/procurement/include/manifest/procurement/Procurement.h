@@ -112,7 +112,8 @@ struct Abandon
 // Refused, writing nothing, for a region or project the world or the tuning does not have
 // (UnknownTarget), a region no one governs, one the AI runs or another directs (NotAuthorised); for
 // the project that builds the region's public port (L85), a region with no port site (UnknownTarget)
-// or one a company holds or has built on (SiteTaken); and a project queued there, under way or done
+// or one a company holds or has built on (SiteTaken); for a remediation (L33), a region of no ruined
+// world or in no economy yet (UnknownTarget); and a project queued there, under way or done
 // (AlreadyQueued).
 struct Queue
 {

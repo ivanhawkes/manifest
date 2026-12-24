@@ -517,6 +517,7 @@ void RegisterTypes()
 		    .Field<&BookingRow::arriveByDay>("arriveByDay", kSaved);
 		RegisterType<DepositRow>("Manifest.Client.DepositRow")
 		    .Field<&DepositRow::regionId>("regionId", kSaved)
+		    .Field<&DepositRow::kind>("kind", kSaved)
 		    .Field<&DepositRow::reserves>("reserves", kSaved)
 		    .Field<&DepositRow::frontier>("frontier", kSaved)
 		    .Field<&DepositRow::concessionCompanyId>("concessionCompanyId", kSaved)
@@ -1518,6 +1519,7 @@ void ClientModel::MakeFrontier(double step)
 	{
 		DepositRow &row = screen.deposits.emplace_back();
 		row.regionId = view.regionId;
+		row.kind = std::string{Jettison::Reflect::EnumName(view.deposits.kind)};
 		for (const World::Lot &reserve : view.deposits.reserves)
 			row.reserves += reserve.totes;
 		row.frontier = view.deposits.frontier;

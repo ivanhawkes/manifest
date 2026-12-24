@@ -2576,7 +2576,8 @@ std::string ManifestConsole::Concessions(const std::string &principalId)
 	}
 	for (const Query::DepositsView &view : snapshot.deposits)
 	{
-		text += std::format("\n  {}:", view.regionId);
+		text += std::format(
+		    "\n  {}, {} world:", view.regionId, Jettison::Reflect::EnumName(view.deposits.kind));
 		for (const World::Lot &reserve : view.deposits.reserves)
 			text += std::format(" {} {}", reserve.totes, reserve.itemId);
 		if (!view.deposits.frontier)

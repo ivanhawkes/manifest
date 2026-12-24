@@ -401,6 +401,9 @@ Some recipes are worked only in a facility of their own (`RecipeDefinition::faci
 | Turbine works | Turbines, data-centre cooling, transformers, wind turbines, reactor components; fusion cores, once it knows fusion power | 1 |
 | Robot factory | Robots | 1 |
 
+Remediation, a ruined world's, is a facility too, but no recipe is worked in it
+([kinds of world](#kinds-of-world)).
+
 A region builds each as a [project](governance.md#projects-and-the-queue), once: another would make no more, since a
 market row gives the rate. A smelter and a steel mill need smelting, a chip fab `SkillIntegratedCircuits`, which a
 project teaches a region that knows electrification, and the rest electrification. An AI governor builds one where a
@@ -412,6 +415,31 @@ In `stargates` each region starts with what its industry is worked in (`industry
 quartz is dug and made into wafers at Jotunheimr, photoresist is made at Gimle's gas well and lithography tools at
 Uppsalir; Straumfjordr's chips go to Skalholt, which makes electronics of them. No scenario works a refinery or a battery
 factory yet.
+
+### Kinds of world
+
+Every region is on a kind of world ([L33](kanban/03-done/economy/p5-ft-l33-regions-by-kind-of-world.md),
+[D-105](decision-ledger.md#d-105), [D-201](decision-ledger.md#d-201)), which decides how much of its people's staples it
+grows (`Content::WorldKind`): a scenario's by its record's `kind`, `Developed` where it gives none, and a generated
+one's drawn from the stream that generates its system, by the weights of `colony.worlds`, and saved in its
+`World::Deposits`, as its market is made from it while a save loads.
+
+| Kind | Its staples as it starts | How it grows |
+| --- | --- | --- |
+| Developed | Its need or more. Only a scenario has one: a generated world, on which no one lives, never is | By its [ranks](#ranks), as every region |
+| Undeveloped | 72% of its need in the scenarios and 79% of a colony's founders' | Into sufficiency by its ranks of agriculture and irrigation: two and three for a colony, whose people have grown by then |
+| Ruined | 50% to 60% in the scenarios, 46% of a colony's founders', and 90% of its drinking water | Short at the last rank of both skills; its remediation makes 15% more of its staples and water |
+| Resource | None | It imports its food |
+
+**Remediation** (`ProjectRemediation`, 30 totes of steel and 10 of machinery and five days' work) builds a facility of its
+own kind, once a region, only on a ruined world whose market is open; anywhere else `Queue` refuses it `UnknownTarget`. While
+it stands the region makes `remediation.output` more of `remediation.items` (`RankRate` in `Trade.cpp`), beside what its
+ranks raise, at no upkeep. A player directing the region orders it as any project; an AI governor does as it does
+its industry's facilities, once its treasury covers the goods, so the `stargates` scenario's
+ruined regions order it: four on the first day, and Skalholt and Straumfjordr once they have the factory each lacks.
+
+The `content` suite holds every shipped kind to its side of the line, the scenarios' and the frontier's; the
+`company_expeditions` suite grows an undeveloped colony into sufficiency and restores a ruined one.
 
 ### Industry's skills
 
@@ -749,12 +777,17 @@ its company controls, apart from its concession.
   that much of a need itself, water and then food, so less is delivered, and its people grow faster. A region in the
   scenario's economy is not terraformed; a generated one's goes on once its port has opened its market.
 - **A colony's market** (L90, [D-188](decision-ledger.md#d-188)). As its company's port over it is built, the port's
-  venue takes the rows of `colony.market` its scenario trades, each the colony's region's, and the region joins the
+  venue takes the rows of its [kind of world's](#kinds-of-world) `colony.worlds` market its scenario trades, each the colony's region's, and the region joins the
   scenario's regions ([the content a world grows](world.md#the-content-a-world-grows)), so its employer, households
   and broker work as any region's from the working capital its company put up
   ([D-184](decision-ledger.md#d-184)). `DeliverColony` then takes only what terraforming uses; the share of a need
   the world meets is a share its households buy less of (`Content::Relieved`). Its concession is extracted from
   the port, whose broker buys the copper hauled up.
+- **Its development** (L33, [D-201](decision-ledger.md#d-201)). From then the player directing its government queues its
+  projects and sets its development policy as any governor does, their goods tendered at its port. A thousand
+  people's wage tax is some hundred credits a day, so on a world that farms its company puts up a treasury for
+  them too, public money from then; an undeveloped or a ruined world's market prices what its farming's ranks and its
+  remediation are built and kept up with, and a resource world's does not.
 - **A claim that lapses** (L110, [D-189](decision-ledger.md#d-189)). `StartColony` holds `colony.deposit` from its
   company's account (refused `InsufficientFunds` short of it) and sets `Colony::deadline`, `colony.deadlineDays` of
   steps on. Founding returns the deposit whole. Unfounded at its deadline the claim lapses (`colony-lapsed`), or its
@@ -783,12 +816,16 @@ its company controls, apart from its concession.
 | `colony.settlerItem` | `ItemPassengers`, of which `colony.inputs` carry exactly the founders |
 | `colony.growthPerDay` | 0.002, about 6% a month |
 | `colony.emigrationFloor` | 50,000 people a region keeps as it makes settlers |
-| `colony.capital` | 20,000 to the employer, 10,000 to the households and 600,000 to the broker, put up with a colony's port's cost |
+| `colony.capital` | 20,000 to the employer, 10,000 to the households and 600,000 to the broker, put up with a colony's port's cost, and its kind of world's `treasury` with them |
 | `colony.deposit`, `colony.chargeBps` | 100,000 credits held by a claim, 2,000 basis points (20,000) of it kept if it lapses or is abandoned |
 | `colony.deadlineDays` | 21 days to found a claimed colony |
 | `colony.failDays` | 10 short days in a row, with a market to buy from, fail a founded colony |
 | `colony.portGraceDays` | 21 founded days with no port, after which short days count without a market too |
-| `colony.market` | As a venue's rows: copper made at 0.17 and drinking water at 3.5; rice and wheat wanted at 0.25, salt at 0.05, soap at 30 and medical supplies at 5; the broker's targets 10 of copper, 120 of water, 24 of rice and of wheat, 4 of salt and of medical supplies, and 2 of soap and of each other staple |
+| `colony.worlds` | Each kind's weight, treasury and market, as a venue's rows. All make copper at 0.17 and want salt at 0.05, soap at 30 and medical supplies at 5; the broker's targets are 10 of copper, 120 of water, 24 of the staples made or wanted, 4 of salt and of medical supplies, and 2 of soap and of each other staple |
+| — Undeveloped | Weight 2, treasury 100,000; wheat made at 0.23, chickpeas at 0.165 and drinking water at 3.5; rice wanted at 0.25; tools, iron, steel, machinery, copper wire, robots and electronics priced |
+| — Ruined | Weight 1, treasury 100,000; rice made at 0.13, lentils at 0.1 and drinking water at 2.7; wheat wanted at 0.25; the same goods priced |
+| — Resource | Weight 2, no treasury; drinking water made at 3.5; rice and wheat wanted at 0.25 |
+| `remediation` | 15% more of the eight staples and of drinking water |
 | `colony.terraforming` | Atmosphere, 30 days of 20 totes of nitrogen and 1 of machinery: 80% of the drinking water, and half as much growth again. Biosphere, 30 days of 10 of nitrogen and 2 of phosphorus: 80% of the staple food, and as much growth again. Some 1.25 million at base prices in all |
 | `colonyGoods` (stargates) | settlers 0.5 a thousand people a day (0.05% of a region's people), 2,000 totes at the start; habitat modules 0.0001 a thousand a day, 20 totes; nitrogen 0.3 t a thousand a day, 40 totes, and phosphorus 0.05 t, 10 totes, for terraforming; 10 totes of each other input |
 | `company.expansionCooldownDays` | 3 simulation days |
@@ -802,7 +839,7 @@ there. A generated frontier's regions have none ([L12](kanban/03-done/space/p2-f
 ### Seeing it
 
 `Query::Snapshot` has the running clock (`running`), every region with deposits and its concession
-(`deposits`), every extraction project (`extractions`) and every colony (`colonies`), to every player. The
+(`deposits`), with its kind of world, so before anyone claims it, every extraction project (`extractions`) and every colony (`colonies`), to every player. The
 console's `concession state|start|deliver|colony|supply` shows and queues them ([console](console.md)); the
 activity log adds `concession-granted`, `concession-expired`, the projects' and the colonies' lines
 ([saves](persistence.md#the-activity-log)).
@@ -832,8 +869,8 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 - Wages are a share of the goods' base price whatever they fetch, the employer keeping the rest, and a region whose
   goods no one but its own people buys cannot live on them
   ([L91](kanban/03-done/economy/p1-ft-l91-a-poor-regions-income.md)).
-- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). Regions by kind
-  of world: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md).
+- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md).
+- A colony on a resource world cannot climb the ranks: its market prices none of their goods.
 
 ## Decisions
 

@@ -1400,9 +1400,9 @@ inline constexpr std::size_t kPortPhaseCount = 3;
 // the step it started at and the step it must be built by; the step its work began, 0 until it is
 // Working; and the credits held for it from the company's account, the port's cost less its
 // mobilisation charge, of which the share of its work done is spent, and on a generated system its
-// colony's working capital (colony.capital, L90), none of which is till it is built. Built, it is kept,
-// holding nothing: the site's one opportunity used, its station made and operated by the company's
-// organisation.
+// colony's working capital and treasury (L90, L33), none of which is till it is built. Built, it is
+// kept, holding nothing: the site's one opportunity used, its station made and operated by the
+// company's organisation.
 struct Construction
 {
 	std::string companyId;
@@ -1474,12 +1474,14 @@ struct RunningClock
 // concession is granted for, published from the world's start (concessions.termHours), 0 for a region
 // not on the frontier; and its remaining reserves by item, each once in item order, separate from what
 // its employer produces. Authored, past exploitation as depleted reserves; extraction takes from them
-// and nothing replenishes them.
+// and nothing replenishes them. And the kind of world it is (L33), saved as a generated one's content
+// is grown from it before a load has the seed it was drawn from.
 struct Deposits
 {
 	bool frontier{false};
 	std::uint64_t termMilliseconds{0};
-	std::vector<Lot> reserves;
+	std::vector<Lot> reserves{};
+	Content::WorldKind kind{Content::WorldKind::Developed};
 
 	bool operator==(const Deposits &) const = default;
 };

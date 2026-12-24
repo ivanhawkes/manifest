@@ -6,8 +6,10 @@
 #include <format>
 #include <functional>
 #include <limits>
+#include <map>
 #include <set>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
@@ -47,7 +49,8 @@ std::string_view IssuedPrefix(Kind kind)
 }
 
 
-// The base's lists grown by the systems the registry holds and the ports built on their sites.
+// The base's lists grown by the systems the registry holds and the ports built on their sites, each
+// region's kind of world as its deposits say (L33).
 Content::Growth GrownOver(const Content::ContentSet &base, const entt::registry &registry)
 {
 	std::vector<Space::GeneratedSystem> generated;
@@ -58,7 +61,11 @@ Content::Growth GrownOver(const Content::ContentSet &base, const entt::registry 
 	     registry.view<const Construction, const Identity>().each())
 		if (construction.phase == PortPhase::Built)
 			opened.push_back(identity.id);
-	return Content::GrownBy(base, std::move(generated), opened);
+	std::map<std::string, Content::WorldKind, std::less<>> kinds;
+	for (const auto [region, deposits, identity] :
+	     registry.view<const Deposits, const Identity>().each())
+		kinds.emplace(identity.id, deposits.kind);
+	return Content::GrownBy(base, std::move(generated), opened, kinds);
 }
 } // namespace
 

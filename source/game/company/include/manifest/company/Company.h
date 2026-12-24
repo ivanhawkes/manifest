@@ -243,9 +243,9 @@ struct Claim
 // (NotAuthorised), a region another player governs (NotAuthorised), one of a generated system without a
 // colony of the company's founded on it (Closed, L90), a site some company holds or has built on, or
 // whose region's public port is queued or built (SiteTaken, L85), and the cost in the company's account
-// (InsufficientFunds), with its colony's working capital on a generated system (colony.capital, D-184),
-// held with it and paid into the colony's market as the port is built. Of two starts in one step the
-// first accepted holds the site; a governor who changes later changes nothing of it.
+// (InsufficientFunds), with its colony's working capital and its kind of world's treasury on a
+// generated system (D-184, D-201), held with it and paid in as the port is built. Of two starts in one
+// step the first accepted holds the site; a governor who changes later changes nothing of it.
 struct StartPort
 {
 	std::string venueId;

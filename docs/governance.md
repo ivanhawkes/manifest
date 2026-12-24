@@ -23,7 +23,7 @@ tenders and works its contracts is in [policies](policies.md#contracts).
 | [Founding](glossary.md#founding) | A company paying a region's treasury to make a new polity, directed by its player, the region's governor: the player's homeworld. |
 | [Buying a region](glossary.md#buying-a-region) | A company paying an AI-run region's treasury for its decision rights, the buyer's polity governing it from then on. |
 | [Knowledge](glossary.md#knowledge) | `World::Knowledge`: the [skills](glossary.md#skill-node) a region knows and the [recipes](glossary.md#recipe) unlocked there. |
-| [Facility](glossary.md#facility) | One of a region's facilities, `World::Facility` in its `World::Facilities`: a `Workshop`, a [power plant](economy.md#power) or one of [industry's](economy.md#industry), operational or not. |
+| [Facility](glossary.md#facility) | One of a region's facilities, `World::Facility` in its `World::Facilities`: a `Workshop`, a [power plant](economy.md#power), one of [industry's](economy.md#industry) or a ruined world's [remediation](economy.md#kinds-of-world), operational or not. |
 | [Project](glossary.md#project) | `World::Project`: a region's public work, a tuning project by ID. Its delivered inputs are its own `World::Stock`; once it holds them all it works for some days, then unlocks a recipe, teaches a skill or builds a port or a facility in its region. |
 | [Development queue](glossary.md#development-queue) | A region's projects in order. Only the head, the first not done, tenders and works. |
 | [Tender](glossary.md#tender) | `World::Tender`: a region's public call for a number of [totes](glossary.md#tote) of one item, delivered to one venue, within a budget in whole [credits](glossary.md#credit). Its terms are posted to every player. |
@@ -189,7 +189,7 @@ A project's goods are its own: nothing acts for a project, so no order or other 
 them.
 
 The governor's director manages the queue with two commands. `Manifest.Procurement.Queue` appends
-a tuning project at the back (`AlreadyQueued` if it is queued, under way or done there, its rank is known or its facility stands, though one done that built a power plant or a server farm is worked again; the public port
+a tuning project at the back (`AlreadyQueued` if it is queued, under way or done there, its rank is known or its facility stands, though one done that built a power plant or a server farm is worked again; a [remediation](economy.md#kinds-of-world) `UnknownTarget` off a ruined world whose market is open; the public port
 needs the region's port site, `UnknownTarget` with none and `SiteTaken` where a company holds it); a
 `Cancelled` one is taken up again at the back, with what it holds.
 `Manifest.Procurement.CancelProject` takes out a `Queued` or `Tendering` project (`Closed` once
