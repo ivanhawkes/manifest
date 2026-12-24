@@ -69,6 +69,9 @@ struct ContentSet
 	// Every hull, in registry order.
 	std::vector<ShipClassSpec> hulls;
 
+	// The mode's hulls with a price, the cheapest first: what a dry dock sells (D-208).
+	std::vector<std::string> hullsForSale;
+
 	// Every offer a company may buy, in registry order.
 	std::vector<OfferDefinition> offers;
 

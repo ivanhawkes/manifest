@@ -282,8 +282,8 @@ chooses the hull and the venue; a player chooses only whether and when to claim.
   hulls ([content](content.md#game-modes)), or fits no pad of its venue, display aside.
 - **The trading scenario's two:** `GrantFreighterMedium`, the medium freighter at Kaupangr for
   400,000 credits, and `GrantPulseCarrier` at Vingolf for 6,000,000. A company then owns two or
-  more ships; travel, policies and the snapshot already work by ship. The shipyard,
-  [L48](kanban/02-in-progress/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md), may later replace grants or keep them as a scenario's rewards.
+  more ships; travel, policies and the snapshot already work by ship. Both hulls are
+  sold at a [dry dock](companies.md#buying-a-ship) at the same list prices (L48); a grant stays a scenario's to give, once a company.
 
 #### Where deuterium is sold
 

@@ -62,7 +62,7 @@ TEST_CASE("Manifest console: help, completion, history and clear use the shell's
 	auto &console = session.GetConsole();
 	CHECK(
 	    console.Complete("s") ==
-	    std::vector<std::string>{"service", "show", "skills", "status", "step", "stop"});
+	    std::vector<std::string>{"service", "ship", "show", "skills", "status", "step", "stop"});
 	CHECK(console.CompleteLine("gen") == "generate ");
 	CHECK(console.CompleteLine("generate 2") == "generate 2");
 	CHECK(Execute(session, "help generate").text.find("generate [count] [seed]") != std::string::npos);
@@ -1074,6 +1074,18 @@ TEST_CASE("Manifest console: a ship's hold and systems in the view, and an upgra
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Company.Upgrade: InsufficientFunds");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, "Company1 'Ada Co': 25000 credits");
+
+	// Nor do they buy a ship, at the yard's price (L48); the highport has no dry dock.
+	for (const std::string command : {"ship buy Ada VenueVingolf", "ship rent Ada VenueVingolf Ship1"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+	Execute(session, "ship buy Ada VenueVingolf HullLoneTraderStarter");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.BuyShip: InsufficientFunds");
+	Execute(session, "ship buy Ada VenueKaupangr HullLoneTraderStarter");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.BuyShip: WrongVenue");
 }
 
 

@@ -184,6 +184,14 @@ class ManifestConsole
 	std::int64_t UpgradeQuote(
 	    const std::string &principalId, const std::string &shipId, const std::string &offerId);
 
+	// Buys a hull (L48), as fit buys a system.
+	std::string CommandShip(Arguments arguments);
+
+	// What the hull costs at the venue, from the principal's snapshot (SnapshotFor); 0 where it shows
+	// none, for the command to say why.
+	std::int64_t HullQuote(
+	    const std::string &principalId, const std::string &venueId, const std::string &hullId);
+
 	std::string CommandPolicy(Arguments arguments);
 
 	std::string CommandRefuel(Arguments arguments);

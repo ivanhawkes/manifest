@@ -366,6 +366,17 @@ bool Admits(
     const entt::registry &registry, const Identities &identities, const Content::ContentSet &content,
     std::string_view venueId, entt::entity ship)
 {
+	const auto *pBooking = registry.try_get<const Booking>(ship);
+	return (pBooking && pBooking->Open() && pBooking->venueId == venueId) ||
+	       AdmitsCompany(
+	           registry, identities, content, venueId, registry.get<const Ship>(ship).companyId);
+}
+
+
+bool AdmitsCompany(
+    const entt::registry &registry, const Identities &identities, const Content::ContentSet &content,
+    std::string_view venueId, std::string_view companyId)
+{
 	const Content::VenueDefinition *pVenue = Content::FindVenue(content, venueId);
 	if (pVenue == nullptr)
 		return false;
@@ -376,13 +387,9 @@ bool Admits(
 	if (registry.get<const Broker>(identities.Require(Kind::Broker, std::string{venueId}))
 	        .operatorId.empty())
 		return false;
-	if (const auto *pBooking = registry.try_get<const Booking>(ship);
-	    pBooking && pBooking->Open() && pBooking->venueId == venueId)
-		return true;
 	const entt::entity market = identities.Find(Kind::Market, std::string{venueId});
 	const auto *pTerms = market == entt::null ? nullptr : registry.try_get<const Terms>(market);
-	return !pTerms ||
-	       !std::ranges::binary_search(pTerms->denied, registry.get<const Ship>(ship).companyId);
+	return !pTerms || !std::ranges::binary_search(pTerms->denied, companyId);
 }
 
 

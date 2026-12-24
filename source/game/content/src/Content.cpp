@@ -22,6 +22,7 @@
 
 #include <jettison/core/Assert.h>
 #include <jettison/dock/Definitions.h>
+#include <jettison/math/Integer.h>
 #include <jettison/math/Vector.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/DefinitionRegistry.h>
@@ -388,6 +389,13 @@ void CheckHulls(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 		    FinitePositive(mass) && mass <= std::numeric_limits<float>::max() &&
 		        static_cast<float>(mass) >= std::numeric_limits<float>::min(),
 		    "mass", "must be above 0 and within a float's normal range");
+
+		// Half of what an account holds leaves room for the operator's share on top.
+		checker.Require(
+		    !hull.price || (hull.mass && *hull.price > 0 && *hull.price <= Core::kMaxCredits / 2),
+		    "price",
+		    "must be above 0 and at most half of what an account holds, of a hull with a mass to fly "
+		    "with");
 	}
 }
 
@@ -1074,6 +1082,14 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    stations.refitDiscountBps >= 0 && stations.refitDiscountBps < Core::kWholeBps, "stations",
 		    "needs refitDiscountBps in [0, 10000)");
+
+		// The least anyone pays for a tier, whatever share is posted, is the discounted list price less
+		// the operator's own share, which an operator pays to themselves (Company::UpgradePrice).
+		checker.Require(
+		    stations.resaleBps > 0 && std::int64_t{stations.resaleBps} * Core::kWholeBps <
+		                                  std::int64_t{Core::kWholeBps - stations.refitDiscountBps} *
+		                                      (Core::kWholeBps - stations.operatorShareBps),
+		    "stations.resaleBps", "must be above 0 and below the least a buyer can pay");
 		const PortOperationTuning &operation = ports.operation;
 		checker.Require(
 		    operation.bidDays > 0 && operation.bidDays < operation.termDays &&
@@ -1279,6 +1295,7 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "company.regionPrice.portfolioGrowth", "must be finite and at least 1");
 		checker.Require(
 		    tuning.company.npcReserveTimes >= 1, "company.npcReserveTimes", "must be at least 1");
+		checker.Require(tuning.company.mostShips >= 1, "company.mostShips", "must be at least 1");
 		checker.Require(
 		    tuning.company.starterGateShare >= 0.0 && tuning.company.starterGateShare <= 1.0,
 		    "company.starterGateShare", "must be in [0, 1]");
@@ -2138,6 +2155,14 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 		    std::format(
 		        "'{}' burns '{}', which is not one of mode '{}''s items", scenario.starterHull,
 		        pelletOf(*pStarter), scenario.gameMode));
+		for (const HullSelection &sold : pMode->hulls)
+			if (const auto &hull = *FindAuthored(registry, sold.hullId, &ShipClassSpec::hullId);
+			    hull.price)
+				checker.Require(
+				    selected(pelletOf(hull)), "gameMode",
+				    std::format(
+				        "sells '{}', which burns '{}', not one of mode '{}''s items", sold.hullId,
+				        pelletOf(hull), scenario.gameMode));
 
 		(void)ListIds(checker, scenario.venues, &VenueDefinition::venueId, "venues");
 		(void)ListIds(checker, scenario.traders, &TraderDefinition::principalId, "traders");
@@ -2363,6 +2388,14 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 			    problem(
 			        std::format("hull '{}' fits no pad of venue '{}'", grant.hullId, grant.venueId)));
 			checker.Require(grant.price >= 0, "grants", problem("price must not be below 0"));
+
+			// Else a claim sold back would make money (D-208).
+			checker.Require(
+			    !pHull->price || grant.price >= Jettison::Math::MulDiv(
+			                                        *pHull->price, tuning.stations.resaleBps,
+			                                        Core::kWholeBps, Jettison::Math::Round::Down)
+			                                        .value(),
+			    "grants", problem("price must not be below what its hull is sold back for"));
 			checker.Require(
 			    venue == scenario.venues.end() || venue->site.empty(), "grants",
 			    problem("is at a port site, which has no station yet"));
@@ -2441,6 +2474,12 @@ ContentSet Build(
 			hull.oxygenTankMass = tank.dryMass;
 		}
 	}
+	for (const HullSelection &hull : pMode->hulls)
+		if (FindHull(content, hull.hullId)->price)
+			content.hullsForSale.push_back(hull.hullId);
+	std::ranges::stable_sort(
+	    content.hullsForSale, {},
+	    [&content](const std::string &hullId) { return *FindHull(content, hullId)->price; });
 	for (const OfferDefinition *pOffer : All<OfferDefinition>(registry))
 		content.offers.push_back(*pOffer);
 	for (const DriveDefinition *pDrive : All<DriveDefinition>(registry))

@@ -62,6 +62,7 @@ command changes nothing.
 | `Manifest.Company.Provision` | `Provision` | the Administrator, or a player for themselves | [Provisioning](#provisioning-a-player) |
 | `Manifest.Company.Load`, `Unload` | `Move` | the ship's owner | [Loading and unloading](#loading-and-unloading) |
 | `Manifest.Company.Upgrade` | `Upgrade` | the ship's owner | [Upgrades](#upgrades) |
+| `Manifest.Company.BuyShip` | `BuyShip` | any player with a company | [Buying a ship](#buying-a-ship) |
 | `Manifest.Company.Refill`, `Replace`, `Exchange` | `Service` | the ship's owner | [stations](stations.md) |
 | `Manifest.Company.SetRefuel` | `SetRefuel` | the ship's owner | [travel](travel.md) |
 | `Manifest.Company.SetFees` | `SetFees` | the venue operator's principal | [stations](stations.md) |
@@ -85,6 +86,36 @@ once a company, its claims the company's `World::Claims`, shown in its snapshot.
 whose hull has no `mass`, is not one of the game mode's hulls, or fits no pad of its venue, display
 aside. The trading scenario grants the medium freighter at Phestos's highport for 400,000 credits and the
 pulse carrier at Phestos's yards for 6,000,000; a company then owns two ships or more.
+
+### Buying a ship
+
+A station with a [Dry Dock](stations.md#station-upgrades) sells whole ships ([D-208](decision-ledger.md#d-208)): the
+game mode's hulls that author a `price` (`ContentSet::hullsForSale`, the cheapest first), each at its pads' size.
+`BuyShip{venueId, hullId, price}`, sent by a company's principal wherever its own ships are, makes the ship as a
+claim does, new and full, on the smallest free pad it fits. `Company::HullPrice` is what it costs: the hull's list
+price with the operator's [posted share](stations.md#setting-fees-the-operators-command) charged as an
+[upgrade's](#upgrades) is, the share into the station's account and the rest to no one. Refit Docks take nothing off a hull.
+
+| Hull | At a 5% share | At 20%, its list price | At 35% |
+| --- | --- | --- | --- |
+| `HullLoneTraderStarter` | 51,000 | 60,000 | 69,000 |
+| `HullFreighterMedium` | 340,000 | 400,000 | 460,000 |
+| `HullPulseCarrier` | 5,100,000 | 6,000,000 | 6,900,000 |
+
+No licence is needed for a hull, nor a docking fee paid for the ship made there; its berth is charged by the hour as any
+is. A ship no one names is the company's name and its numeral past the company's ships, a numeral one of them has
+passed over. Checked in order, writing nothing when refused:
+
+| Result | When |
+| --- | --- |
+| `UnknownTarget` | The sender has no company, or no such venue or hull |
+| `NotForSale` | The hull has no price, or the mode leaves it out |
+| `WrongVenue` | The station has no Dry Dock |
+| `NotAuthorised` | A private port that denies the company |
+| `LimitReached` | The company has `company.mostShips` (6) already; a grant counts and is never refused by it |
+| `NoPadFits`, `NoPadFree` | No pad there takes the hull, or none that does is free |
+| `InvalidPrice` | The price is not the station's now |
+| `InsufficientFunds` | The company's account holds less |
 
 ### Licences
 
@@ -304,6 +335,7 @@ chosen is left out, not guessed.
 | `scrubberCartridges` | The [cartridges](glossary.md#cartridge) its scrubber holds. |
 | `pelletMagazine` | The pellets its drive's magazine holds, in kilograms, outside the hold: [fusion pellets](glossary.md#fusion-pellets) for the torch, deuterium for the hauler, pulse units for the pulse drive. |
 | `mass` | Kilograms, felt only in collisions. Required of a scenario's starter hull. |
+| `price` | Its list price in credits, for which a dry dock [sells it](#buying-a-ship); left out, it is not for sale. |
 
 | Hull | Hold | Notes |
 | --- | --- | --- |
@@ -394,11 +426,11 @@ hull take it, list the skill's effect in the hull's `fitableEffects`.
 
 ## Limits and open work
 
-- One company and one ship a player; no command buys, sells or transfers a ship.
+- One company a player, and no command transfers a ship to another. The client flies the first of a company's ships
+  alone; the rest trade by their policies.
 - No command refits or removes a system, and a system adds no mass.
 - Only tier 1 of two systems is on sale; the long-haul trader's tiers are not offered.
 - The compact ship's purpose, price and scrubber are open ([L119](kanban/01-to-do/ships-and-drives/p9-ft-l119-the-compact-ships-role-and-price.md), [ships plan](ships-plan.md)).
-- A shipyard that builds and sells hulls ([L48](kanban/02-in-progress/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)); a scenario grants them so far.
 
 ## Decisions
 

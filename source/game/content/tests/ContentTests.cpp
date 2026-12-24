@@ -278,6 +278,14 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    starter, "version: 1\nfitableEffects: [Teleport]\n",
 	    "fitableEffects 'Teleport' names no effect");
 	CheckRefused(starter, "version: 1\noccupants: -1\n", "occupants must not be negative");
+	for (const std::string_view price : {"price: 0", "price: 9223372036854775807", "mass: ~"})
+	{
+		CAPTURE(price);
+		CheckRefused(
+		    starter, std::format("version: 1\n{}\n", price),
+		    "price must be above 0 and at most half of what an account holds, of a hull with a mass to "
+		    "fly with");
+	}
 	CheckRefused(
 	    "defs/game-modes/manifest.patch.yaml",
 	    "version: 1\ncruise: {manned: {boostAcceleration: 9, boostSeconds: 60, sustainedAcceleration: "
@@ -363,7 +371,7 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    starter, "version: 1\nmass: 1e38\n",
 	    "mass gives its 9.8 x 6.4 x 1.8 m box an inertia past 1e+18 kg m^2");
 	CheckRefused(
-	    starter, "version: 1\nmass: null\n",
+	    starter, "version: 1\nmass: null\nprice: null\n",
 	    "starterHull 'HullLoneTraderStarter' has no mass to fly with");
 
 	// A company's offer (D-096).
@@ -509,6 +517,25 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    balance, "version: 1\nstations: {refitDiscountBps: 10000}\n",
 	    "stations needs refitDiscountBps in [0, 10000)");
+
+	// A round trip of buying and selling back pays no one, an operator with themselves included
+	// (D-208).
+	{
+		const Overlay most;
+		most.Put(std::string{balance}, "version: 1\nstations: {resaleBps: 7199}\n");
+		CHECK(LoadWith(most).tuning.stations.resaleBps == 7199);
+	}
+	for (const std::string_view resale :
+	     {"resaleBps: 0", "resaleBps: 7200", "refitDiscountBps: 3750",
+	      "operatorShareBps: 3500, resaleBps: 5850"})
+	{
+		CAPTURE(resale);
+		CheckRefused(
+		    balance, std::format("version: 1\nstations: {{{}}}\n", resale),
+		    "stations.resaleBps must be above 0 and below the least a buyer can pay");
+	}
+	CheckRefused(
+	    balance, "version: 1\ncompany: {mostShips: 0}\n", "company.mostShips must be at least 1");
 	for (const std::string_view shares :
 	     {"operatorShareBps: 490", "operatorShareBps: 3510", "operatorShareBps: 2005",
 	      "leastShareBps: -10", "mostShareBps: 10010", "mostShareBps: 3505", "shareStepBps: 0"})
@@ -1553,6 +1580,10 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	    trading,
 	    "version: 1\ngrants: !merge=grantId\n  - {grantId: GrantPulseCarrier, hullId: HullHauler}\n",
 	    "'GrantPulseCarrier' hull 'HullHauler' names no hull with a mass to fly with");
+	CheckRefused(
+	    trading,
+	    "version: 1\ngrants: !merge=grantId\n  - {grantId: GrantPulseCarrier, price: 2999999}\n",
+	    "'GrantPulseCarrier' price must not be below what its hull is sold back for");
 
 	// The starter venue must be an operational public station that docks the starter and has life
 	// support to spare (D-047, D-089); each lack alone refuses it. Its operator is one of the
@@ -1622,10 +1653,14 @@ TEST_CASE("A hosted scenario's ships breathe and burn items of its mode, which a
 	      "version: 1\npelletItemId: ItemBottledOxygen\n"}},
 	    "starterHull 'HullLoneTraderStarter' burns 'ItemBottledOxygen', which is not one of mode "
 	    "'manifest''s items");
+	const std::pair<std::string_view, std::string_view> burned{
+	    "defs/drive-classes/drive-pulse.patch.yaml", "version: 1\npelletItemId: ItemBottledOxygen\n"};
 	CheckRefused(
-	    {bottled,
-	     {"defs/drive-classes/drive-pulse.patch.yaml",
-	      "version: 1\npelletItemId: ItemBottledOxygen\n"}},
+	    {bottled, burned},
+	    "gameMode sells 'HullPulseCarrier', which burns 'ItemBottledOxygen', not one "
+	    "of mode 'manifest''s items");
+	CheckRefused(
+	    {bottled, burned, {"defs/hulls/hull-pulse-carrier.patch.yaml", "version: 1\nprice: ~\n"}},
 	    "grants 'GrantPulseCarrier' hull 'HullPulseCarrier' burns 'ItemBottledOxygen', which is not "
 	    "one of mode 'manifest''s items");
 

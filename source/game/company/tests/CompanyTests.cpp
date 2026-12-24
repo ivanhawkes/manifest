@@ -1181,6 +1181,117 @@ TEST_CASE("A station's operator takes its share of an upgrade's list price, and 
 }
 
 
+TEST_CASE(
+    "A company buys a ship at a dry dock at the station's price, its operator taking its share (L48)")
+{
+	struct Sale
+	{
+		int shareBps;
+		std::int64_t price;
+		std::int64_t share;
+	};
+	for (const auto &[shareBps, price, share] :
+	     {Sale{2000, 60'000, 12'000}, Sale{500, 51'000, 3'000}, Sale{3500, 69'000, 21'000}})
+	{
+		CAPTURE(shareBps);
+		Hosted hosted;
+		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+		entt::registry &registry = hosted.world.Registry();
+		World::Fees &fees = registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueVingolf"));
+
+		// Refit docks discount upgrades, not hulls.
+		registry.get<World::Systems>(hosted.Find(Kind::Market, "VenueVingolf"))
+		    .fitted.push_back({"SkillYardRefitDocks", 1});
+		const std::int64_t &till =
+		    registry.get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueVingolf")).balance;
+		const std::int64_t before = till;
+		const BuyShip starter{"VenueVingolf", "HullLoneTraderStarter", price};
+		Credits(hosted, "Company1").balance = price - 1;
+		fees.upgradeShareBps = shareBps;
+		CHECK(hosted.Run(kAda, kBuyShip, starter) == Result::InsufficientFunds);
+
+		// The price moved between the quote and the purchase, and back.
+		Credits(hosted, "Company1").balance = price;
+		fees.upgradeShareBps = shareBps == 500 ? 510 : shareBps - 10;
+		CHECK(hosted.Run(kAda, kBuyShip, starter) == Result::InvalidPrice);
+		CHECK(Credits(hosted, "Company1").balance == price);
+		CHECK(hosted.Seen(kAda).ships.size() == 1);
+		fees.upgradeShareBps = shareBps;
+		REQUIRE(hosted.Run(kAda, kBuyShip, starter) == Result::Succeeded);
+		CHECK(Credits(hosted, "Company1").balance == 0);
+		CHECK(till == before + share);
+
+		// As new as the first, there though Ada's own ship is at the highport.
+		const CompanyView bought = hosted.Seen(kAda);
+		REQUIRE(bought.ships.size() == 2);
+		const Manifest::Query::ShipView &ship = bought.ships[1];
+		CHECK(ship.shipId == "Ship2");
+		CHECK(ship.displayName == "Co 2");
+		CHECK(ship.hullId == "HullLoneTraderStarter");
+		CHECK(ship.dockedAt == "VenueVingolf");
+		CHECK(hosted.Support("Ship2").tanks == std::vector<double>{10.0, 10.0, 10.0});
+		CHECK(hosted.Support("Ship2").connectedTo == "VenueVingolf");
+		CHECK(ship.fuel == World::Fuel{4000.0, 12.5});
+		const entt::entity parked = hosted.Find(Kind::Ship, "Ship2");
+		const auto *pDocking = registry.try_get<Jettison::Dock::Docking>(parked);
+		REQUIRE(pDocking != nullptr);
+		CHECK(Jettison::Dock::IsDocked(registry, parked, pDocking->platform));
+	}
+}
+
+
+TEST_CASE("A refused purchase of a ship pays nothing and makes none")
+{
+	// The highport with a dry dock, whose pads are small, and Phestos's yards a private port.
+	Manifest::Content::ContentSet content = Scenario("trading");
+	std::vector<Manifest::Content::VenueDefinition> &venues = content.scenarios.at("trading").venues;
+	const auto venue = [&venues](std::string_view venueId) -> Manifest::Content::VenueDefinition &
+	{ return *std::ranges::find(venues, venueId, &Manifest::Content::VenueDefinition::venueId); };
+	venue("VenueKaupangr").upgrades.push_back({"SkillYardDrydock", 1});
+	venue("VenueVingolf").isPublic = false;
+	Hosted hosted{content};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.Provision("Bea") == Result::Succeeded);
+	const auto refused =
+	    [&](const std::string &venueId, const std::string &hullId, std::int64_t price, Result expected)
+	{
+		CAPTURE(venueId);
+		CAPTURE(hullId);
+		const CompanyView before = hosted.Seen(kAda);
+		CHECK(hosted.Run(kAda, kBuyShip, BuyShip{venueId, hullId, price}) == expected);
+		CHECK(hosted.Seen(kAda).credits == before.credits);
+		CHECK(hosted.Seen(kAda).ships.size() == before.ships.size());
+	};
+	Credits(hosted, "Company1").balance = 100'000'000;
+	refused("VenueNothing", "HullLoneTraderStarter", 60'000, Result::UnknownTarget);
+	refused("VenueVingolf", "HullNothing", 60'000, Result::UnknownTarget);
+	refused("VenueVingolf", "HullCompactSingle", 60'000, Result::NotForSale);
+	refused("VenueBreidablik", "HullLoneTraderStarter", 60'000, Result::WrongVenue);
+	refused("VenueKaupangr", "HullPulseCarrier", 6'000'000, Result::NoPadFits);
+
+	// A private port sells to no company it denies.
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity yards = hosted.Find(Kind::Market, "VenueVingolf");
+	registry.emplace_or_replace<World::Terms>(yards, World::Terms{1, 0, {std::string{"Company1"}}});
+	refused("VenueVingolf", "HullLoneTraderStarter", 60'000, Result::NotAuthorised);
+	registry.remove<World::Terms>(yards);
+
+	// Two pads take a carrier.
+	const BuyShip carrier{"VenueVingolf", "HullPulseCarrier", 6'000'000};
+	REQUIRE(hosted.Run(kAda, kBuyShip, carrier) == Result::Succeeded);
+	REQUIRE(hosted.Run(kAda, kBuyShip, carrier) == Result::Succeeded);
+	refused("VenueVingolf", "HullPulseCarrier", 6'000'000, Result::NoPadFree);
+
+	// The fleet's limit, a grant counting towards it and never refused by it.
+	const BuyShip starter{"VenueVingolf", "HullLoneTraderStarter", 60'000};
+	for (int ship = 4; ship <= 6; ++ship)
+		REQUIRE(hosted.Run(kAda, kBuyShip, starter) == Result::Succeeded);
+	refused("VenueVingolf", "HullLoneTraderStarter", 60'000, Result::LimitReached);
+	CHECK(hosted.Run(kAda, kClaim, Claim{"GrantFreighterMedium"}) == Result::Succeeded);
+	CHECK(hosted.Seen(kAda).ships.back().displayName == "Co 7");
+}
+
+
 TEST_CASE("A company's credits buy its ship a tier of cargo holds, once, and its hold grows by it")
 {
 	Hosted hosted;

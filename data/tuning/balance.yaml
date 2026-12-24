@@ -327,6 +327,9 @@ company:
   # The days after a company gains control of a region before it may buy another on the planet (L87), so no
   # company takes a new planet at once and its rivals have time to bid against it.
   expansionCooldownDays: 3
+  # The most ships a company may buy its fleet up to (D-208), a best guess: enough for every lane it works, and no
+  # company can fill a station's pads with idle ones. A grant counts and is never refused.
+  mostShips: 6
   # A company's lobby of a government the AI runs to drive its people at a quota (L14, D-173), best guesses: a
   # tenth of a credit for each person for each day at the most push, about a tenth of what they earn a day, so three
   # days of a 100,000-person region at 15,000 bps cost 30,000, a few good cargo runs; three days, as overwork
@@ -417,12 +420,17 @@ ports:
 # (2026-12-24). At a fifth it is 5,400 credits of a tier of cargo holds, so the lines pay for themselves in some ten
 # of them; the other four fifths leave the economy whatever the share, so a lower one is a lower price. A station
 # with refit docks sells it a tenth cheaper, worth a detour and not a long one, a best guess.
+# A station with a dry dock sells whole ships at the same share of their hull's price, and buys one back for resaleBps
+# of its hull's list price and of each tier fitted (D-208): half, a best guess. The least anyone pays is 85% of a hull's
+# list price at the lowest share, 80% for an operator who pays their share to themselves, and 72% of a tier with
+# refit docks, so no round trip pays.
 stations:
   operatorShareBps: 2000
   leastShareBps: 500
   mostShareBps: 3500
   shareStepBps: 10
   refitDiscountBps: 1000
+  resaleBps: 5000
 
 # What a gate's operator may scale its fare to (D-132), in basis points of the lane's toll; every gate starts at
 # 10000. A stargate's most is lower, as no ship can cruise between systems.

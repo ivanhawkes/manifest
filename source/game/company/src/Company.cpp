@@ -48,6 +48,7 @@ namespace
 {
 using Command::Actor;
 using Command::Result;
+using Jettison::Math::Round;
 using Jettison::Sim::SimWorld;
 using Jettison::Time::kSecondsPerDay;
 using World::Kind;
@@ -286,9 +287,19 @@ std::span<const World::Fitting> Fitted(const entt::registry &registry, entt::ent
 }
 
 
-// A new ship of the hull for the company at the venue, as provisioning makes the starter and a claim
-// a grant's: its life support, tanks and magazine full, parked on the pad, docked, and connected to the
-// venue's life support where it may be.
+// The operator's share of a sale into the station's account, up to the most one holds.
+void CreditShare(
+    entt::registry &registry, const Rules &rules, const std::string &venueId, std::int64_t share)
+{
+	std::int64_t &till =
+	    registry.get<World::Account>(rules.identities.Find(Kind::VenueAccount, venueId)).balance;
+	till += std::min(share, Core::kMaxCredits - till);
+}
+
+
+// A new ship of the hull for the company at the venue, as provisioning makes the starter, a claim a
+// grant's and a purchase the buyer's: its life support, tanks and magazine full, parked on the pad,
+// docked, and connected to the venue's life support where it may be.
 void Commissioned(
     SimWorld &world, Rules &rules, const std::string &shipId, std::string name,
     const std::string &companyId, const std::string &hullId, const std::string &venueId,
@@ -452,6 +463,30 @@ entt::entity CompanyOf(const entt::registry &registry, const Actor &actor)
 }
 
 
+// The names of the company's ships.
+std::vector<std::string> ShipNames(const entt::registry &registry, std::string_view companyId)
+{
+	std::vector<std::string> names;
+	for (const auto [entity, ship] : registry.view<const World::Ship>().each())
+		if (ship.companyId == companyId)
+			names.push_back(ship.displayName);
+	return names;
+}
+
+
+// The next ship's name, its numeral past the company's ships and none of theirs: one sold leaves a
+// numeral below another's.
+std::string NextShipName(
+    const entt::registry &registry, entt::entity company, const std::vector<std::string> &names)
+{
+	const std::string &companyName = registry.get<const World::Company>(company).displayName;
+	for (std::size_t numeral = names.size() + 1;; ++numeral)
+		if (std::string name = DefaultShipName(companyName, numeral);
+		    std::ranges::find(names, name) == names.end())
+			return name;
+}
+
+
 Result Claimed(SimWorld &world, Rules &rules, const Actor &actor, const Claim &claim)
 {
 	entt::registry &registry = world.Registry();
@@ -472,9 +507,6 @@ Result Claimed(SimWorld &world, Rules &rules, const Actor &actor, const Claim &c
 	if (paying.balance < grant->price)
 		return Result::InsufficientFunds;
 
-	std::size_t ships = 0;
-	for (const auto [entity, ship] : registry.view<const World::Ship>().each())
-		ships += ship.companyId == companyId ? 1 : 0;
 	paying.balance -= grant->price;
 	world.Events().Emit(
 	    World::Activity{
@@ -485,9 +517,67 @@ Result Claimed(SimWorld &world, Rules &rules, const Actor &actor, const Claim &c
 	registry.get_or_emplace<World::Claims>(company).grants.push_back(claim.grantId);
 	Commissioned(
 	    world, rules, rules.identities.MustIssue(Kind::Ship),
-	    DefaultShipName(registry.get<const World::Company>(company).displayName, ships + 1), companyId,
-	    grant->hullId, grant->venueId, pad,
+	    NextShipName(registry, company, ShipNames(registry, companyId)), companyId, grant->hullId,
+	    grant->venueId, pad,
 	    Connected(registry, grant->venueId) < rules.connections->at(grant->venueId));
+	return Result::Succeeded;
+}
+
+
+// Whether the venue's station has a dry dock, which ships are bought and sold at (D-208).
+bool HasDryDock(const entt::registry &registry, const Rules &rules, const std::string &venueId)
+{
+	return World::Added(
+	           rules.content, Fitted(registry, rules.identities.Find(Kind::Market, venueId)),
+	           Core::EffectStat::YardDockThroughput) > 0.0;
+}
+
+
+Result ShipBought(SimWorld &world, Rules &rules, const Actor &actor, const BuyShip &buy)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity company = CompanyOf(registry, actor);
+	const entt::entity market = rules.identities.Find(Kind::Market, buy.venueId);
+	const auto hull = rules.hulls.find(buy.hullId);
+	if (company == entt::null || market == entt::null || hull == rules.hulls.end())
+		return Result::UnknownTarget;
+	if (std::ranges::find(rules.content.hullsForSale, buy.hullId) == rules.content.hullsForSale.end())
+		return Result::NotForSale;
+	if (!HasDryDock(registry, rules, buy.venueId))
+		return Result::WrongVenue;
+	const std::string companyId = registry.get<const World::Identity>(company).id;
+	if (!World::AdmitsCompany(registry, rules.identities, rules.content, buy.venueId, companyId))
+		return Result::NotAuthorised;
+	const std::vector<std::string> names = ShipNames(registry, companyId);
+	if (names.size() >= rules.content.tuning.company.mostShips)
+		return Result::LimitReached;
+	if (!Content::PadFits(rules.content, buy.venueId, buy.hullId))
+		return Result::NoPadFits;
+	const entt::entity pad = rules.fleet.FreePad(registry, buy.venueId, buy.hullId);
+	if (pad == entt::null)
+		return Result::NoPadFree;
+	const auto [price, share] =
+	    HullPrice(rules.content, *hull->second, registry.get<World::Fees>(market).upgradeShareBps);
+	if (buy.price != price)
+		return Result::InvalidPrice;
+	World::Account &account =
+	    registry.get<World::Account>(rules.identities.Find(Kind::CompanyAccount, companyId));
+	if (account.balance < price)
+		return Result::InsufficientFunds;
+
+	account.balance -= price;
+	CreditShare(registry, rules, buy.venueId, share);
+	const std::string shipId = rules.identities.MustIssue(Kind::Ship);
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "ship",
+	        .companyId = companyId,
+	        .shipId = shipId,
+	        .placeId = buy.venueId,
+	        .credits = -price});
+	Commissioned(
+	    world, rules, shipId, NextShipName(registry, company, names), companyId, buy.hullId,
+	    buy.venueId, pad, Connected(registry, buy.venueId) < rules.connections->at(buy.venueId));
 	return Result::Succeeded;
 }
 
@@ -1314,9 +1404,7 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 		return Result::InsufficientFunds;
 
 	account.balance -= price;
-	std::int64_t &till =
-	    registry.get<World::Account>(rules.identities.Find(Kind::VenueAccount, ship.dockedAt)).balance;
-	till += std::min(share, Core::kMaxCredits - till);
+	CreditShare(registry, rules, ship.dockedAt, share);
 
 	// The tanks its Life Support adds arrive empty.
 	if (auto *pSupport = registry.try_get<World::LifeSupport>(shipEntity))
@@ -1831,6 +1919,21 @@ std::optional<std::string> Unauthored(const Rules &rules, const entt::registry &
 	}
 	return std::nullopt;
 }
+
+
+// That many basis points of the credits.
+std::int64_t Part(std::int64_t of, int bps, Round round)
+{
+	return Jettison::Math::MulDiv(of, bps, Core::kWholeBps, round).value();
+}
+
+
+// What a station charges for what lists at so much, its operator taking the share (UpgradePrice).
+UpgradeCharge Charge(const Content::StationTuning &tuning, std::int64_t list, int shareBps)
+{
+	const std::int64_t share = Part(list, shareBps, Round::HalfUp);
+	return {list - Part(list, tuning.operatorShareBps, Round::HalfUp) + share, share};
+}
 } // namespace
 
 
@@ -1848,15 +1951,19 @@ UpgradeCharge UpgradePrice(
     const Content::ContentSet &content, const Content::OfferDefinition &offer,
     std::span<const World::Fitting> station, int shareBps)
 {
-	using Jettison::Math::Round;
 	const Content::StationTuning &tuning = content.tuning.stations;
-	const auto part = [](std::int64_t of, int bps, Round round)
-	{ return Jettison::Math::MulDiv(of, bps, Core::kWholeBps, round).value(); };
 	std::int64_t list = offer.cost;
 	if (World::Added(content, station, Core::EffectStat::YardRefitSlots) > 0.0)
-		list -= part(offer.cost, tuning.refitDiscountBps, Round::Down);
-	const std::int64_t share = part(list, shareBps, Round::HalfUp);
-	return {list - part(list, tuning.operatorShareBps, Round::HalfUp) + share, share};
+		list -= Part(offer.cost, tuning.refitDiscountBps, Round::Down);
+	return Charge(tuning, list, shareBps);
+}
+
+
+UpgradeCharge HullPrice(
+    const Content::ContentSet &content, const Content::ShipClassSpec &hull, int shareBps)
+{
+	JETTISON_VERIFY(hull.price.has_value());
+	return Charge(content.tuning.stations, *hull.price, shareBps);
 }
 
 
@@ -1936,6 +2043,10 @@ void RegisterTypes()
 		    .Field<&UpgradeStation::venueId>("venueId", kSaved)
 		    .Field<&UpgradeStation::offerId>("offerId", kSaved)
 		    .Field<&UpgradeStation::tier>("tier", kSaved);
+		RegisterType<BuyShip>("Manifest.Company.BuyShip")
+		    .Field<&BuyShip::venueId>("venueId", kSaved)
+		    .Field<&BuyShip::hullId>("hullId", kSaved)
+		    .Field<&BuyShip::price>("price", kSaved);
 		RegisterType<SetFees>("Manifest.Company.SetFees")
 		    .Field<&SetFees::venueId>("venueId", kSaved)
 		    .Field<&SetFees::fees>("fees", kSaved);
@@ -2151,6 +2262,10 @@ void RegisterCommands(
 	    std::string{kUpgradeStation}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const UpgradeStation &upgrade)
 	    { return StationUpgraded(target, *rules, actor, upgrade); });
+	requests.Register<BuyShip>(
+	    std::string{kBuyShip}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const BuyShip &buy)
+	    { return ShipBought(target, *rules, actor, buy); });
 	requests.Register<SetFees>(
 	    std::string{kSetFees}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetFees &set)

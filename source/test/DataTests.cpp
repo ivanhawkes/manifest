@@ -336,6 +336,22 @@ TEST_CASE("the_hulls_carry_their_selected_values_and_leave_the_rest_unset")
 }
 
 
+// What a dry dock sells (D-208): the hulls of the mode with a price, the cheapest first, the compact
+// ship and every hull no drive or crew is selected for left out.
+TEST_CASE("the_hulls_for_sale_are_the_modes_with_a_price")
+{
+	const Manifest::Content::ContentSet &content = Load("manifest");
+	CHECK(
+	    content.hullsForSale ==
+	    std::vector<std::string>{"HullLoneTraderStarter", "HullFreighterMedium", "HullPulseCarrier"});
+	CHECK(Manifest::Content::FindHull(content, "HullLoneTraderStarter")->price == 60'000);
+	CHECK(Manifest::Content::FindHull(content, "HullFreighterMedium")->price == 400'000);
+	CHECK(Manifest::Content::FindHull(content, "HullPulseCarrier")->price == 6'000'000);
+	CHECK_FALSE(Manifest::Content::FindHull(content, "HullCompactSingle")->price.has_value());
+	CHECK(Load("astralis").hullsForSale == std::vector<std::string>{"HullLoneTraderStarter"});
+}
+
+
 // Every hull's oxygen bank by L07's rule: standard tanks for its occupants' endurance, never fewer than
 // two, the starter's of its own cylinders; a larger bank for a larger crew.
 TEST_CASE("each_hulls_oxygen_bank_is_its_crews_endurance_in_tanks")

@@ -142,7 +142,8 @@ void RegisterTypes()
 		    .Field<&ShipClassSpec::scrubberCartridges>("scrubberCartridges", kDefined)
 		    .Field<&ShipClassSpec::pelletMagazine>("pelletMagazine", kDefined)
 		    .Field<&ShipClassSpec::driveId>("driveId", kDefined)
-		    .Field<&ShipClassSpec::mass>("mass", kDefined);
+		    .Field<&ShipClassSpec::mass>("mass", kDefined)
+		    .Field<&ShipClassSpec::price>("price", kDefined);
 		RegisterEnum<OfferTarget>("Manifest.OfferTarget")
 		    .Value<OfferTarget::Ship>("Ship")
 		    .Value<OfferTarget::Station>("Station")
@@ -298,6 +299,7 @@ void RegisterTypes()
 		    .Field<&CompanyTuning::regionPrice>("regionPrice", kDefined)
 		    .Field<&CompanyTuning::npcReserveTimes>("npcReserveTimes", kDefined)
 		    .Field<&CompanyTuning::expansionCooldownDays>("expansionCooldownDays", kDefined)
+		    .Field<&CompanyTuning::mostShips>("mostShips", kDefined)
 		    .Field<&CompanyTuning::lobby>("lobby", kDefined);
 		RegisterType<MarketTuning>("Manifest.MarketTuning")
 		    .Field<&MarketTuning::listingFeeBps>("listingFeeBps", kDefined)
@@ -572,7 +574,8 @@ void RegisterTypes()
 		    .Field<&StationTuning::leastShareBps>("leastShareBps", kDefined)
 		    .Field<&StationTuning::mostShareBps>("mostShareBps", kDefined)
 		    .Field<&StationTuning::shareStepBps>("shareStepBps", kDefined)
-		    .Field<&StationTuning::refitDiscountBps>("refitDiscountBps", kDefined);
+		    .Field<&StationTuning::refitDiscountBps>("refitDiscountBps", kDefined)
+		    .Field<&StationTuning::resaleBps>("resaleBps", kDefined);
 		RegisterType<GateFareTuning>("Manifest.GateFareTuning")
 		    .Field<&GateFareTuning::minBps>("minBps", kDefined)
 		    .Field<&GateFareTuning::stargateMaxBps>("stargateMaxBps", kDefined)

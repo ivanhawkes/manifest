@@ -997,6 +997,12 @@ void ManifestConsole::RegisterCommands()
 	    "principal only when not connected",
 	    3, 4, [this](Arguments arguments) { return CommandFit(arguments); });
 	RegisterCommand(
+	    "ship",
+	    "ship buy [principal] <venue> <hull>: queues a player's purchase of a ship for their company "
+	    "at "
+	    "a station with a dry dock, at its price as it stands; the principal only when not connected",
+	    3, 4, [this](Arguments arguments) { return CommandShip(arguments); });
+	RegisterCommand(
 	    "policy",
 	    "policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%] "
 	    "[influence]: queues a player's standing trade policy for their ship: the credits a trade "
@@ -1843,6 +1849,38 @@ std::string ManifestConsole::CommandFit(Arguments arguments)
 	        UpgradeQuote(m_pRemote ? std::string{} : arguments[0], operands[0], operands[1])},
 	    Jettison::Serialise::FormatVersion{Company::kVersion});
 	return Queue(arguments, 0, Company::kUpgrade, Company::kVersion, payload);
+}
+
+
+std::int64_t ManifestConsole::HullQuote(
+    const std::string &principalId, const std::string &venueId, const std::string &hullId)
+{
+	const auto seen = SnapshotFor(principalId);
+	if (!seen)
+		return 0;
+	const auto &[snapshot, pContent] = *seen;
+	const Content::ShipClassSpec *pHull = Content::FindHull(*pContent, hullId);
+	const auto market = std::ranges::find(
+	    snapshot.markets, venueId, [](const Query::MarketView &each) { return each.report.venueId; });
+	return pHull && pHull->price && market != snapshot.markets.end()
+	           ? Company::HullPrice(*pContent, *pHull, market->fees.upgradeShareBps).price
+	           : 0;
+}
+
+
+std::string ManifestConsole::CommandShip(Arguments arguments)
+{
+	const std::string &verb = arguments[0];
+	if (verb != "buy")
+		throw std::runtime_error{std::format("expected buy, got '{}'", verb)};
+	constexpr std::array<std::string_view, 2> kNames{"venue", "hull"};
+	const Arguments o = Operands(arguments, 1, "ship buy", kNames, 0);
+	return Queue(
+	    arguments, 1, Company::kBuyShip, Company::kVersion,
+	    Encode(
+	        Company::BuyShip{
+	            o[0], o[1], HullQuote(m_pRemote ? std::string{} : arguments[1], o[0], o[1])},
+	        Company::kVersion));
 }
 
 

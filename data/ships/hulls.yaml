@@ -21,6 +21,9 @@
 #   driveId            The drive class it flies (ships/drives.yaml).
 #   mass               What it weighs as it flies, in kilograms, which only its collisions feel:
 #                      its thrusters are accelerations. A hull a scenario starts players in has one.
+#   price              Its list price in whole credits, for which a station with a dry dock sells it
+#                      (D-208). One left out is sold nowhere: the military and civilian types, and the
+#                      compact ship until its role is settled (L119).
 #
 # A value the design has not selected is left out, not guessed: a stat it does not list is none,
 # no fitableEffects is no upgrade, and occupants, oxygenBank and scrubberCartridges left out are
@@ -89,13 +92,16 @@ hull-base:
       scrubberCartridges: 1
       pelletMagazine: 12.5
       mass: 20000
+      # A second ship for a trader some good runs in: more than twice a new company's credits and
+      # its first upgrade. A best guess, as the prices below are.
+      price: 60000
       driveId: DriveTorch
 
   # The first larger hull (W22, D-108): a medium freighter of 2,500 t as it flies, on the hauler fusion
   # drive, its 4,000-tote hold 500 cubic metres, 400 t of reaction mass tanks and a 100 kg deuterium
   # magazine; four crew, 100 days of oxygen in two standard tanks (L07) and two scrubber cartridges.
   # Docks at a destroyer pad.
-  # No command buys one yet (L48). Every number is a first guess for later balance.
+  # Its price is the trading scenario's grant's. Every number is a first guess for later balance.
   - hull:
       hullId: HullFreighterMedium
       className: Medium freighter
@@ -109,6 +115,7 @@ hull-base:
       scrubberCartridges: 2
       pelletMagazine: 100
       mass: 2500000
+      price: 400000
       driveId: DriveHaulerFusion
 
   # The first hull on the pulse drive (W22b; docs/ships-plan.md, "The pulse carrier"), a design of the
@@ -129,6 +136,7 @@ hull-base:
       scrubberCartridges: 30
       pelletMagazine: 2500000
       mass: 12000000
+      price: 6000000
       driveId: DrivePulse
 
   # The compact single-occupant ship (D-044): 32 totes of cargo and a truck-cab cabin, and 30 days of

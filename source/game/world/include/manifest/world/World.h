@@ -104,6 +104,11 @@ bool Admits(
     const entt::registry &registry, const Identities &identities, const Content::ContentSet &content,
     std::string_view venueId, entt::entity ship);
 
+// Whether the venue admits the company's ships now, bookings aside.
+bool AdmitsCompany(
+    const entt::registry &registry, const Identities &identities, const Content::ContentSet &content,
+    std::string_view venueId, std::string_view companyId);
+
 // Closes the ship's open booking with the outcome, which is not None: what it holds of its cap goes
 // back to its company's account, and for a breach what it took too, as far as the venue's account
 // holds it; raised as an Activity, "booking-" and the outcome in kebab case, the credits returned.

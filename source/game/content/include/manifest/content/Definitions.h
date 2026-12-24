@@ -398,6 +398,10 @@ struct ShipClassSpec
 
 	// In kilograms, as it flies: a ship of a hull with none cannot be spawned.
 	std::optional<double> mass;
+
+	// Its list price in whole credits (D-208), what a station with a dry dock sells it for at the
+	// tuning's own share (Company::HullPrice). A hull with none is not for sale.
+	std::optional<std::int64_t> price;
 };
 
 // A type of oxygen tank, which a hull's bank names (D-050, L07; data/ships/oxygen-tanks.yaml): the
@@ -519,6 +523,10 @@ struct CompanyTuning
 	// The whole simulation days after a company gains control of a region before it may buy another
 	// on the planet (L87).
 	std::uint32_t expansionCooldownDays{0};
+
+	// The most ships a company may buy its fleet up to (D-208): one granted counts, and is never
+	// refused.
+	std::uint32_t mostShips{0};
 
 	LobbyTuning lobby{};
 };
@@ -1103,7 +1111,9 @@ struct PortTuning
 
 // A ship's upgrade bought at a station (L115, D-206): one with refit docks sells it refitDiscountBps
 // cheaper, and its operator's share (World::Fees::upgradeShareBps) is of what is left, operatorShareBps
-// until they post another: from leastShareBps to mostShareBps, in steps of shareStepBps.
+// until they post another: from leastShareBps to mostShareBps, in steps of shareStepBps. One with a dry
+// dock sells whole ships by the same share, and buys one back for resaleBps of the list price of its
+// hull and of each tier fitted (D-208), which content holds below the least a buyer can have paid.
 struct StationTuning
 {
 	int operatorShareBps{0};
@@ -1111,6 +1121,7 @@ struct StationTuning
 	int mostShareBps{0};
 	int shareStepBps{0};
 	int refitDiscountBps{0};
+	int resaleBps{0};
 };
 
 // What a hull's contact costs its owner (D-156): one that closed at safeSpeed metres a second or more

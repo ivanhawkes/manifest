@@ -38,9 +38,9 @@ struct Provision
 // screens; a Japanese name counts a character a code point.
 inline constexpr std::size_t kMaxNameCodePoints = 32;
 
-// The name a ship is given where no one names it, a scenario's trader's and a claimed grant's: the
-// company's name and the ship's numeral among the company's, from 1, the company's name cut short at
-// a code point where both would be longer than kMaxNameCodePoints.
+// The name a ship is given where no one names it, a scenario's trader's, a claimed grant's and one
+// bought: the company's name and the ship's numeral among the company's, from 1, the company's name cut
+// short at a code point where both would be longer than kMaxNameCodePoints.
 std::string DefaultShipName(std::string_view companyName, std::size_t numeral);
 
 // The players' commands that move goods between their company's stock at the venue a ship is docked
@@ -121,6 +121,24 @@ struct UpgradeStation
 	std::string venueId;
 	std::string offerId;
 	std::uint32_t tier{0};
+};
+
+// The players' command that buys their company a ship of a hull at a station with a dry dock (L48,
+// D-208), wherever the company's own ships are. It pays HullPrice, the operator's share of it into the
+// station's account and the rest to no one; its price is the buyer's quote, refused when the station's
+// has moved from it. The ship is made as provisioning makes the starter, its life support, tanks and
+// magazine full, on the smallest free pad it fits, connected to the venue's life support where a
+// connection is free, and named DefaultShipName's for the first numeral past the company's ships that
+// none of them has. It checks before it writes: the sender's company, the venue and the hull
+// (UnknownTarget), a hull for sale (ContentSet::hullsForSale; NotForSale), a dry dock (WrongVenue), a
+// private port that denies the company (NotAuthorised), a fleet below company.mostShips
+// (LimitReached), a pad the hull fits (NoPadFits) and one free (NoPadFree), the price quoted
+// (InvalidPrice), and it in the company's account (InsufficientFunds).
+struct BuyShip
+{
+	std::string venueId;
+	std::string hullId;
+	std::int64_t price{0};
 };
 
 // The command by which the principal directing a venue's operator organisation (World::Broker's
@@ -547,7 +565,8 @@ std::uint64_t PelletTotes(
     const Content::FuelTuning &tuning, double capacity, double held, double aboard,
     double kilogramsPerTote);
 
-// What a ship's upgrade costs its buyer, and the part of it that goes to the station's operator.
+// What a ship's upgrade or a ship costs its buyer, and the part of it that goes to the station's
+// operator.
 struct UpgradeCharge
 {
 	std::int64_t price{0};
@@ -566,6 +585,11 @@ UpgradeCharge UpgradePrice(
     const Content::ContentSet &content, const Content::OfferDefinition &offer,
     std::span<const World::Fitting> station, int shareBps);
 
+// What a hull for sale costs at a station whose operator takes the share: its price as an offer's list
+// price is charged, the refit docks' discount never off it (D-208). What BuyShip charges.
+UpgradeCharge HullPrice(
+    const Content::ContentSet &content, const Content::ShipClassSpec &hull, int shareBps);
+
 inline constexpr std::string_view kClaim = "Manifest.Company.Claim";
 inline constexpr std::string_view kProvision = "Manifest.Company.Provision";
 inline constexpr std::string_view kApply = "Manifest.Company.Apply";
@@ -580,6 +604,7 @@ inline constexpr std::string_view kReplace = "Manifest.Company.Replace";
 inline constexpr std::string_view kExchange = "Manifest.Company.Exchange";
 inline constexpr std::string_view kUpgrade = "Manifest.Company.Upgrade";
 inline constexpr std::string_view kUpgradeStation = "Manifest.Company.UpgradeStation";
+inline constexpr std::string_view kBuyShip = "Manifest.Company.BuyShip";
 inline constexpr std::string_view kSetFees = "Manifest.Company.SetFees";
 inline constexpr std::string_view kSetRefuel = "Manifest.Company.SetRefuel";
 inline constexpr std::string_view kStartPort = "Manifest.Company.StartPort";

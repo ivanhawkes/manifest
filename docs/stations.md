@@ -448,8 +448,8 @@ What they do:
   they post another, goes into the station's account, which is its operator's company's as the day ends, or a public
   port's contractor's as its other takings are; 5,400 credits of a tier of cargo holds.
 - **Refit Docks** sell them `stations.refitDiscountBps`, a tenth, cheaper; the operator's share is of the lower price.
-- **Dry Dock** does nothing yet: selling whole ships is
-  [L48](kanban/02-in-progress/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)'s.
+- **Dry Dock** sells [whole ships](companies.md#buying-a-ship), its operator's posted share of each taken as an
+  upgrade's is: 12,000 credits of a starter, 1,200,000 of a pulse carrier.
 - **Warehousing**, a tier, adds a market's [consignment storage](trading.md#consignment) again: 2,000 totes in all and
   200 for each company, their storage fees paid to the station as ever.
 
