@@ -72,6 +72,7 @@ scrollbarvertical sliderbar {
 	background-color: transparent;
 	font-size: 11dp;
 	text-align: right;
+	pointer-events: none;
 }
 
 #helm.cabin {
@@ -92,6 +93,7 @@ scrollbarvertical sliderbar {
 	font-size: 11dp;
 	padding: 2dp 6dp;
 	margin: 0 0 2dp 2dp;
+	pointer-events: auto;
 	background-color: #11111b99;
 	color: #a6adc8;
 }

@@ -50,7 +50,7 @@ class CabinScreens
 	    const CabinSources &sources);
 
 	// Once a frame, the seconds since the last: a screen that has turned to a page flickers as it comes
-	// up.
+	// up, and warnings more than the screens take turns.
 	void Animate(entt::registry &scene, double seconds);
 
 	// A page's button down on the screen (Pressed), which turns at the next Update; and the page whose
@@ -150,6 +150,9 @@ class CabinScreens
 	std::array<Lit, kCabinPlaces.size()> m_screens;
 	std::string m_stage;
 	bool m_near{false};
+
+	// How long they have been lit, by which the warnings take their turns.
+	double m_seconds{0.0};
 
 	// What the pages read, the same on each screen that shows one.
 	FlightReadings m_flight;

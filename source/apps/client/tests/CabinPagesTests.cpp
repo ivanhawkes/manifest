@@ -254,11 +254,11 @@ TEST_CASE(
     "The screens share the warnings out, the most pressing first, and a hard landing is on them all")
 {
 	constexpr std::array kPlaces{CabinPlace::Left, CabinPlace::Centre, CabinPlace::Right};
-	const auto names = [&kPlaces](const HelmReadout &helm)
+	const auto names = [&kPlaces](const HelmReadout &helm, std::size_t turn = 0)
 	{
 		std::vector<std::string> shown;
 		for (const CabinPlace place : kPlaces)
-			shown.push_back(WarningAt(ReadWarnings(helm), place).name);
+			shown.push_back(WarningAt(ReadWarnings(helm), place, turn).name);
 		return shown;
 	};
 	using Names = std::vector<std::string>;
@@ -277,9 +277,14 @@ TEST_CASE(
 	helm.owed = 1'200;
 	helm.massLow = true;
 	CHECK(names(helm) == Names{"oxygen", "mass", "pellets"});
-	CHECK(ReadWarnings(helm).at(3) == CabinWarning{"owed", {}, 1'200});
+	CHECK(ReadWarnings(helm).at(4) == CabinWarning{"owed", {}, 1'200});
+
+	// More than the screens: the last has the rest in turn, what can wait in port the last of them.
+	CHECK(names(helm, 1) == Names{"oxygen", "mass", "docks"});
+	CHECK(names(helm, 2) == Names{"oxygen", "mass", "owed"});
+	CHECK(names(helm, 3) == Names{"oxygen", "mass", "pellets"});
 	helm.repairs = 900;
-	CHECK(ReadWarnings(helm).at(4) == CabinWarning{"damage", {}, 900});
+	CHECK(ReadWarnings(helm).at(5) == CabinWarning{"damage", {}, 900});
 	helm.contact = true;
 	helm.contactBill = 16'000;
 	CHECK(ReadWarnings(helm).front() == CabinWarning{"damage", {}, 16'000});

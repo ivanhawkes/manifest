@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <format>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -261,6 +262,35 @@ TEST_CASE("Each screen flips through every page, and one left on automatic turns
 	frame();
 	CHECK(up(2) == "thrust");
 	CHECK(up(0) == "flight");
+
+	// Five warnings are all read within a few seconds, whatever the pages.
+	helm.oxygenLow = helm.massLow = true;
+	helm.assist = false;
+	helm.owed = 1'200;
+	std::set<std::string> warned;
+	for (int half = 0; half < 20; ++half)
+	{
+		screens.Animate(scene, 0.5);
+		frame();
+		for (int screen = 0; screen < 3; ++screen)
+			warned.insert(Read("edge", "warning", screen));
+	}
+	CHECK(warned.size() == 5);
+
+	// A station that changes while another page is up is named as its page comes back.
+	helm.berth = false;
+	helm.distance = 400.0;
+	helm.reference = "First";
+	screens.Choose({CabinPage::Docking, std::nullopt, CabinPage::Thrust});
+	frame();
+	CHECK(Read("docking", "target-name", 0) == "First");
+	screens.Choose({CabinPage::Flight, CabinPage::Scope, CabinPage::Thrust});
+	frame();
+	helm.reference = "Second";
+	frame();
+	screens.Choose({CabinPage::Docking, CabinPage::Scope, CabinPage::Thrust});
+	frame();
+	CHECK(Read("docking", "target-name", 0) == "Second");
 	CHECK(pUi->Problems() == 0);
 }
 

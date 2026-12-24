@@ -87,7 +87,8 @@ Settled on the way:
   a way back without a seventh button.
 - **The inputs:** 1, 2, 3; Cross, the d-pad's right, Circle; a stick's buttons 4, 5, 6. The HUD's key lost the d-pad's right and is H alone.
 - **The button does its work at the bottom of its travel,** 0.06 s after the press, and the screen flickers there.
-- **The warnings are shared out:** a landing too fast is on all three screens, and others one to each, the most pressing first.
+- **The warnings are shared out:** a landing too fast is on all three screens, and others one to each, the most pressing first. Of more
+  than three, the last screen gives the rest in turn, 2.5 s each.
 - **The dash's knobs are gone,** the buttons in their place.
 - **The waypoint is the station** the ship flies by when it holds no berth. It is marked in the view from outside too.
 - **No mark over the dash:** what is under the windscreen's sill is an arrow over it. Pads are below a ship that lands on
@@ -96,6 +97,11 @@ Settled on the way:
 
 **What the engine lacks:** a gamepad's tick. Wanted there, with no cabin in it: a short pulse of a strength and a length on the
 gamepad last used, and nothing where it has none. Picking a part of a model and moving one were not needed: a button is an entity of its own.
+
+**Open:** in French at a berth, the station's name over the map is missing as the centre screen is first drawn, and is there once the
+page is turned away and back (captures at 1080p; English, German and Japanese show it). The name is read, so it is not drawn. A guess, not checked:
+the letters' texture is made again for an accented letter on another screen. Next: draw a screen once more as its font changes, or find
+in the engine's UI why it is not.
 
 **Not in it:** lamps for the cabin, dark away from the sun, are
 a card of their own; the ship's other sounds are another.

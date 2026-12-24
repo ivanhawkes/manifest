@@ -201,7 +201,8 @@ std::vector<CabinWarning> ReadWarnings(const HelmReadout &readout);
 
 // The one a place's screen gives: a landing too fast on them all; else the most pressing from the left,
 // one after another, so that two or three are read at once, and each screen has one while there is any.
-CabinWarning WarningAt(std::span<const CabinWarning> warnings, CabinPlace place);
+// Where there are more than screens, the last screen has those left over in turn, by the turn counted.
+CabinWarning WarningAt(std::span<const CabinWarning> warnings, CabinPlace place, std::size_t turn);
 
 // What is about every page: the page's name, whether the screen turned to it by itself, and the
 // warning.

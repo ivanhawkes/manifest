@@ -244,20 +244,24 @@ std::vector<CabinWarning> ReadWarnings(const HelmReadout &readout)
 	warn(readout.oxygenLow, "oxygen");
 	warn(readout.massLow, "mass");
 	warn(readout.pelletsLow, "pellets");
-	warn(readout.owed > 0, "owed", readout.owed);
-	warn(readout.repairs > 0 && !readout.contact, "damage", readout.repairs);
 	warn(readout.autoDocking, "docks");
 	warn(!readout.assist && !readout.autoDocking, "assist");
+	warn(readout.owed > 0, "owed", readout.owed);
+	warn(readout.repairs > 0 && !readout.contact, "damage", readout.repairs);
 	return warnings;
 }
 
 
-CabinWarning WarningAt(std::span<const CabinWarning> warnings, CabinPlace place)
+CabinWarning WarningAt(std::span<const CabinWarning> warnings, CabinPlace place, std::size_t turn)
 {
 	if (warnings.empty())
 		return {};
-	return warnings.front().name == "hard"
-	           ? warnings.front()
-	           : warnings[static_cast<std::size_t>(place) % warnings.size()];
+	if (warnings.front().name == "hard")
+		return warnings.front();
+	const auto at = static_cast<std::size_t>(place);
+	constexpr std::size_t kLast = kPlaces.size() - 1;
+	if (at == kLast && warnings.size() > kPlaces.size())
+		return warnings[kLast + turn % (warnings.size() - kLast)];
+	return warnings[at % warnings.size()];
 }
 } // namespace Manifest::Client

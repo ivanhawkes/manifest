@@ -401,9 +401,9 @@ turn to it, to a side and up or down, and no side for what is 80 degrees or more
 - **The foot** names the six pages, each over its button: the page up is a filled name, or an outlined one on a screen that turned to
   it by itself.
 - **A warning is on every page,** in a band over the names: a landing too fast, on all three with a red edge round each; the damage of a
-  hard contact; low oxygen, reaction mass and pellets; what is owed here; repairs carried; the docks flying the ship; the assist
-  off. Where there are several, the screens share them out from the left, the most pressing first (`WarningAt`), so up to three are
-  read at once. More than three at a time, the least pressing are not seen until another goes.
+  hard contact; low oxygen, reaction mass and pellets; the docks flying the ship; the assist off; what is owed here; repairs
+  carried. Where there are several, the screens share them out from the left, the most pressing first (`WarningAt`), so up to three
+  are read at once. Of more than three, the right screen gives the third and the rest in turn, 2.5 s each.
 
 *The buttons.* Under each glass is a row of six, one for each page. The page up is lit. The pointer over a button lights it and a
 click presses it; pressed on the page the player has up, it puts the screen back on automatic. The next-page inputs press the same
@@ -833,6 +833,8 @@ It is built in every preset with the engine's presentation (`MANIFEST_BUILD_CLIE
 - An expedition is funded from three lists, not picked on the [galaxy panel](#the-galaxy-panel). A tender's bid cannot be withdrawn, nor an expedition cancelled, extended or its cap
   raised, nor a pair's bans and outages set, in the client; the console does those.
 - A homeworld cannot be founded in the client: a region is governed there by buying it.
+- In French the station's name over the cabin's map can be missing until the page is turned away and back
+  ([L124](kanban/03-done/graphical-client/p0-ft-l124-a-diegetic-cockpit.md#built)).
 - The Japanese font is one weight, Regular.
 - What is still to come is listed in [the graphical client](kanban/README.md#the-graphical-client).
 

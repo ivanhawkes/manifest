@@ -48,6 +48,9 @@ struct Glimmer
 constexpr std::array kFlicker{Glimmer{0.0, 0.05},  Glimmer{0.04, 0.05}, Glimmer{0.06, 0.8},
                               Glimmer{0.09, 0.25}, Glimmer{0.13, 1.25}, Glimmer{0.22, 1.0}};
 
+// How long each warning over the screens' number is up on the last of them, in its turn.
+constexpr double kWarningSeconds = 2.5;
+
 // The element a drawn page's lines are in.
 constexpr const char *kLinesElement = "lines";
 
@@ -244,6 +247,7 @@ void CabinScreens::Animate(entt::registry &scene, double seconds)
 	auto *pShown = scene.valid(m_model) ? scene.try_get<Scene::ScreensComponent>(m_model) : nullptr;
 	if (pShown == nullptr)
 		return;
+	m_seconds += seconds;
 	for (std::size_t place = 0; place < m_screens.size(); ++place)
 	{
 		std::optional<double> &at = m_screens[place].flickering;
@@ -323,12 +327,14 @@ void CabinScreens::Update(
 	m_stage = StageOf(sources.helm, m_stage);
 	m_near = sources.nearStation(m_near);
 	const std::vector<CabinWarning> warnings = ReadWarnings(sources.helm);
+	const auto turn = static_cast<std::size_t>(m_seconds / kWarningSeconds);
 	for (const CabinPlace place : kPlaces)
 	{
 		Lit &screen = Of(place);
 		const std::optional<CabinPage> chosen = m_chosen.at(static_cast<std::size_t>(place));
 		Turn(ui, screen, chosen.value_or(AutomaticPage(place, m_stage, m_near)));
-		if (EdgeReadings edge{std::string{NameOf(screen.page)}, !chosen, WarningAt(warnings, place)};
+		if (EdgeReadings edge{
+		        std::string{NameOf(screen.page)}, !chosen, WarningAt(warnings, place, turn)};
 		    edge != screen.edge)
 		{
 			screen.edge = std::move(edge);
@@ -351,8 +357,7 @@ void CabinScreens::Update(
 	{
 		m_station = station;
 		for (const Lit &screen : m_screens)
-			if (screen.page == CabinPage::Docking || screen.page == CabinPage::Stores)
-				screen.pData->Changed("station");
+			screen.pData->Changed("station");
 	}
 	if (Shows(CabinPage::Scope))
 	{
