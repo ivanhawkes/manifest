@@ -126,15 +126,17 @@ constexpr std::size_t kInitials = 2;
 
 // The skill trees' measures in dp (TreeScreen) at their smallest, about icons of 48dp, their text the
 // em manifest.rcss has a node's own measures in. Where the frame, less what is about the tree, has
-// room, all are up to twice as large, by quarters, and then the rows up to half as far apart again.
+// room, all are up to twice as large, by quarters, and then the rows up to half as far apart again and
+// the columns up to a quarter wider, for the languages of long words.
 constexpr float kTreeColumn = 186.0f;
-constexpr float kTreeGap = 30.0f;
+constexpr float kTreeGap = 22.0f;
 constexpr float kTreeRow = 68.0f;
 constexpr float kTreeMiddle = 24.0f;
 constexpr float kTreeText = 10.0f;
 constexpr float kMostScale = 2.0f;
 constexpr float kScaleStep = 0.25f;
 constexpr float kMostRowStretch = 1.5f;
+constexpr float kMostColumnStretch = 1.25f;
 constexpr float kBesideTree = 460.0f;
 constexpr float kAboutTreeHeight = 210.0f;
 
@@ -1555,7 +1557,8 @@ void ClientGame::PresentTrees()
 	const float scale = std::clamp(std::floor(fits / kScaleStep) * kScaleStep, 1.0f, kMostScale);
 	trees.large = scale >= kLargeScale;
 	trees.textSize = scale * kTreeText;
-	trees.columnWidth = scale * kTreeColumn;
+	trees.columnWidth =
+	    std::clamp(room.x / columns, scale * kTreeColumn, scale * kTreeColumn * kMostColumnStretch);
 	trees.gap = scale * kTreeGap;
 	trees.rowHeight = std::clamp(room.y / rows, scale * kTreeRow, scale * kTreeRow * kMostRowStretch);
 	trees.middle = scale * kTreeMiddle;

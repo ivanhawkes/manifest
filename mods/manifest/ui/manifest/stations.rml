@@ -63,20 +63,20 @@
 					<td><span data-attr-id="'arrears-' + i">{{venue.arrearsPercent}}</span>%</td>
 					<td class="actions"><button data-attr-id="'arrears-less-' + i" data-event-click="adjustVenue(venue.venueId, 'arrears', -1)">-</button><button data-attr-id="'arrears-more-' + i" data-event-click="adjustVenue(venue.venueId, 'arrears', 1)">+</button></td>
 				</tr>
-				<tr>
-					<td class="setting">[[manifest.stations.share]]</td>
-					<td><span data-attr-id="'share-' + i">{{venue.share.bps / 100 | decimal(1)}}</span>[[manifest.stations.percent]]</td>
-					<td class="actions"><button data-attr-id="'share-less-' + i" data-event-click="adjustVenue(venue.venueId, 'share', -1)">-</button><button data-attr-id="'share-more-' + i" data-event-click="adjustVenue(venue.venueId, 'share', 1)">+</button></td>
-				</tr>
 				<tr data-if="venue.bookable">
 					<td class="setting">[[manifest.stations.priority]]</td>
 					<td><span data-attr-id="'priority-' + i">{{venue.priorityPercent}}</span>%</td>
 					<td class="actions"><button data-attr-id="'priority-less-' + i" data-event-click="adjustVenue(venue.venueId, 'priority', -1)">-</button><button data-attr-id="'priority-more-' + i" data-event-click="adjustVenue(venue.venueId, 'priority', 1)">+</button></td>
 				</tr>
+				<tr>
+					<td class="setting">[[manifest.stations.share]]</td>
+					<td><span data-attr-id="'share-' + i">{{venue.share.bps / 100 | decimal(1)}}</span>[[manifest.stations.percent]]
+						<!-- In steps from 0, so that neither the bounds nor the value, whichever is set first, moves the other. -->
+						<div><input type="range" min="0" max="10000" step="1" data-attr-id="'share-slider-' + i" data-attr-max="venue.share.steps" data-attr-value="venue.share.step" data-event-change="setShare(venue.venueId, ev.value)"/></div></td>
+					<td class="actions"><button data-attr-id="'share-less-' + i" data-event-click="adjustVenue(venue.venueId, 'share', -1)">-</button><button data-attr-id="'share-more-' + i" data-event-click="adjustVenue(venue.venueId, 'share', 1)">+</button></td>
+				</tr>
 			</table>
 			<div data-alias-share="venue.share">
-				<!-- In steps from 0, so that neither the bounds nor the value, whichever is set first, moves the other. -->
-				<input type="range" min="0" max="10000" step="1" data-attr-id="'share-slider-' + i" data-attr-max="share.steps" data-attr-value="share.step" data-event-change="setShare(venue.venueId, ev.value)"/>
 				<p data-if="share.upgradeId != ''" data-attr-id="'share-example-' + i">[[manifest.stations.example]]</p>
 			</div>
 			<div data-if="venue.bookable">

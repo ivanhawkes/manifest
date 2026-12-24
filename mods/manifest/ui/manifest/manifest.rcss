@@ -770,7 +770,6 @@ input.range sliderarrowdec, input.range sliderarrowinc {
    tree's text, 10dp at the smallest, so the icon is 48dp and up. */
 .node {
 	position: absolute;
-	width: 15.4em;
 	height: 5.8em;
 	margin: 0;
 	padding: 0;
@@ -908,8 +907,8 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 .node .label {
 	position: absolute;
 	left: 5.4em;
+	right: 0;
 	top: 0;
-	width: 10em;
 	text-align: left;
 }
 

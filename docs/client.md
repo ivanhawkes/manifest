@@ -377,7 +377,7 @@ company, so nothing opens before the player has one. A key typed in a text field
   ranks, filled as they are earned. The picture is the item's [start](#the-tech-trees-icons) until its last rank and its full one
   at it, or, where the package has none, the first letters of its name.
 - The icons are 48dp, and they and their words up to twice that where the frame has room for the whole tree, by quarters
-  (72dp for the ships' at 1440p); then the rows spread, up to half as far apart again (`ClientGame::PresentTrees`). A tree
+  (72dp for the ships' at 1440p); then the rows spread, up to half as far apart again, and the columns, up to a quarter wider, so that a long German name fits its card at 1080p and up (`ClientGame::PresentTrees`). A tree
   larger than its window scrolls.
 
 An item's name and what it does are in the string tables, under `manifest.trees.name` and `.about` by its ID, and the content's
