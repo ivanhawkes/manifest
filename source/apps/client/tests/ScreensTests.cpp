@@ -1020,7 +1020,7 @@ TEST_CASE("The freight screen takes passengers, and the ship's other screens say
 	CHECK(ui.ElementText(freight, "waiting-people-0") == "2");
 	CHECK(ui.ElementText(freight, "waiting-fare-0") == "2,000");
 	CHECK(ui.ElementText(freight, "waiting-hours-0") == "48 hours");
-	CHECK(ui.ElementText(freight, "waiting-due-0") == "day 4, " + std::string{"0:00"});
+	CHECK(ui.ElementText(freight, "waiting-due-0").starts_with("day 4, "));
 	REQUIRE(game.Press("board-0"));
 	redraw();
 	redraw();

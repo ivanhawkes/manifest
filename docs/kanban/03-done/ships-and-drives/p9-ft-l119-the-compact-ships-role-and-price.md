@@ -28,7 +28,7 @@ exploration on a budget." Its size, 32 totes, one occupant and torch stand
 ([D-044](../../../decision-ledger.md#d-044)). The numbers are best guesses, to be balanced late in development.
 
 What the role still needs: people who pay for a ride,
-[L121](../../01-to-do/ships-and-drives/p9-ft-l121-passengers-who-pay-a-fare.md). Searches for contraband are a card of their own.
+[L121](p9-ft-l121-passengers-who-pay-a-fare.md). Searches for contraband are a card of their own.
 
 ## Exit criterion
 

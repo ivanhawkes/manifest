@@ -20,6 +20,7 @@
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Passengers.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::Trade;

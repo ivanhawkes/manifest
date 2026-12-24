@@ -357,7 +357,7 @@ stored, shipped as [freight](trading.md#freight-contracts) or searched for by [c
 | `OnPolicy` | Its standing policy is on |
 | the [trip's own](#quoting-trips) | The ship cannot go there at all; one short of fuel or credits for it now may still take them |
 | `CapacityExceeded` | The hold has no room for four totes each |
-| `InsufficientAir` | At its fastest, its air would not last everyone there and `airSpareDays` (1) more; a hull that carries no one takes none |
+| `InsufficientAir` | At its fastest, its air would not last everyone there and `airSpareDays` (1) more; a hull that carries no one takes none. Judged by this party's way alone: the travel screen warns where the air would not last those already aboard |
 
 ### Gate fares
 

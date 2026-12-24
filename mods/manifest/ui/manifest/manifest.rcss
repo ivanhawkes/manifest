@@ -417,6 +417,11 @@ td.price {
 	color: #a6adc8;
 }
 
+/* A day and a time on one line, in English too. */
+td.due {
+	width: 140dp;
+}
+
 /* Where passengers aboard want to go. */
 .riders {
 	color: #89b4fa; /* Primary, blue */

@@ -42,7 +42,7 @@
 						<td class="name">[[manifest.passengers.to]]</td>
 						<td class="number">[[manifest.passengers.people]]</td>
 						<td class="number">[[manifest.passengers.fareNow]]</td>
-						<td class="number">[[manifest.passengers.due]]</td>
+						<td class="number due">[[manifest.passengers.due]]</td>
 						<td class="actions"></td>
 					</tr>
 					<tr data-for="ride, i : ship.passengers">
@@ -63,7 +63,7 @@
 					<td class="number">[[manifest.passengers.room]]</td>
 					<td class="number">[[manifest.passengers.fare]]</td>
 					<td class="number">[[manifest.passengers.waits]]</td>
-					<td class="number">[[manifest.passengers.due]]</td>
+					<td class="number due">[[manifest.passengers.due]]</td>
 					<td class="actions"></td>
 				</tr>
 				<tr data-for="ride, i : screen.waiting">
