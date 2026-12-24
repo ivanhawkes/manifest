@@ -34,6 +34,10 @@
 		<input id="credit-limit" type="text" data-attr-value="form_creditLimit" data-event-change="type('creditLimit', ev.value)"/>
 		<p>[[manifest.regions.creditPercent]]</p>
 		<input id="credit-percent" type="text" data-attr-value="form_creditPercent" data-event-change="type('creditPercent', ev.value)"/>
+		<div data-if="screen.governs">
+			<p>[[manifest.customs.choose]] <select id="ban-item" data-attr-value="form_banItem" data-event-change="type('banItem', ev.value)"><option value="">[[manifest.choose]]</option><option data-for="itemId : screen.bannable" data-value="itemId">{{itemId | name}}</option></select></p>
+			<p class="muted">[[manifest.customs.explain]]</p>
+		</div>
 		<div data-for="region, i : screen.regions">
 			<h2 data-attr-id="'region-' + i">{{region.regionId | name}}</h2>
 			<p data-if="region.governorId != ''">[[manifest.regions.governor]] {{region.governorId | name}}</p>
@@ -101,7 +105,16 @@
 				<button data-attr-id="'income-apply-' + i" data-if="region.edited" data-event-click="applyRegion(region.regionId)">[[manifest.autopilot.apply]]</button>
 				<button data-attr-id="'fines-reset-' + i" data-if="region.governed" data-event-click="resetFines(region.regionId)">[[manifest.regions.finesReset]]</button>
 			</p>
+			<p data-attr-id="'bans-' + i" data-if="region.bans.size > 0 && !region.governed">[[manifest.customs.bans]]<span data-for="itemId, j : region.bans"><span data-if="j > 0">,</span> {{itemId | name}}</span></p>
 			<div data-if="region.governed">
+				<p>[[manifest.customs.bans]] <span data-if="region.bans.size == 0">[[manifest.customs.none]]</span></p>
+				<table>
+					<tr data-for="itemId, j : region.bans">
+						<td data-attr-id="'ban-' + i + '-' + j">{{itemId | name}}</td>
+						<td class="actions"><button data-attr-id="'allow-' + i + '-' + j" data-event-click="allowGood(region.regionId, itemId)">[[manifest.customs.allow]]</button></td>
+					</tr>
+				</table>
+				<p><button data-attr-id="'ban-' + i" data-event-click="ban(region.regionId)">[[manifest.customs.ban]]</button></p>
 				<p data-if="region.owed.size > 0">[[manifest.regions.finesOwed]]</p>
 				<table>
 					<tr data-for="fine, j : region.owed">

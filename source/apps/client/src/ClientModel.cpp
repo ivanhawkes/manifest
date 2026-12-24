@@ -44,6 +44,7 @@
 #include <manifest/space/StarSystem.h>
 #include <manifest/trade/Credit.h>
 #include <manifest/trade/Trade.h>
+#include <manifest/travel/Customs.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
 #include <manifest/world/LifeSupport.h>
@@ -236,6 +237,13 @@ ShipRow MakeShip(const Query::ShipView &ship)
 	if (ship.journey)
 		for (const World::Lot &lot : ship.journey->raided)
 			row.raided.push_back({lot.itemId, lot.totes});
+	if (ship.journey && ship.journey->customs)
+	{
+		row.customs = ship.journey->customs->searched ? "Searched" : "Passed";
+		row.customsFine = ship.journey->customs->fine;
+		for (const World::Lot &lot : ship.journey->customs->taken)
+			row.seized.push_back({lot.itemId, lot.totes});
+	}
 	row.hullId = ship.hullId;
 	row.dockedAt = ship.dockedAt;
 	if (ship.journey)
@@ -309,6 +317,9 @@ void RegisterTypes()
 		    .Field<&ShipRow::insure>("insure", kSaved)
 		    .Field<&ShipRow::claim>("claim", kSaved)
 		    .Field<&ShipRow::raided>("raided", kSaved)
+		    .Field<&ShipRow::customs>("customs", kSaved)
+		    .Field<&ShipRow::seized>("seized", kSaved)
+		    .Field<&ShipRow::customsFine>("customsFine", kSaved)
 		    .Field<&ShipRow::hullId>("hullId", kSaved)
 		    .Field<&ShipRow::dockedAt>("dockedAt", kSaved)
 		    .Field<&ShipRow::destination>("destination", kSaved)
@@ -496,6 +507,7 @@ void RegisterTypes()
 		    .Field<&RegionRow::governed>("governed", kSaved)
 		    .Field<&RegionRow::treasury>("treasury", kSaved)
 		    .Field<&RegionRow::finePercent>("finePercent", kSaved)
+		    .Field<&RegionRow::bans>("bans", kSaved)
 		    .Field<&RegionRow::taxPercent>("taxPercent", kSaved)
 		    .Field<&RegionRow::wagePercent>("wagePercent", kSaved)
 		    .Field<&RegionRow::minimumWagePercent>("minimumWagePercent", kSaved)
@@ -740,7 +752,11 @@ void RegisterTypes()
 		    .Field<&RouteRow::gates>("gates", kSaved)
 		    .Field<&RouteRow::raidPercent>("raidPercent", kSaved)
 		    .Field<&RouteRow::premium>("premium", kSaved)
-		    .Field<&RouteRow::insured>("insured", kSaved);
+		    .Field<&RouteRow::insured>("insured", kSaved)
+		    .Field<&RouteRow::banned>("banned", kSaved)
+		    .Field<&RouteRow::contraband>("contraband", kSaved)
+		    .Field<&RouteRow::searchPercent>("searchPercent", kSaved)
+		    .Field<&RouteRow::searchFine>("searchFine", kSaved);
 		RegisterType<RouteGroup>("Manifest.Client.RouteGroup")
 		    .Field<&RouteGroup::system>("system", kSaved)
 		    .Field<&RouteGroup::planet>("planet", kSaved)
@@ -772,6 +788,9 @@ void RegisterTypes()
 		    .Field<&Screen::routes>("routes", kSaved)
 		    .Field<&Screen::airDays>("airDays", kSaved)
 		    .Field<&Screen::raiders>("raiders", kSaved)
+		    .Field<&Screen::banned>("banned", kSaved)
+		    .Field<&Screen::bannable>("bannable", kSaved)
+		    .Field<&Screen::governs>("governs", kSaved)
 		    .Field<&Screen::reports>("reports", kSaved)
 		    .Field<&Screen::reportPrice>("reportPrice", kSaved)
 		    .Field<&Screen::readId>("readId", kSaved)
@@ -1625,6 +1644,7 @@ void ClientModel::MakeScreen()
 			}
 		}
 		row.finePercent = fineBps / kBpsPerPercent;
+		row.bans = region.bans;
 		int taxBps = region.wageTaxBps;
 		if (const auto draft = m_taxDrafts.find(region.regionId); draft != m_taxDrafts.end())
 		{
@@ -1672,6 +1692,8 @@ void ClientModel::MakeScreen()
 		}
 	}
 	std::ranges::stable_partition(screen.regions, &RegionRow::governed);
+	screen.governs = std::ranges::any_of(screen.regions, &RegionRow::governed);
+	ListBans(screen);
 	for (const World::Holding &holding : company.holdings)
 		screen.holdings.push_back(
 		    {holding.venueId, holding.itemId, holding.available, holding.reserved});
@@ -2235,6 +2257,36 @@ std::optional<int> ClientModel::ScoreBeside(std::string_view id) const
 }
 
 
+void ClientModel::ListBans(Screen &screen)
+{
+	const Content::ContentSet *pContent = Loaded();
+	const Query::ShipView *pShip = Ship();
+	if (pContent == nullptr)
+		return;
+
+	// shortcut: the venue's governors' bans, not its operator's, right while every operator that bans
+	// governs a region its venue serves; a venue's list in the snapshot when one does not.
+	if (const Content::VenueDefinition *pVenue =
+	        pShip != nullptr ? Content::FindVenue(*pContent, pShip->dockedAt) : nullptr)
+		for (const Query::RegionView &region : m_snapshot.regions)
+			if (std::ranges::any_of(
+			        pVenue->regions, [&region](const Content::RegionSelection &served)
+			        { return served.regionId == region.regionId; }))
+				screen.banned.insert(screen.banned.end(), region.bans.begin(), region.bans.end());
+	std::ranges::sort(screen.banned);
+	const auto repeated = std::ranges::unique(screen.banned);
+	screen.banned.erase(repeated.begin(), repeated.end());
+
+	// Only while the screen is up: RmlUi loses track of the options of a list box it has never laid
+	// out, and warns of each as a language chosen reads its document again.
+	if (!m_regionsShown)
+		return;
+	for (const Content::ItemSelection &item : Content::SelectedScenario(*pContent).items)
+		if (Content::Bannable(*pContent, item.itemId))
+			screen.bannable.push_back(item.itemId);
+}
+
+
 void ClientModel::ApplySocial(Screen &screen, const Query::CompanyView &company, double fixedStep)
 {
 	for (const Query::NameView &named : m_snapshot.names)
@@ -2293,6 +2345,10 @@ void ClientModel::SortLists()
 	for (SystemRow &system : screen.systems)
 		sort(system.jumpPoints, std::identity{});
 	sort(screen.companies, std::identity{});
+	sort(screen.banned, std::identity{});
+	sort(screen.bannable, std::identity{});
+	for (RegionRow &region : screen.regions)
+		sort(region.bans, std::identity{});
 	for (RouteGroup &group : screen.routes)
 		sort(group.venues, &RouteRow::venueId);
 }
@@ -2352,6 +2408,11 @@ void ClientModel::MakeRoutes()
 		row.raidPercent = static_cast<double>(trip.raidBps) / kBpsPerPercent;
 		row.premium = trip.premium;
 		row.insured = trip.insured;
+		row.banned = trip.customs.banned;
+		for (const World::Lot &lot : trip.customs.contraband)
+			row.contraband.push_back({lot.itemId, lot.totes});
+		row.searchPercent = trip.customs.searchBps / kPercentBps;
+		row.searchFine = trip.customs.fine;
 	}
 	std::vector<std::pair<Order, RouteGroup>> groups;
 	groups.reserve(places.size());
@@ -3270,6 +3331,17 @@ Receipt ClientModel::ResetFines(const std::string &regionId)
 	return Send(
 	    Manifest::Travel::kSetFines, Manifest::Travel::kVersion,
 	    Manifest::Travel::SetFines{regionId, World::kDefaultFineBps});
+}
+
+
+Receipt ClientModel::Ban(const std::string &regionId, const std::string &itemId, bool banned)
+{
+	const auto region = std::ranges::find(m_snapshot.regions, regionId, &Query::RegionView::regionId);
+	if (region == m_snapshot.regions.end() || !region->treasury || itemId.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Manifest::Travel::kSetBan, Manifest::Travel::kVersion,
+	    Manifest::Travel::SetBan{region->governorId, itemId, banned});
 }
 
 

@@ -114,7 +114,7 @@ std::map<std::string, std::string, std::less<>> BlankForm()
 	      "forwardItem",   "forwardTotes",    "forwardPrice",   "forwardDays",
 	      "loanPrincipal", "loanPercent",     "loanDays",       "creditLimit",
 	      "creditPercent", "serverName",      "serverEndpoint", "serverKey",
-	      "serverToken",   "newShip",         "shipName"})
+	      "serverToken",   "newShip",         "shipName",       "banItem"})
 		form.emplace(pField, std::string{});
 	return form;
 }
@@ -837,6 +837,15 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    [](ClientModel &model, Arguments arguments) { model.BidOperation(Text(arguments)); });
 	act("resetFines",
 	    [](ClientModel &model, Arguments arguments) { model.ResetFines(Text(arguments)); });
+	act("ban", [this](ClientModel &model, Arguments arguments)
+	    { model.Ban(Text(arguments), m_form["banItem"], true); });
+	act("allowGood",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.Ban(Text(arguments), Text(arguments.subspan(1)), false);
+	    });
 	act("forgive",
 	    [](ClientModel &model, Arguments arguments)
 	    {
@@ -1343,6 +1352,7 @@ void ClientGame::Present()
 		return;
 	m_model->WatchMarket(m_shown == kMarket || m_shown == kFreight);
 	m_model->WatchRoutes(m_shown == kTravel || m_shown == kGalaxy);
+	m_model->WatchRegions(m_shown == kRegions);
 	m_model->WatchTrees(m_treesShown);
 	Screen screen = m_model->View();
 	if (!screen.provisioned)
@@ -1525,6 +1535,7 @@ void ClientGame::KeepChoices(const Screen &screen)
 	};
 	keep("forwardItem", screen.goods, m_screen.goods, &GoodRow::itemId);
 	keep("freightItem", screen.goods, m_screen.goods, &GoodRow::itemId);
+	keep("banItem", screen.bannable, m_screen.bannable, std::identity{});
 	keep("freightDestination", screen.reports, m_screen.reports, &ReportRow::venueId);
 	keep("jumpPoint", screen.jumpPoints, m_screen.jumpPoints, std::identity{});
 	keep("targetJumpPoint", screen.targetJumpPoints, m_screen.targetJumpPoints, std::identity{});

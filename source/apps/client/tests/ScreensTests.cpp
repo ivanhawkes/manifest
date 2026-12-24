@@ -654,6 +654,170 @@ TEST_CASE("The owners' screens set a venue's fees, a gate's fare, a wage tax and
 }
 
 
+// A governor bans a good and allows it on the regions screen; the travel screen names what is banned
+// where, warns of contraband aboard before a ship sets out, and says what customs did as it docked.
+TEST_CASE("The ban control, the warning before a smuggler sets out, and what customs did are shown")
+{
+	namespace World = Manifest::World;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	const auto redraw = [&]
+	{
+		session->World().Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+	const auto &view = game.Model()->View();
+	entt::registry &registry = session->World().Registry();
+	for (const auto &[entity, organisation, identity] :
+	     registry.view<World::Organisation, const World::Identity>().each())
+		if (identity.id == "OrganisationPhestosValeCouncil")
+			organisation.principalId = view.principal;
+	game.Show(ClientGame::kRegions);
+	redraw();
+	redraw();
+	REQUIRE(view.regions.at(0).regionId == "RegionPhestosVale");
+	REQUIRE(view.regions.at(0).bans.empty());
+	CHECK(std::ranges::find(view.bannable, "ItemGlassware") != view.bannable.end());
+	CHECK(std::ranges::find(view.bannable, "ItemOxygen") == view.bannable.end());
+
+	// Banned, allowed and banned again.
+	Choose(ui, "ban-item", "ItemGlassware");
+	REQUIRE(game.Press("ban-0"));
+	redraw();
+	REQUIRE(view.regions.at(0).bans == std::vector<std::string>{"ItemGlassware"});
+	CHECK(ui.ElementText(game.Document(ClientGame::kRegions), "ban-0-0") == "Glassware");
+	REQUIRE(game.Press("allow-0-0"));
+	redraw();
+	CHECK(view.regions.at(0).bans.empty());
+	Choose(ui, "ban-item", "ItemGlassware");
+	REQUIRE(game.Press("ban-0"));
+	redraw();
+
+	// Five totes aboard: a warning beside the station it is banned at, and at no other.
+	for (const auto &[ship, cargo] : registry.view<World::Cargo>().each())
+		cargo.lots = {{"ItemGlassware", 5}};
+	game.Show(ClientGame::kTravel);
+	for (int at = 0; at < 90; ++at)
+		redraw();
+	std::size_t warned = 0;
+	std::string place;
+	for (std::size_t group = 0; group < view.routes.size(); ++group)
+		for (std::size_t at = 0; at < view.routes[group].venues.size(); ++at)
+		{
+			const Manifest::Client::RouteRow &route = view.routes[group].venues[at];
+			CHECK((route.venueId == "VenueThingvellir") == !route.contraband.empty());
+			if (route.contraband.empty())
+				continue;
+			++warned;
+			CHECK(route.searchPercent > 0);
+			CHECK(route.searchFine > 0);
+			place = std::format("{}-{}", group, at);
+		}
+	REQUIRE(warned == 1);
+	const Jettison::Ui::DocumentHandle travel = game.Document(ClientGame::kTravel);
+	CHECK(ui.ElementText(travel, "contraband-" + place).find("Contraband at Thingvellir") == 0);
+	CHECK(ui.ElementText(travel, "bans-" + place).find("Banned at Thingvellir") == 0);
+
+	// The galaxy panel warns of it beside the journey, at that station alone.
+	game.Show(ClientGame::kGalaxy);
+	redraw();
+	redraw();
+	REQUIRE(game.Press("place-SystemAlba"));
+	redraw();
+	redraw();
+	const auto beside = [&](const char *pStation, const char *pElement)
+	{
+		REQUIRE(game.Press(std::string{"station-"} + pStation));
+		redraw();
+		redraw();
+		return ui.Context().GetRootElement()->GetElementById(pElement)->IsVisible(true);
+	};
+	CHECK(beside("VenueThingvellir", "galaxy-contraband"));
+	CHECK(
+	    ui.ElementText(game.Document(ClientGame::kGalaxy), "galaxy-contraband")
+	        .find("Contraband at Thingvellir") == 0);
+	CHECK(beside("VenueThingvellir", "galaxy-bans"));
+	CHECK_FALSE(beside("VenueBreidablik", "galaxy-contraband"));
+	game.Show(ClientGame::kTravel);
+	redraw();
+	redraw();
+
+	// What happened as it docked, in every language.
+	for (const auto &[ship, record] : registry.view<World::Ship>().each())
+	{
+		World::Journey &journey = registry.get_or_emplace<World::Journey>(ship);
+		journey.venueId = "VenueKaupangr";
+		journey.leg = World::Leg::Arrived;
+		journey.customs = World::Customs{true, {{"ItemGlassware", 5}}, 1'234};
+	}
+	redraw();
+	const std::string smuggler = view.ships.front().shipId;
+	const std::string notice = "searched-" + smuggler;
+	CHECK(
+	    ui.ElementText(travel, notice).find("Customs at Kaupangr searched the ship") !=
+	    std::string::npos);
+	CHECK(ui.ElementText(travel, notice).find("1,234 credits") != std::string::npos);
+
+	// With a second ship chosen, the notice names the ship searched, and the warning, of cargo it has
+	// none of, is gone until the smuggler is chosen again. Fixture state: a dry dock, and credits.
+	const World::Identities &identities = Manifest::Host::HostedServices(*session).identities;
+	registry.get<World::Systems>(identities.Require(World::Kind::Market, "VenueKaupangr")).fitted = {
+	    {"SkillYardDrydock", 1}, {"SkillYardOutfitting", 1}};
+	registry.get<World::Account>(identities.Require(World::Kind::CompanyAccount, view.companyId))
+	    .balance = 1'000'000;
+	game.Model()->ShowTreesOf(std::string{Manifest::Client::kStationTrees});
+	game.Model()->ChooseTree("VenueKaupangr");
+	const auto named = [&]
+	{ return ui.Context().GetRootElement()->GetElementById(notice)->GetFirstChild()->IsVisible(true); };
+	CHECK_FALSE(named());
+	(void)game.Model()->BuyShip("HullLoneTraderStarter");
+	redraw();
+	REQUIRE(view.ships.size() == 2);
+	const auto warnedOf = [&](const std::string &shipId)
+	{
+		REQUIRE(game.Press("with-" + shipId));
+		for (int at = 0; at < 90; ++at)
+			redraw();
+		return std::ranges::any_of(
+		    view.routes,
+		    [](const Manifest::Client::RouteGroup &group)
+		    {
+			    return std::ranges::any_of(
+			        group.venues,
+			        [](const Manifest::Client::RouteRow &route) { return !route.contraband.empty(); });
+		    });
+	};
+	CHECK_FALSE(warnedOf(view.ships.back().shipId));
+	CHECK(named());
+	CHECK(ui.ElementText(travel, notice).find(view.ships.front().displayName) != std::string::npos);
+	CHECK(warnedOf(smuggler));
+	for (const std::string_view language : {"fr", "de", "ja", "en"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		for (const std::string_view screen :
+		     {ClientGame::kTravel, ClientGame::kRegions, ClientGame::kMarket, ClientGame::kGalaxy})
+		{
+			game.Show(screen);
+			ui.Update(0.0);
+			CheckNamed(ui);
+			CHECK(ui.IsShown(game.Document(screen)));
+		}
+		CHECK(ui.Problems() == 0);
+	}
+}
+
+
 // The frontier, expeditions, market, ports and service screens of L15c over the governance world: a
 // refusal in the player's words as the command's is, a colony and an extraction refused as the
 // console's are, a tender bid with influence, a public port's operation bid, and every one in each

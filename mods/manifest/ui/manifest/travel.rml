@@ -47,6 +47,10 @@
 		<p>[[manifest.travel.byHandIntro]]
 			<button id="take-helm" data-event-click="takeHelm()">[[manifest.travel.takeHelm]]</button>
 		</p>
+		<div data-for="ship : screen.ships">
+			<p data-if="ship.customs == 'Searched'" data-attr-id="'searched-' + ship.shipId" class="warning"><span data-if="screen.ships.size > 1">[[manifest.customs.of]] </span>[[manifest.customs.searched]]<span data-for="lot, i : ship.seized"><span data-if="i > 0">,</span> {{lot.totes}} [[manifest.totes]] {{lot.itemId | name}}</span>. [[manifest.customs.fined]]</p>
+			<p data-if="ship.customs == 'Passed'" data-attr-id="'passed-' + ship.shipId"><span data-if="screen.ships.size > 1">[[manifest.customs.of]] </span>[[manifest.customs.passed]]</p>
+		</div>
 		<div data-if="screen.raiders" class="insurance">
 			<div data-for="ship : screen.ships"><div data-if="ship.chosen">
 				<h2>[[manifest.travel.raiders]]</h2>
@@ -84,6 +88,10 @@
 					<td class="route"><button data-attr-id="'travel-' + g + '-' + i" data-if="route.refusal == ''" data-event-click="travel(route.venueId)">[[manifest.travel.go]]</button><span data-attr-id="'air-' + g + '-' + i" data-if="route.airShort" class="warning"> [[manifest.travel.airShort]]</span><span data-attr-id="'refused-' + g + '-' + i" data-if="route.refusal != ''">{{route.reason}}</span></td>
 					</tr></tbody>
 				</table>
+				<div data-for="route, i : group.venues">
+					<p data-attr-id="'contraband-' + g + '-' + i" data-if="route.contraband.size > 0" class="warning">[[manifest.customs.contraband]]<span data-for="lot, j : route.contraband"><span data-if="j > 0">,</span> {{lot.totes}} [[manifest.totes]] {{lot.itemId | name}}</span>. [[manifest.customs.risk]]</p>
+					<p data-attr-id="'bans-' + g + '-' + i" data-if="route.banned.size > 0" class="muted">[[manifest.customs.bannedThere]]<span data-for="itemId, j : route.banned"><span data-if="j > 0">,</span> {{itemId | name}}</span></p>
+				</div>
 			</div>
 		</div>
 		<h2>[[manifest.travel.bookings]]</h2>

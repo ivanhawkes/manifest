@@ -111,6 +111,12 @@ struct ShipRow
 	std::int64_t claim{0};
 	std::vector<LotRow> raided;
 
+	// What customs did as it last docked with contraband (L120): Searched, with what was taken and the
+	// fine in whole credits, or Passed; empty for neither.
+	std::string customs;
+	std::vector<LotRow> seized;
+	std::int64_t customsFine{0};
+
 	// Its standing trade policy as the autopilot screen shows it, the player's changes to it not yet
 	// applied among it when edited: its least margin and its thrust in percent, 0 for a thrust chosen
 	// with each trade.
@@ -375,6 +381,9 @@ struct RegionRow
 	// What it fines an override, in percent of the tuning's (D-154), and, as a governor's, what each
 	// company owes it of its fines, and the last it forgave; the governor's draft among the percent.
 	std::int64_t finePercent{0};
+
+	// The goods its governor bans (L120).
+	std::vector<std::string> bans;
 
 	// Its wage tax in percent (D-098), the governor's draft among it.
 	std::int64_t taxPercent{0};
@@ -659,6 +668,13 @@ struct RouteRow
 	std::int64_t premium{0};
 	bool insured{false};
 
+	// The goods banned there (L120); the cargo that would be contraband, the chance of a search in
+	// percent, and the fine if there is one, in whole credits.
+	std::vector<std::string> banned;
+	std::vector<LotRow> contraband;
+	std::int64_t searchPercent{0};
+	std::int64_t searchFine{0};
+
 	bool operator==(const RouteRow &) const = default;
 };
 
@@ -726,6 +742,13 @@ struct Screen
 
 	// Whether raiders, and an insurer, are in this world (Content::ScenarioDefinition::raids).
 	bool raiders{false};
+
+	// The goods banned at the docked venue (L120), and those a government may ban.
+	std::vector<std::string> banned;
+	std::vector<std::string> bannable;
+
+	// Whether the player governs a region.
+	bool governs{false};
 
 	// The reports of the other venues, and the price of buying one in credits (market.reportPrice).
 	std::vector<ReportRow> reports;
@@ -956,6 +979,12 @@ class ClientModel
 	// galaxy panel"). None before the content is there; with no ship, the systems and the lanes alone.
 	// The routes are watched for it.
 	GalaxyMap Map();
+
+	// Whether the regions screen is up, which lists the goods a government may ban.
+	void WatchRegions(bool shown)
+	{
+		m_regionsShown = shown;
+	}
 
 	// Whether the skill trees' window is shown: its screen is made then, and only then.
 	void WatchTrees(bool shown)
@@ -1275,6 +1304,10 @@ class ClientModel
 
 	Command::Receipt ResetFines(const std::string &regionId);
 
+	// The good banned, or allowed again, by the government of the region the player governs (L120), at
+	// once.
+	Command::Receipt Ban(const std::string &regionId, const std::string &itemId, bool banned);
+
 	Command::Receipt Forgive(const std::string &regionId, const std::string &companyId);
 
 	// An admin's account command sent to the server (Remote::AccountRequest, D-148): list, or lock,
@@ -1501,6 +1534,9 @@ class ClientModel
 
 	void MakeScreen();
 
+	// The goods banned where the ship is docked, and those a government may ban (L120).
+	void ListBans(Screen &screen);
+
 	// The screen's social score and marks, a step lasting the seconds given (L122).
 	void ApplySocial(Screen &screen, const Query::CompanyView &company, double fixedStep);
 
@@ -1619,6 +1655,7 @@ class ClientModel
 	std::chrono::steady_clock::time_point m_flightAt{};
 	bool m_marketShown{false};
 	bool m_routesShown{false};
+	bool m_regionsShown{false};
 
 	// The skill trees' window: whether it is shown, the subjects and the node the player chose, the
 	// ships' tree and the regions', by whether one can be restored, each placed once from the content,

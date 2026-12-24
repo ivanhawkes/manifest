@@ -46,6 +46,7 @@
 		<div data-if="screen.venueId != ''">
 			<p id="venue">{{screen.venueId | name}}</p>
 			<div data-if="marketTab == 'goods'">
+				<p id="banned" data-if="screen.banned.size > 0">[[manifest.customs.bannedHere]]<span data-for="itemId, i : screen.banned"><span data-if="i > 0">,</span> {{itemId | name}}</span>. [[manifest.customs.wanted]]</p>
 				<p id="averaging">[[manifest.market.averaging]]</p>
 				<p id="consigning">[[manifest.market.consigning]]</p>
 				<table>
