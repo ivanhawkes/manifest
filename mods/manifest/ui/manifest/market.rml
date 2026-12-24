@@ -122,6 +122,7 @@
 						<td class="number">{{forward.totes}} [[manifest.totes]]</td>
 						<td class="number" data-attr-id="'forward-price-' + i">[[manifest.market.forwardTerms]]</td>
 						<td data-attr-id="'forward-state-' + i"><span data-if="!forward.accepted && forward.offersSale">[[manifest.market.forwardSale]]</span><span data-if="!forward.accepted && !forward.offersSale">[[manifest.market.forwardWanted]]</span><span data-if="forward.accepted && forward.selling">[[manifest.market.forwardToDeliver]]</span><span data-if="forward.accepted && !forward.selling">[[manifest.market.forwardToPay]]</span></td>
+						<td data-attr-id="'forward-other-' + i"><span data-if="forward.otherId != ''">[[manifest.social.party]] {{forward.otherId | name}}</span></td>
 						<td>
 							<button data-attr-id="'accept-forward-' + i" data-if="!forward.own"
 							        data-event-click="acceptForward(forward.forwardId)">[[manifest.market.acceptForward]]</button>
@@ -151,6 +152,7 @@
 						<td data-attr-id="'receipt-' + i">{{receipt.itemId | name}}</td>
 						<td class="number">{{receipt.totes}} [[manifest.totes]]</td>
 						<td class="number" data-attr-id="'receipt-price-' + i"><span data-if="receipt.price > 0">[[manifest.market.receiptOffered]]</span></td>
+						<td data-attr-id="'receipt-other-' + i"><span data-if="receipt.otherId != ''">[[manifest.social.party]] {{receipt.otherId | name}}</span></td>
 						<td>
 							<button data-attr-id="'offer-receipt-' + i" data-if="receipt.own && !receipt.pledged && receipt.price == 0" data-class-disabled="receipt.value == 0"
 							        data-event-click="offerReceipt(receipt.receiptId)">[[manifest.market.offerReceipt]]</button>
@@ -173,6 +175,7 @@
 						<td class="number">{{loan.totes}} [[manifest.totes]]<span data-if="loan.value > 0">, [[manifest.market.loanWorth]]</span></td>
 						<td class="number" data-attr-id="'loan-terms-' + i">[[manifest.market.loanTerms]]</td>
 						<td data-attr-id="'loan-state-' + i"><span data-if="!loan.lent">[[manifest.market.loanAsked]]</span><span data-if="loan.lent">[[manifest.market.loanDue]]</span></td>
+						<td data-attr-id="'loan-other-' + i"><span data-if="loan.otherId != ''">[[manifest.social.party]] {{loan.otherId | name}}</span></td>
 						<td>
 							<button data-attr-id="'grant-loan-' + i" data-if="!loan.own && !loan.lent"
 							        data-event-click="grantLoan(loan.loanId)">[[manifest.market.grantLoan]]</button>
@@ -200,6 +203,7 @@
 							<td class="number">{{auction.totes}} [[manifest.totes]]</td>
 							<td class="number" data-attr-id="'auction-end-' + i">[[manifest.market.auctionEnds]]</td>
 							<td data-attr-id="'auction-state-' + i"><span data-if="auction.bid == 0">[[manifest.market.auctionNoBid]]</span><span data-if="auction.bid > 0">[[manifest.market.auctionBid]]</span><span data-if="auction.leading"> [[manifest.market.auctionLeading]]</span><span data-if="auction.own"> [[manifest.market.auctionOwn]]</span></td>
+							<td data-attr-id="'auction-other-' + i"><span data-if="auction.otherId != ''">[[manifest.social.party]] {{auction.otherId | name}}</span></td>
 							<td><button data-attr-id="'bid-auction-' + i" data-if="!auction.leading"
 								        data-event-click="bidAuction(auction.auctionId)">[[manifest.market.bidAuction]]</button></td>
 						</tr>

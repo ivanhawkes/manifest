@@ -47,7 +47,7 @@
 			<tr data-for="contract, i : screen.freight">
 				<td data-attr-id="'freight-' + i">{{contract.itemId | name}}</td>
 				<td class="number">{{contract.totes}} [[manifest.totes]]</td>
-				<td>{{contract.originId | name}}</td>
+				<td data-attr-id="'freight-from-' + i">{{contract.originId | name}}<span data-if="contract.shipperId != ''"><br/>[[manifest.social.party]] {{contract.shipperId | name}}</span></td>
 				<td>{{contract.destinationId | name}}</td>
 				<td class="number" data-attr-id="'freight-fee-' + i"><span data-if="contract.carrierId == ''">{{contract.mostFee | thousands}}</span><span data-if="contract.carrierId != ''">{{contract.price | thousands}}</span></td>
 				<td data-attr-id="'freight-state-' + i"><span data-if="contract.state == 'Open'">[[manifest.freight.open]]</span><span data-if="contract.state == 'Awarded'">[[manifest.freight.awarded]]</span><span data-if="contract.state == 'Cancelled'">[[manifest.freight.cancelled]]</span><span data-if="contract.state == 'Unawarded'">[[manifest.freight.unawarded]]</span><span data-if="contract.state == 'Fulfilled'">[[manifest.freight.fulfilled]]</span><span data-if="contract.state == 'Defaulted'">[[manifest.freight.defaulted]]</span></td>

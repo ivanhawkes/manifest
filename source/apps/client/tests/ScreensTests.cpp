@@ -847,6 +847,9 @@ TEST_CASE("The freight screen shows the contracts, bids on one, collects it, and
 	const Jettison::Ui::DocumentHandle freight = game.Document(ClientGame::kFreight);
 	CHECK(ui.IsShown(freight));
 	CHECK(ui.ElementText(freight, "freight-0") == "Furs");
+	CHECK(
+	    ui.ElementText(freight, "freight-from-0").find("Bea Co (social score 500)") !=
+	    std::string::npos);
 	CHECK(ui.ElementText(freight, "freight-state-0").find("Open for bids") != std::string::npos);
 	CHECK(ui.ElementText(freight, "freight-fee-0").find("3,000") != std::string::npos);
 	CHECK(ui.ElementText(freight, "freight-bid-fee-0") == "3,000");
@@ -1313,6 +1316,8 @@ TEST_CASE("The market screen borrows against a receipt and lends to another play
 		CHECK(ui.ElementText(market, "loan-terms-0").find(credit) != std::string::npos);
 		CHECK(ui.Problems() == 0);
 	}
+	CHECK(
+	    ui.ElementText(market, "loan-other-0").find("Bea Co (social score 500)") != std::string::npos);
 	press("grant-loan-0");
 	CHECK(view.loans.front().lent);
 	CHECK(view.loans.front().dueDay > 0);
@@ -1329,8 +1334,30 @@ TEST_CASE("The market screen borrows against a receipt and lends to another play
 	REQUIRE(bea.View().loans.size() == 1);
 	beaDoes(bea.GrantLoan(bea.View().loans.front().loanId));
 	redraw();
+	CHECK(
+	    ui.ElementText(market, "loan-other-0").find("Bea Co (social score 510)") != std::string::npos);
 	press("repay-loan-0");
 	CHECK(view.loans.empty());
+
+	// Her own score is on her company's screen alone, with the mark and its reason, in each language.
+	CHECK(view.socialScore == 510);
+	game.Show(ClientGame::kCompany);
+	redraw();
+	const Jettison::Ui::DocumentHandle company = game.Document(ClientGame::kCompany);
+	CHECK(ui.ElementText(company, "social-score").starts_with("510 of 1000."));
+	CHECK(ui.ElementText(company, "mark-0") == "Repaid a loan from Bea Co");
+	for (const auto &[language, reason] :
+	     {std::pair<std::string_view, std::string_view>{"fr", "Prêt remboursé à Bea Co"},
+	      {"de", "Darlehen zurückgezahlt an Bea Co"},
+	      {"ja", "Bea Coからの融資を返済した"}})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		redraw();
+		CHECK(ui.ElementText(company, "mark-0") == reason);
+		CheckNamed(ui);
+		CHECK(ui.Problems() == 0);
+	}
 }
 
 

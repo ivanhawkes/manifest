@@ -240,6 +240,31 @@ the polity or other organisation that ran it when the fine was made.
 A command on a ship is the owner's alone: the sender must be the principal its company names, or
 it is refused `NotAuthorised`. An unknown ship, item or offer is `UnknownTarget`.
 
+### The social score
+
+Every company, a player's and an NPC's alike, has a social score ([D-215](decision-ledger.md#d-215)): from 0 to
+1,000, 500 for everyone at the start. A mark moves it, for conduct the world settles at one place:
+
+| Conduct | Points | Worth, for a good mark | Where |
+| --- | --- | --- | --- |
+| A freight contract failed, or delivered | -40, +10 | its fee | the contract's end (`Freight::Settle`) |
+| A public tender's contract failed, or fulfilled | -40, +10 | its total | the contract's end (`Procurement::Settle`) |
+| A loan defaulted on, or repaid | -50, +10 | what was borrowed | the loan's end |
+| A fine for an [override](travel.md#the-emergency-override) | -40 | | as the journey starts |
+
+- **It drifts** a twentieth of the way back to 500 each day, a point at least, so half of a mark is lived down in
+  two weeks. The drift is worked out as the score is read (`World::ScoreOf`), not stepped.
+- **It is not farmed.** A good mark is made only for a deal of 1,000 credits, and once a week for each kind, so
+  arranged deals hold a company at most 25 points a kind above the start. A company's own freight,
+  and a tender of the government its principal directs, mark nothing. A contract short only by what
+  was taken from it on the way is no failure.
+- **Nothing reads it**: no price, refusal, choice or licence. `policy` holds a world of other scores to the same steps.
+- **Who sees it.** Everyone sees every company's score, and the score of the company whose player directs a government;
+  its own company alone sees its latest twelve marks and their reasons.
+
+The score is `World::SocialScore` on the company once it has a mark (`manifest/world/Social.h`); the numbers are
+`social` in `balance.yaml`.
+
 ### Provisioning a player
 
 A player starts with a company, credits and one ship parked at the scenario's starter venue,
@@ -507,7 +532,7 @@ The decisions for this feature are in
 [the decision ledger](decision-ledger.md#companies-ships-and-cargo). The key ones:
 [D-077](decision-ledger.md#d-077) (starting credits), [D-087](decision-ledger.md#d-087) (totes),
 [D-089](decision-ledger.md#d-089) (a company and a ship at a neutral spaceport),
-[D-096](decision-ledger.md#d-096) (upgrades), [D-044](decision-ledger.md#d-044) and
+[D-096](decision-ledger.md#d-096) (upgrades), [D-215](decision-ledger.md#d-215) (the social score), [D-044](decision-ledger.md#d-044) and
 [D-045](decision-ledger.md#d-045) (the compact ship and the starter's life-support space). How they
 were built is in [history](history/stage-4-trading-plan.md#delivered-w16-2026-11-20) (onboarding)
 and [history](history/stage-4-trading-plan.md#delivered-w08-2026-11-20) (upgrades).

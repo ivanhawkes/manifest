@@ -901,6 +901,12 @@ What an actor may see of the hosted world, copied out between steps (`Query::Sna
 of the venue they watch, and every region's public figures. A server sends it to each session after each step. See [the hosted
 world](world.md).
 
+### Social score
+
+A number every company has, from 0 to 1,000, moved by marks for its conduct and drifting back to 500,
+which every player sees beside its name and nothing in the world reads. See
+[companies](companies.md#the-social-score).
+
 ### Spread
 
 The gap between a broker's bid and ask, `brokers.spreadBps` of the price, half on each side. A round

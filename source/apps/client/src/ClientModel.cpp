@@ -8,6 +8,7 @@
 #include <limits>
 #include <map>
 #include <numeric>
+#include <ranges>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -663,7 +664,8 @@ void RegisterTypes()
 		    .Field<&ReceiptRow::price>("price", kSaved)
 		    .Field<&ReceiptRow::own>("own", kSaved)
 		    .Field<&ReceiptRow::value>("value", kSaved)
-		    .Field<&ReceiptRow::pledged>("pledged", kSaved);
+		    .Field<&ReceiptRow::pledged>("pledged", kSaved)
+		    .Field<&ReceiptRow::otherId>("otherId", kSaved);
 		RegisterType<ForwardRow>("Manifest.Client.ForwardRow")
 		    .Field<&ForwardRow::forwardId>("forwardId", kSaved)
 		    .Field<&ForwardRow::itemId>("itemId", kSaved)
@@ -675,7 +677,8 @@ void RegisterTypes()
 		    .Field<&ForwardRow::selling>("selling", kSaved)
 		    .Field<&ForwardRow::accepted>("accepted", kSaved)
 		    .Field<&ForwardRow::offersSale>("offersSale", kSaved)
-		    .Field<&ForwardRow::receiptId>("receiptId", kSaved);
+		    .Field<&ForwardRow::receiptId>("receiptId", kSaved)
+		    .Field<&ForwardRow::otherId>("otherId", kSaved);
 		RegisterType<AuctionRow>("Manifest.Client.AuctionRow")
 		    .Field<&AuctionRow::auctionId>("auctionId", kSaved)
 		    .Field<&AuctionRow::itemId>("itemId", kSaved)
@@ -684,7 +687,8 @@ void RegisterTypes()
 		    .Field<&AuctionRow::least>("least", kSaved)
 		    .Field<&AuctionRow::endDay>("endDay", kSaved)
 		    .Field<&AuctionRow::leading>("leading", kSaved)
-		    .Field<&AuctionRow::own>("own", kSaved);
+		    .Field<&AuctionRow::own>("own", kSaved)
+		    .Field<&AuctionRow::otherId>("otherId", kSaved);
 		RegisterType<LoanRow>("Manifest.Client.LoanRow")
 		    .Field<&LoanRow::loanId>("loanId", kSaved)
 		    .Field<&LoanRow::itemId>("itemId", kSaved)
@@ -695,7 +699,8 @@ void RegisterTypes()
 		    .Field<&LoanRow::days>("days", kSaved)
 		    .Field<&LoanRow::dueDay>("dueDay", kSaved)
 		    .Field<&LoanRow::own>("own", kSaved)
-		    .Field<&LoanRow::lent>("lent", kSaved);
+		    .Field<&LoanRow::lent>("lent", kSaved)
+		    .Field<&LoanRow::otherId>("otherId", kSaved);
 		RegisterType<FreightRow>("Manifest.Client.FreightRow")
 		    .Field<&FreightRow::freightId>("freightId", kSaved)
 		    .Field<&FreightRow::itemId>("itemId", kSaved)
@@ -718,7 +723,8 @@ void RegisterTypes()
 		    .Field<&FreightRow::bidPlaced>("bidPlaced", kSaved)
 		    .Field<&FreightRow::bidFee>("bidFee", kSaved)
 		    .Field<&FreightRow::bidRevision>("bidRevision", kSaved)
-		    .Field<&FreightRow::bidEdited>("bidEdited", kSaved);
+		    .Field<&FreightRow::bidEdited>("bidEdited", kSaved)
+		    .Field<&FreightRow::shipperId>("shipperId", kSaved);
 		RegisterType<ReportRow>("Manifest.Client.ReportRow")
 		    .Field<&ReportRow::venueId>("venueId", kSaved)
 		    .Field<&ReportRow::ageMinutes>("ageMinutes", kSaved)
@@ -741,6 +747,12 @@ void RegisterTypes()
 		    .Field<&RouteGroup::reach>("reach", kSaved)
 		    .Field<&RouteGroup::jumps>("jumps", kSaved)
 		    .Field<&RouteGroup::venues>("venues", kSaved);
+		RegisterType<MarkRow>("Manifest.Client.MarkRow")
+		    .Field<&MarkRow::conduct>("conduct", kSaved)
+		    .Field<&MarkRow::points>("points", kSaved)
+		    .Field<&MarkRow::day>("day", kSaved)
+		    .Field<&MarkRow::otherId>("otherId", kSaved)
+		    .Field<&MarkRow::reason>("reason", kSaved);
 		RegisterType<Screen>("Manifest.Client.Screen")
 		    .Field<&Screen::principal>("principal", kSaved)
 		    .Field<&Screen::companyName>("companyName", kSaved)
@@ -792,6 +804,10 @@ void RegisterTypes()
 		    .Field<&Screen::systems>("systems", kSaved)
 		    .Field<&Screen::targetJumpPoints>("targetJumpPoints", kSaved)
 		    .Field<&Screen::companies>("companies", kSaved)
+		    .Field<&Screen::socialScore>("socialScore", kSaved)
+		    .Field<&Screen::socialMost>("socialMost", kSaved)
+		    .Field<&Screen::socialStart>("socialStart", kSaved)
+		    .Field<&Screen::marks>("marks", kSaved)
 		    .Field<&Screen::loose>("loose", kSaved)
 		    .Field<&Screen::regions>("regions", kSaved)
 		    .Field<&Screen::thrustPercent>("thrustPercent", kSaved)
@@ -1484,6 +1500,8 @@ void ClientModel::MakeScreen()
 	screen.jumpPoints.clear();
 	screen.systems.clear();
 	screen.companies.clear();
+	screen.marks.clear();
+	screen.scored.clear();
 	screen.loose.clear();
 	screen.regions.clear();
 
@@ -1499,6 +1517,7 @@ void ClientModel::MakeScreen()
 	for (const Query::NameView &named : m_snapshot.names)
 		if (named.id != company.companyId && World::IssuedNumber(World::Kind::Company, named.id))
 			screen.companies.push_back(named.id);
+	ApplySocial(screen, company, step);
 	screen.companyId = company.companyId;
 	screen.companyName = company.displayName;
 	screen.credits = company.credits;
@@ -1732,6 +1751,8 @@ void ClientModel::MakeScreen()
 		           true)
 		    .value_or(0);
 	};
+	const auto othersOf = [&company](const std::string &id)
+	{ return id == company.companyId ? std::string{} : id; };
 	for (const Query::WarrantView &view : m_snapshot.warrants)
 	{
 		const World::Warrant &warrant = view.warrant;
@@ -1739,7 +1760,8 @@ void ClientModel::MakeScreen()
 			continue;
 		screen.receipts.emplace_back(
 		    view.warrantId, warrant.itemId, warrant.totes, warrant.price,
-		    warrant.holderId == company.companyId, valueOf(warrant), !warrant.loanId.empty());
+		    warrant.holderId == company.companyId, valueOf(warrant), !warrant.loanId.empty(),
+		    othersOf(warrant.holderId));
 	}
 	if (pLoaded != nullptr)
 	{
@@ -1763,6 +1785,7 @@ void ClientModel::MakeScreen()
 		row.own = row.selling || forward.buyerId == company.companyId;
 		row.accepted = !forward.sellerId.empty() && !forward.buyerId.empty();
 		row.offersSale = !forward.sellerId.empty();
+		row.otherId = othersOf(forward.sellerId) + othersOf(forward.buyerId);
 		const auto receipt = std::ranges::find_if(
 		    screen.receipts,
 		    [&](const ReceiptRow &each)
@@ -1780,7 +1803,7 @@ void ClientModel::MakeScreen()
 			screen.auctions.emplace_back(
 			    view.auctionId, auction.itemId, auction.totes, auction.bid, auction.least,
 			    DayOf(auction.endStep, step), auction.bidderId == company.companyId,
-			    auction.debtorId == company.companyId);
+			    auction.debtorId == company.companyId, othersOf(auction.bidderId));
 	}
 	for (const Query::LoanView &view : m_snapshot.loans)
 	{
@@ -1790,7 +1813,8 @@ void ClientModel::MakeScreen()
 			    view.loanId, view.warrant.itemId, view.warrant.totes, valueOf(view.warrant),
 			    loan.principal, loan.interest, loan.days,
 			    loan.lenderId.empty() ? 0 : DayOf(loan.dueStep, step),
-			    loan.borrowerId == company.companyId, !loan.lenderId.empty());
+			    loan.borrowerId == company.companyId, !loan.lenderId.empty(),
+			    loan.borrowerId == company.companyId ? loan.lenderId : loan.borrowerId);
 	}
 	MakeRoutes();
 	MakeOwned(step);
@@ -1852,6 +1876,7 @@ void ClientModel::MakeFreight(double step)
 		row.shipper = freight.companyId == screen.companyId;
 		row.carrier = !freight.carrierId.empty() && freight.carrierId == screen.companyId;
 		row.carrierId = freight.carrierId;
+		row.shipperId = row.shipper ? std::string{} : freight.companyId;
 		row.price = freight.price;
 		row.bond = freight.bond;
 		row.deliveryCloseDay = freight.deliveryClose != 0 ? DayOf(freight.deliveryClose, step) : 0;
@@ -2195,6 +2220,41 @@ std::string_view ClientModel::GivenName(std::string_view id) const
 	const Query::NameView *pName =
 	    Jettison::Core::FindSorted(m_snapshot.names, id, &Query::NameView::id);
 	return pName != nullptr ? std::string_view{pName->displayName} : std::string_view{};
+}
+
+
+std::optional<int> ClientModel::ScoreBeside(std::string_view id) const
+{
+	const Query::NameView *pName =
+	    Jettison::Core::FindSorted(m_snapshot.names, id, &Query::NameView::id);
+	if (pName == nullptr || m_snapshot.companies.empty() ||
+	    id == m_snapshot.companies.front().companyId)
+		return std::nullopt;
+	const auto region = std::ranges::find(m_snapshot.regions, id, &Query::RegionView::governorId);
+	return region != m_snapshot.regions.end() && region->treasury ? std::nullopt : pName->score;
+}
+
+
+void ClientModel::ApplySocial(Screen &screen, const Query::CompanyView &company, double fixedStep)
+{
+	for (const Query::NameView &named : m_snapshot.names)
+		if (named.id == company.companyId)
+			screen.socialScore = named.score.value_or(0);
+		else if (named.score)
+			screen.scored.push_back(named);
+	if (const Content::ContentSet *pLoaded = Loaded())
+	{
+		screen.socialMost = pLoaded->tuning.social.most;
+		screen.socialStart = pLoaded->tuning.social.start;
+	}
+	for (const World::Mark &mark : company.marks | std::views::reverse)
+		screen.marks.push_back(
+		    {std::string{Jettison::Reflect::EnumName(mark.conduct)},
+		     std::format("{:+}", mark.points),
+		     static_cast<std::uint64_t>(static_cast<double>(mark.step) * fixedStep / kSecondsPerDay) +
+		         1,
+		     mark.otherId,
+		     {}});
 }
 
 

@@ -206,6 +206,9 @@ struct FreightRow
 	std::uint64_t bidRevision{0};
 	bool bidEdited{false};
 
+	// Whose freight it is, empty for the player's own.
+	std::string shipperId;
+
 	bool operator==(const FreightRow &) const = default;
 };
 
@@ -222,6 +225,9 @@ struct ReceiptRow
 	bool own{false};
 	std::int64_t value{0};
 	bool pledged{false};
+
+	// The company that offers it, empty for the player's own.
+	std::string otherId;
 
 	bool operator==(const ReceiptRow &) const = default;
 };
@@ -244,6 +250,9 @@ struct ForwardRow
 	bool offersSale{false};
 	std::string receiptId;
 
+	// The company on its other side, empty while there is none.
+	std::string otherId;
+
 	bool operator==(const ForwardRow &) const = default;
 };
 
@@ -260,6 +269,9 @@ struct AuctionRow
 	std::uint64_t endDay{0};
 	bool leading{false};
 	bool own{false};
+
+	// The company leading, empty while none or the player's own does.
+	std::string otherId;
 
 	bool operator==(const AuctionRow &) const = default;
 };
@@ -280,6 +292,9 @@ struct LoanRow
 	std::uint64_t dueDay{0};
 	bool own{false};
 	bool lent{false};
+
+	// The borrower, or to the borrower the lender, empty while there is none.
+	std::string otherId;
 
 	bool operator==(const LoanRow &) const = default;
 };
@@ -661,6 +676,20 @@ struct RouteGroup
 	bool operator==(const RouteGroup &) const = default;
 };
 
+// A mark on the company's social score (L122): what it was for (Manifest.World.Conduct's name), the
+// points it moved, with their sign, the day, from 1, and the ID of the other party or place. The reason
+// is the client's words for it, which ClientGame fills in.
+struct MarkRow
+{
+	std::string conduct;
+	std::string points;
+	std::uint64_t day{0};
+	std::string otherId;
+	std::string reason;
+
+	bool operator==(const MarkRow &) const = default;
+};
+
 // What the client's screens show (docs/client.md, "Screens"), made from the player's snapshot alone.
 // The screens act on the ship the player is with (ChosenShip). The travel settings are
 // the next journey's, its thrust in percent of the cruise and its acceleration in tenths of g (D-107).
@@ -762,6 +791,16 @@ struct Screen
 
 	// Every other company, which a venue's owner may deny a booking.
 	std::vector<std::string> companies;
+
+	// The company's social score, on a scale from 0 to socialMost with everyone's start at socialStart,
+	// and its marks, the latest first (L122).
+	int socialScore{0};
+	int socialMost{0};
+	int socialStart{0};
+	std::vector<MarkRow> marks;
+
+	// The scores written after the names shown (ScoreBeside): here so that one's change shows.
+	std::vector<Query::NameView> scored;
 
 	// The company's loose goods (L07), and the venues' open bookings it operates are in their rows.
 	std::vector<LooseRow> loose;
@@ -1015,6 +1054,10 @@ class ClientModel
 	{
 		return m_snapshot.names;
 	}
+
+	// The social score shown beside the name (L122): of any company but the player's own, and of an
+	// organisation another player directs. None for any other ID.
+	std::optional<int> ScoreBeside(std::string_view id) const;
 
 	const Screen &View() const
 	{
@@ -1457,6 +1500,9 @@ class ClientModel
 	void MakeViews();
 
 	void MakeScreen();
+
+	// The screen's social score and marks, a step lasting the seconds given (L122).
+	void ApplySocial(Screen &screen, const Query::CompanyView &company, double fixedStep);
 
 	// The screen's lists in the order of m_sortKey, the regions the player governs first still.
 	void SortLists();

@@ -233,6 +233,10 @@ class ClientGame final : public Jettison::App::Game
 	// What the player reads for the ID (NameOf), in the language now read.
 	std::string Named(const std::string &id) const;
 
+	// The same with the social score beside it, for another company or its government (L122): what
+	// every screen writes for an ID (the transform "name").
+	std::string Shown(const std::string &id) const;
+
 	// The name in lower case with no accents, which a list is sorted by, kept until the language
 	// changes.
 	const std::string &SortKey(const std::string &id);

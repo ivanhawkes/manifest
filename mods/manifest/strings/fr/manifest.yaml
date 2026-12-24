@@ -62,6 +62,23 @@ manifest:
     newName: "Nouveau nom de {{screen.namingFrom}}"
     keepName: "Garder l’ancien nom"
     nameLocked: "Un administrateur a nommé {{ship.displayName}} : seul un administrateur peut le renommer."
+  social:
+    beside: "{0} (score social {1})"
+    party: "Autre partie :"
+    title: "Score social"
+    score: "{{screen.socialScore}} sur {{screen.socialMost}}. Tout le monde commence à {{screen.socialStart}}, et le score y revient peu à peu, jour après jour."
+    seen: "Quiconque traite avec vous voit votre score, mais pas vos mentions. Il ne change aucun prix ni aucune autorisation."
+    none: "Aucune mention pour l’instant."
+    day: "Jour {{mark.day}}"
+    mark:
+      Smuggling: "Pris avec de la contrebande à {0}"
+      FreightFailed: "Contrat de fret non honoré pour {0}"
+      FreightDelivered: "Fret livré pour {0}"
+      TenderFailed: "Contrat public non honoré pour {0}"
+      TenderDelivered: "Contrat public rempli pour {0}"
+      LoanDefaulted: "Prêt non remboursé à {0}"
+      LoanRepaid: "Prêt remboursé à {0}"
+      Override: "Amende pour une dérogation d’urgence en route vers {0}"
   market:
     title: "Marché"
     notDocked: "Le vaisseau n’est pas amarré : il n’y a aucun marché où commercer."

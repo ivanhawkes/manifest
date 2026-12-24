@@ -393,7 +393,7 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui, const Jettison::Vfs::Fi
 	        [this](const Rml::VariantList &arguments)
 	        {
 		        return arguments.empty() ? Rml::Variant{}
-		                                 : Rml::Variant{Named(arguments[0].Get<std::string>())};
+		                                 : Rml::Variant{Shown(arguments[0].Get<std::string>())};
 	        });
 	m_pData->Bind("screen", &m_screen);
 	m_pData->Bind("marketTab", &m_marketTab);
@@ -1361,6 +1361,9 @@ void ClientGame::Present()
 		if (const auto typed = m_denyIds.find(venue.venueId); typed != m_denyIds.end())
 			venue.denyId = typed->second;
 	const Jettison::Ui::StringTable &strings = m_pUi->Strings();
+	for (MarkRow &mark : screen.marks)
+		mark.reason =
+		    strings.Format(std::format("manifest.social.mark.{}", mark.conduct), Named(mark.otherId));
 
 	// Kept on each document, since a language chosen reads them all again (manifest.rcss).
 	for (int at = 0; at < m_pUi->Context().GetNumDocuments(); ++at)
@@ -1469,6 +1472,13 @@ void ClientGame::Present()
 std::string ClientGame::Named(const std::string &id) const
 {
 	return NameOf(m_pUi->Strings(), id, m_model ? m_model->GivenName(id) : std::string_view{});
+}
+
+
+std::string ClientGame::Shown(const std::string &id) const
+{
+	const std::optional<int> score = m_model ? m_model->ScoreBeside(id) : std::nullopt;
+	return score ? m_pUi->Strings().Format("manifest.social.beside", Named(id), *score) : Named(id);
 }
 
 

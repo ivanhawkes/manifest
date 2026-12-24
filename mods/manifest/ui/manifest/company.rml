@@ -28,6 +28,17 @@
 		</div>
 		<h1 id="company-name">{{screen.companyName}}</h1>
 		<p>[[manifest.company.credits]] <span id="credits">{{screen.credits | thousands}}</span></p>
+		<h2>[[manifest.social.title]]</h2>
+		<p id="social-score">[[manifest.social.score]]</p>
+		<p>[[manifest.social.seen]]</p>
+		<p data-if="screen.marks.size == 0">[[manifest.social.none]]</p>
+		<table data-if="screen.marks.size > 0">
+			<tr data-for="mark, i : screen.marks">
+				<td>[[manifest.social.day]]</td>
+				<td data-attr-id="'mark-' + i">{{mark.reason}}</td>
+				<td class="number">{{mark.points}}</td>
+			</tr>
+		</table>
 		<h2>[[manifest.company.ships]]</h2>
 		<table>
 			<tr data-for="ship, i : screen.ships">

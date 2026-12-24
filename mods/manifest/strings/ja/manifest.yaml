@@ -62,6 +62,23 @@ manifest:
     newName: "{{screen.namingFrom}}の新しい名前"
     keepName: "元の名前のままにする"
     nameLocked: "{{ship.displayName}}は管理者が命名したため、改名できるのは管理者だけです。"
+  social:
+    beside: "{0}（社会スコア{1}）"
+    party: "相手："
+    title: "社会スコア"
+    score: "{{screen.socialMost}}点中{{screen.socialScore}}点。だれもが{{screen.socialStart}}点から始まり、スコアは日ごとに少しずつそこへ戻ります。"
+    seen: "あなたと取引する相手には、スコアは見えますが記録は見えません。価格や許可には影響しません。"
+    none: "まだ記録はありません。"
+    day: "{{mark.day}}日目"
+    mark:
+      Smuggling: "{0}で禁制品が見つかった"
+      FreightFailed: "{0}の貨物契約を果たせなかった"
+      FreightDelivered: "{0}の貨物を届けた"
+      TenderFailed: "{0}の公共契約を果たせなかった"
+      TenderDelivered: "{0}の公共契約を果たした"
+      LoanDefaulted: "{0}からの融資を返済しなかった"
+      LoanRepaid: "{0}からの融資を返済した"
+      Override: "{0}へ向かう途中の緊急オーバーライドで罰金"
   market:
     title: "市場"
     notDocked: "船が停泊していないため、取引できる市場がありません。"

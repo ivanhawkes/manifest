@@ -63,6 +63,23 @@ manifest:
     newName: "New name for {{screen.namingFrom}}"
     keepName: "Keep the old name"
     nameLocked: "An administrator has named {{ship.displayName}}, so only an administrator can rename it."
+  social:
+    beside: "{0} (social score {1})"
+    party: "Other party:"
+    title: "Social score"
+    score: "{{screen.socialScore}} of {{screen.socialMost}}. Everyone starts at {{screen.socialStart}}, and a score drifts back there day by day."
+    seen: "Anyone who deals with you sees your score, but not your marks. It changes no price and no permission."
+    none: "No marks yet."
+    day: "Day {{mark.day}}"
+    mark:
+      Smuggling: "Caught with contraband at {0}"
+      FreightFailed: "Failed a freight contract for {0}"
+      FreightDelivered: "Delivered freight for {0}"
+      TenderFailed: "Failed a public contract for {0}"
+      TenderDelivered: "Fulfilled a public contract for {0}"
+      LoanDefaulted: "Defaulted on a loan from {0}"
+      LoanRepaid: "Repaid a loan from {0}"
+      Override: "Fined for an override on the way to {0}"
   market:
     title: Market
     notDocked: The ship is not docked, so there is no market to trade in.

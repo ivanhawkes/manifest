@@ -62,6 +62,23 @@ manifest:
     newName: "Neuer Name für {{screen.namingFrom}}"
     keepName: "Alten Namen behalten"
     nameLocked: "Ein Administrator hat {{ship.displayName}} benannt, daher kann nur ein Administrator das Schiff umbenennen."
+  social:
+    beside: "{0} (Sozialpunkte {1})"
+    party: "Gegenseite:"
+    title: "Sozialpunkte"
+    score: "{{screen.socialScore}} von {{screen.socialMost}}. Alle beginnen bei {{screen.socialStart}}, und der Stand kehrt Tag für Tag langsam dorthin zurück."
+    seen: "Wer mit Ihnen Geschäfte macht, sieht Ihre Sozialpunkte, aber nicht Ihre Einträge. Sie ändern weder Preise noch Genehmigungen."
+    none: "Noch keine Einträge."
+    day: "Tag {{mark.day}}"
+    mark:
+      Smuggling: "Mit Schmuggelware erwischt: {0}"
+      FreightFailed: "Frachtvertrag nicht erfüllt für {0}"
+      FreightDelivered: "Fracht geliefert für {0}"
+      TenderFailed: "Öffentlichen Auftrag nicht erfüllt für {0}"
+      TenderDelivered: "Öffentlichen Auftrag erfüllt für {0}"
+      LoanDefaulted: "Darlehen nicht zurückgezahlt an {0}"
+      LoanRepaid: "Darlehen zurückgezahlt an {0}"
+      Override: "Strafe für einen Notbetrieb auf dem Weg nach {0}"
   market:
     title: "Markt"
     notDocked: "Das Schiff ist nicht angedockt, also gibt es keinen Markt zum Handeln."
