@@ -25,8 +25,8 @@
 		</div>
 		<div id="tree-closed" data-if="!trees.known">
 			<div data-for="region : screen.regions"><div data-if="region.regionId == trees.subjectId">
-				<p data-if="region.governorName != ''">[[manifest.regions.governor]] {{region.governorName}}</p>
-				<p data-if="region.governorName == ''">[[manifest.regions.ungoverned]]</p>
+				<p data-if="region.governorId != ''">[[manifest.regions.governor]] {{region.governorId | name}}</p>
+				<p data-if="region.governorId == ''">[[manifest.regions.ungoverned]]</p>
 				<p data-if="region.powered">[[manifest.regions.power]]</p>
 				<p data-if="region.computing">[[manifest.regions.compute]]</p>
 			</div></div>

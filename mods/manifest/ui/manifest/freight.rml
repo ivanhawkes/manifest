@@ -42,10 +42,10 @@
 				<td></td>
 			</tr>
 			<tr data-for="contract, i : screen.freight">
-				<td data-attr-id="'freight-' + i">{{contract.itemId}}</td>
+				<td data-attr-id="'freight-' + i">{{contract.itemId | name}}</td>
 				<td class="number">{{contract.totes}} [[manifest.totes]]</td>
-				<td>{{contract.originId}}</td>
-				<td>{{contract.destinationId}}</td>
+				<td>{{contract.originId | name}}</td>
+				<td>{{contract.destinationId | name}}</td>
 				<td class="number" data-attr-id="'freight-fee-' + i"><span data-if="contract.carrierId == ''">{{contract.mostFee | thousands}}</span><span data-if="contract.carrierId != ''">{{contract.price | thousands}}</span></td>
 				<td data-attr-id="'freight-state-' + i"><span data-if="contract.state == 'Open'">[[manifest.freight.open]]</span><span data-if="contract.state == 'Awarded'">[[manifest.freight.awarded]]</span><span data-if="contract.state == 'Cancelled'">[[manifest.freight.cancelled]]</span><span data-if="contract.state == 'Unawarded'">[[manifest.freight.unawarded]]</span><span data-if="contract.state == 'Fulfilled'">[[manifest.freight.fulfilled]]</span><span data-if="contract.state == 'Defaulted'">[[manifest.freight.defaulted]]</span></td>
 				<td data-attr-id="'freight-progress-' + i"><span data-if="contract.state == 'Open'">[[manifest.freight.bidsClose]]</span><span data-if="contract.carrierId != ''">[[manifest.freight.carriedBy]]</span></td>
@@ -65,9 +65,9 @@
 		<div data-if="screen.venueId != ''">
 			<p>[[manifest.freight.postIntro]]</p>
 			<p>[[manifest.freight.item]]</p>
-			<input id="freight-item" type="text" data-attr-value="form_freightItem" data-event-change="type('freightItem', ev.value)"/>
+			<select id="freight-item" data-attr-value="form_freightItem" data-event-change="type('freightItem', ev.value)"><option value="">[[manifest.choose]]</option><option data-for="good : screen.goods" data-value="good.itemId">{{good.itemId | name}}</option></select>
 			<p>[[manifest.freight.to]]</p>
-			<input id="freight-destination" type="text" data-attr-value="form_freightDestination" data-event-change="type('freightDestination', ev.value)"/>
+			<select id="freight-destination" data-attr-value="form_freightDestination" data-event-change="type('freightDestination', ev.value)"><option value="">[[manifest.choose]]</option><option data-for="report : screen.reports" data-value="report.venueId">{{report.venueId | name}}</option></select>
 			<p>[[manifest.freight.load]]</p>
 			<input id="freight-totes" type="text" data-attr-value="form_freightTotes" data-event-change="type('freightTotes', ev.value)"/>
 			<p>[[manifest.freight.mostFee]]</p>

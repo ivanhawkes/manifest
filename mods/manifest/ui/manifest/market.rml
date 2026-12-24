@@ -41,7 +41,7 @@
 		</div>
 		<p data-if="screen.venueId == '' && marketTab != 'reports'">[[manifest.market.notDocked]]</p>
 		<div data-if="screen.venueId != ''">
-			<p id="venue">{{screen.venueId}}</p>
+			<p id="venue">{{screen.venueId | name}}</p>
 			<div data-if="marketTab == 'goods'">
 				<p id="averaging">[[manifest.market.averaging]]</p>
 				<p id="consigning">[[manifest.market.consigning]]</p>
@@ -57,7 +57,7 @@
 						<td class="trading"></td>
 					</tr>
 					<tr data-for="good, i : screen.goods">
-						<td><span data-attr-id="'good-' + i">{{good.itemId}}</span>
+						<td><span data-attr-id="'good-' + i">{{good.itemId | name}}</span>
 							<span class="average" data-if="good.cased">[[manifest.market.cased]]</span></td>
 						<td class="price"><span data-attr-id="'bid-' + i" data-if="good.bidRaw != 0" data-class-better="good.bidOver > 0" data-class-worse="good.bidOver < 0">{{good.bid | decimal(2)}} {{good.bidOver == 0 ? '' : ((good.bidOver > 0 ? '+' : '') + good.bidOver + '%')}}</span>
 							<span class="average" data-if="good.averageBid > 0" data-attr-id="'average-bid-' + i">{{good.averageBid | decimal(2)}}</span></td>
@@ -95,7 +95,7 @@
 						<td class="number">[[manifest.market.deliveryDays]]</td>
 					</tr>
 					<tr data-for="tender, i : screen.tenders">
-						<td data-attr-id="'tender-' + i">{{tender.itemId}}</td>
+						<td data-attr-id="'tender-' + i">{{tender.itemId | name}}</td>
 						<td class="number">{{tender.totes}} [[manifest.totes]]</td>
 						<td class="number" data-attr-id="'budget-' + i">{{tender.budget | thousands}}</td>
 						<td class="number">{{tender.hoursLeft}}</td>
@@ -103,7 +103,7 @@
 					</tr>
 				</table>
 				<div data-for="tender, i : screen.tenders">
-					<p>{{tender.itemId}}: [[manifest.market.bidTotal]] <span data-attr-id="'bid-total-' + i">{{tender.bidTotal | thousands}}</span>
+					<p>{{tender.itemId | name}}: [[manifest.market.bidTotal]] <span data-attr-id="'bid-total-' + i">{{tender.bidTotal | thousands}}</span>
 						<button data-attr-id="'bid-total-less-' + i" data-event-click="adjustBid(tender.tenderId, 'total', -1)">-</button><button data-attr-id="'bid-total-more-' + i" data-event-click="adjustBid(tender.tenderId, 'total', 1)">+</button>
 						[[manifest.market.influence]] <span data-attr-id="'bid-influence-' + i">{{tender.bidInfluence | thousands}}</span>
 						<button data-attr-id="'bid-influence-less-' + i" data-event-click="adjustBid(tender.tenderId, 'influence', -1)">-</button><button data-attr-id="'bid-influence-more-' + i" data-event-click="adjustBid(tender.tenderId, 'influence', 1)">+</button>
@@ -115,7 +115,7 @@
 				<p id="forwarding">[[manifest.market.forwarding]]</p>
 				<table data-if="screen.forwards.size > 0">
 					<tr data-for="forward, i : screen.forwards">
-						<td data-attr-id="'forward-' + i">{{forward.itemId}}</td>
+						<td data-attr-id="'forward-' + i">{{forward.itemId | name}}</td>
 						<td class="number">{{forward.totes}} [[manifest.totes]]</td>
 						<td class="number" data-attr-id="'forward-price-' + i">[[manifest.market.forwardTerms]]</td>
 						<td data-attr-id="'forward-state-' + i"><span data-if="!forward.accepted && forward.offersSale">[[manifest.market.forwardSale]]</span><span data-if="!forward.accepted && !forward.offersSale">[[manifest.market.forwardWanted]]</span><span data-if="forward.accepted && forward.selling">[[manifest.market.forwardToDeliver]]</span><span data-if="forward.accepted && !forward.selling">[[manifest.market.forwardToPay]]</span></td>
@@ -130,7 +130,7 @@
 					</tr>
 				</table>
 				<p>[[manifest.market.good]]</p>
-				<input id="forward-item" type="text" data-attr-value="form_forwardItem" data-event-change="type('forwardItem', ev.value)"/>
+				<select id="forward-item" data-attr-value="form_forwardItem" data-event-change="type('forwardItem', ev.value)"><option value="">[[manifest.choose]]</option><option data-for="good : screen.goods" data-value="good.itemId">{{good.itemId | name}}</option></select>
 				<p>[[manifest.market.forwardTotes]]</p>
 				<input id="forward-totes" type="text" data-attr-value="form_forwardTotes" data-event-change="type('forwardTotes', ev.value)"/>
 				<p>[[manifest.market.forwardPrice]]</p>
@@ -145,7 +145,7 @@
 				<p id="receipting">[[manifest.market.receipting]]</p>
 				<table data-if="screen.receipts.size > 0">
 					<tr data-for="receipt, i : screen.receipts">
-						<td data-attr-id="'receipt-' + i">{{receipt.itemId}}</td>
+						<td data-attr-id="'receipt-' + i">{{receipt.itemId | name}}</td>
 						<td class="number">{{receipt.totes}} [[manifest.totes]]</td>
 						<td class="number" data-attr-id="'receipt-price-' + i"><span data-if="receipt.price > 0">[[manifest.market.receiptOffered]]</span></td>
 						<td>
@@ -166,7 +166,7 @@
 				<p id="lending">[[manifest.market.lending]]</p>
 				<table data-if="screen.loans.size > 0">
 					<tr data-for="loan, i : screen.loans">
-						<td data-attr-id="'loan-' + i">{{loan.itemId}}</td>
+						<td data-attr-id="'loan-' + i">{{loan.itemId | name}}</td>
 						<td class="number">{{loan.totes}} [[manifest.totes]]<span data-if="loan.value > 0">, [[manifest.market.loanWorth]]</span></td>
 						<td class="number" data-attr-id="'loan-terms-' + i">[[manifest.market.loanTerms]]</td>
 						<td data-attr-id="'loan-state-' + i"><span data-if="!loan.lent">[[manifest.market.loanAsked]]</span><span data-if="loan.lent">[[manifest.market.loanDue]]</span></td>
@@ -193,7 +193,7 @@
 					<p id="auctioning">[[manifest.market.auctioning]]</p>
 					<table>
 						<tr data-for="auction, i : screen.auctions">
-							<td data-attr-id="'auction-' + i">{{auction.itemId}}</td>
+							<td data-attr-id="'auction-' + i">{{auction.itemId | name}}</td>
 							<td class="number">{{auction.totes}} [[manifest.totes]]</td>
 							<td class="number" data-attr-id="'auction-end-' + i">[[manifest.market.auctionEnds]]</td>
 							<td data-attr-id="'auction-state-' + i"><span data-if="auction.bid == 0">[[manifest.market.auctionNoBid]]</span><span data-if="auction.bid > 0">[[manifest.market.auctionBid]]</span><span data-if="auction.leading"> [[manifest.market.auctionLeading]]</span><span data-if="auction.own"> [[manifest.market.auctionOwn]]</span></td>
@@ -208,7 +208,7 @@
 			<p id="report-price">[[manifest.market.reportPrice]]</p>
 			<table>
 				<tr data-for="report, i : screen.reports">
-					<td data-attr-id="'report-' + i">{{report.venueId}}</td>
+					<td data-attr-id="'report-' + i">{{report.venueId | name}}</td>
 					<td class="number" data-attr-id="'report-age-' + i">[[manifest.market.reportAge]]</td>
 					<td><span data-if="report.bought" data-attr-id="'report-bought-' + i">[[manifest.market.reportBought]]</span></td>
 					<td><button data-attr-id="'read-report-' + i" data-event-click="readReport(report.venueId)">[[manifest.market.readReport]]</button>
@@ -216,7 +216,7 @@
 				</tr>
 			</table>
 			<div data-if="screen.readId != ''">
-				<h2 id="read">{{screen.readId}}</h2>
+				<h2 id="read">{{screen.readId | name}}</h2>
 				<table>
 					<tr>
 						<td class="name">[[manifest.market.good]]</td>
@@ -228,7 +228,7 @@
 						<td class="number">[[manifest.market.aboard]]</td>
 					</tr>
 					<tr data-for="good, i : screen.readGoods">
-						<td><span data-attr-id="'read-good-' + i">{{good.itemId}}</span>
+						<td><span data-attr-id="'read-good-' + i">{{good.itemId | name}}</span>
 							<span class="average" data-if="good.cased">[[manifest.market.cased]]</span></td>
 						<td class="price"><span data-attr-id="'read-bid-' + i" data-if="good.bidRaw != 0" data-class-better="good.bidOver > 0" data-class-worse="good.bidOver < 0">{{good.bid | decimal(2)}} {{good.bidOver == 0 ? '' : ((good.bidOver > 0 ? '+' : '') + good.bidOver + '%')}}</span>
 							<span class="average" data-if="good.averageBid > 0" data-attr-id="'read-average-bid-' + i">{{good.averageBid | decimal(2)}}</span></td>

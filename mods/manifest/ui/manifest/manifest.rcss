@@ -16,6 +16,13 @@
 	border-radius: 4dp;
 }
 
+/* A name wider than its column goes on to the next line, where it would lie over the next column. Japanese,
+   with no spaces to break at (ClientGame's class), wraps everywhere so; a language with spaces only in a
+   table, since RmlUi would also break the word after a key named within a sentence. */
+#window td, .unspaced #window, .unspaced #flight, .unspaced #helm, .unspaced #tree-side {
+	word-break: break-word;
+}
+
 /* The market's, whose goods have the most columns. */
 #window.wide {
 	width: 980dp;
@@ -429,7 +436,7 @@ td.actions {
 
 /* The market's five buttons on two lines, in German too. */
 td.trading {
-	width: 265dp;
+	width: 250dp;
 }
 
 /* The market screen's tabs, the shown one's lit as its button pressed is. */
@@ -461,12 +468,13 @@ td.trading {
 	vertical-align: middle;
 }
 
+/* The trip's button, or why it cannot be taken: what it leaves holds each number's heading, in German too. */
 td.route {
-	width: 240dp;
+	width: 160dp;
 	padding-left: 12dp;
 }
 
-/* The ports screen's sites and regions, by their IDs. */
+/* The ports screen's sites and regions. */
 td.site {
 	width: 210dp;
 }
@@ -509,6 +517,58 @@ input.text, input.password {
 	padding: 2dp 4dp;
 	border: 1dp #313244;       /* Border */
 	background-color: #181825; /* Surface, mantle */
+}
+
+/* A choice from a list of names, its box as wide as the longest of them. */
+select {
+	display: inline-block;
+	width: 320dp;
+	height: 24dp;
+	border: 1dp #313244;       /* Border */
+	background-color: #181825; /* Surface, mantle */
+	tab-index: auto;
+	nav: auto;
+}
+
+select selectvalue {
+	width: auto;
+	height: 24dp;
+	margin-right: 20dp;
+	padding: 2dp 4dp;
+	line-height: 20dp;
+	white-space: nowrap;
+	overflow: hidden;
+}
+
+/* An arrow down, as the HUD draws its own: a square's two edges, turned. */
+select selectarrow {
+	width: 8dp;
+	height: 8dp;
+	margin: 6dp 8dp 0 0;
+	border-width: 0 2dp 2dp 0;
+	border-color: #a6adc8;
+	transform: rotate(45deg);
+}
+
+select selectbox {
+	width: 320dp;
+	max-height: 320dp;
+	overflow: auto;
+	border: 1dp #45475a;       /* Subtle, surface1 */
+	background-color: #181825; /* Surface, mantle */
+}
+
+select option {
+	padding: 3dp 6dp;
+}
+
+select option:hover {
+	background-color: #45475a; /* Subtle, surface1 */
+}
+
+select option:checked {
+	background-color: #89b4fa; /* Primary, blue */
+	color: #11111b;            /* OnPrimary, crust */
 }
 
 /* A helm setting's number, at most five characters. */

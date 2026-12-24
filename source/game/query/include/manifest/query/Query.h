@@ -299,6 +299,15 @@ struct BookingView
 	bool operator==(const BookingView &) const = default;
 };
 
+// What a player named, by its ID, for a viewer to show in the ID's place (L65).
+struct NameView
+{
+	std::string id;
+	std::string displayName;
+
+	bool operator==(const NameView &) const = default;
+};
+
 // A region's ground as every player sees it (L06): its reserves left, whether it is on the frontier
 // with the term of running time a port there would be granted, published before anyone builds, and
 // its concession once granted, one with an empty ID before.
@@ -420,6 +429,10 @@ struct Snapshot
 	// The venues the actor's first ship could travel to, for a viewer that asks (TripQuotes); none
 	// otherwise.
 	std::vector<Travel::Trip> trips{};
+
+	// The names given to every company, every organisation a player directs, and the ships of the
+	// freight and bookings above, by ID (L65): the rest of the snapshot has their IDs alone.
+	std::vector<NameView> names{};
 
 	bool operator==(const Snapshot &) const = default;
 };

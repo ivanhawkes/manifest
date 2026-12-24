@@ -39,7 +39,7 @@
 				<td></td>
 			</tr>
 			<tr data-for="deposit, i : screen.deposits">
-				<td data-attr-id="'deposit-' + i">{{deposit.regionId}}</td>
+				<td data-attr-id="'deposit-' + i">{{deposit.regionId | name}}</td>
 				<td data-attr-id="'world-' + i"><span data-if="deposit.kind == 'Developed'">[[manifest.frontier.developed]]</span><span data-if="deposit.kind == 'Undeveloped'">[[manifest.frontier.undeveloped]]</span><span data-if="deposit.kind == 'Ruined'">[[manifest.frontier.ruined]]</span><span data-if="deposit.kind == 'Resource'">[[manifest.frontier.resource]]</span></td>
 				<td class="number" data-attr-id="'reserves-' + i">{{deposit.reserves | thousands}}</td>
 				<td data-attr-id="'concession-' + i">
@@ -57,8 +57,8 @@
 		<p id="no-hauls" data-if="screen.hauls.size == 0">[[manifest.frontier.noHauls]]</p>
 		<table data-if="screen.hauls.size > 0">
 			<tr data-for="haul, i : screen.hauls">
-				<td data-attr-id="'haul-region-' + i">{{haul.regionId}}</td>
-				<td>[[manifest.frontier.haulTo]] <span data-attr-id="'haul-venue-' + i">{{haul.venueId}}</span></td>
+				<td data-attr-id="'haul-region-' + i">{{haul.regionId | name}}</td>
+				<td>[[manifest.frontier.haulTo]] <span data-attr-id="'haul-venue-' + i">{{haul.venueId | name}}</span></td>
 				<td class="actions"><button data-attr-id="'extract-' + i" data-event-click="startExtraction(haul.regionId, haul.venueId)">[[manifest.frontier.start]]</button></td>
 			</tr>
 		</table>
@@ -74,8 +74,8 @@
 				<td></td>
 			</tr>
 			<tr data-for="extraction, i : screen.extractions">
-				<td data-attr-id="'extraction-' + i">{{extraction.regionId}}</td>
-				<td>{{extraction.companyId}}</td>
+				<td data-attr-id="'extraction-' + i">{{extraction.regionId | name}}</td>
+				<td>{{extraction.companyId | name}}</td>
 				<td data-attr-id="'extraction-state-' + i"><span data-if="extraction.phase == 'Gathering'">[[manifest.frontier.gathering]]</span><span data-if="extraction.phase == 'Working'">[[manifest.frontier.working]]</span><span data-if="extraction.phase == 'Working' && extraction.idle"> ([[manifest.frontier.idle]])</span><span data-if="extraction.phase == 'Exhausted'">[[manifest.frontier.exhausted]]</span></td>
 				<td class="number"><span data-if="extraction.phase == 'Gathering'" data-attr-id="'extraction-goods-' + i">{{extraction.delivered | thousands}} / {{extraction.needed | thousands}}</span></td>
 				<td class="number" data-attr-id="'extracted-' + i">{{extraction.extracted | thousands}} / {{extraction.received | thousands}}</td>
@@ -90,8 +90,8 @@
 		<table data-if="screen.colonies.size > 0">
 			<tr data-for="colony, i : screen.colonies">
 				<td data-attr-id="'colony-' + i">{{colony.displayName}}</td>
-				<td>{{colony.regionId}}</td>
-				<td>{{colony.companyId}}</td>
+				<td>{{colony.regionId | name}}</td>
+				<td>{{colony.companyId | name}}</td>
 				<td data-attr-id="'colony-state-' + i"><span data-if="colony.phase == 'Gathering'">[[manifest.frontier.gathering]] <span data-attr-id="'colony-goods-' + i">{{colony.delivered | thousands}} / {{colony.needed | thousands}}</span></span><span data-if="colony.phase == 'Gathering'" data-attr-id="'colony-claim-' + i">, [[manifest.frontier.claim]]</span><span data-if="colony.phase == 'Founded'">[[manifest.frontier.founded]]</span><span data-if="colony.shortDays > 0" data-attr-id="'colony-short-' + i">, [[manifest.frontier.shortDays]]</span><span data-if="colony.phase == 'Failed'">[[manifest.frontier.failed]]</span><span data-if="colony.phase == 'Lapsed'">[[manifest.frontier.lapsed]]</span><span data-if="colony.terraformedPercent > 0" data-attr-id="'colony-terraformed-' + i">, [[manifest.frontier.terraformed]]</span></td>
 				<td class="actions"><button data-attr-id="'colony-supply-' + i" data-if="colony.own && colony.takesGoods" data-event-click="deliverColony(colony.colonyId)">[[manifest.frontier.supply]]</button><button data-attr-id="'colony-abandon-' + i" data-if="colony.own &amp;&amp; colony.phase == 'Gathering'" data-event-click="abandonColony(colony.colonyId)">[[manifest.frontier.abandon]]</button></td>
 			</tr>

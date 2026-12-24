@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>
@@ -205,6 +206,21 @@ class ClientGame final : public Jettison::App::Game
 
 	std::string PictureOf(const TreeNode &node);
 
+	// What the player reads for the ID (NameOf), in the language now read.
+	std::string Named(const std::string &id) const;
+
+	// The name in lower case with no accents, which a list is sorted by, kept until the language
+	// changes.
+	const std::string &SortKey(const std::string &id);
+
+	// A choice made from a list that is other in the screen than it was: let go for one present and
+	// made again in the next where the list has it still. RmlUi keeps an option's place in its list, so
+	// until then what stands there now would show as chosen.
+	void KeepChoices(const Screen &screen);
+
+	// The forms' fields emptied, and the documents told of it.
+	void Forget(std::initializer_list<std::string_view> fields);
+
 	// The helm's settings as they now are, shown, flown by and saved in the player's settings.
 	void KeepControls();
 
@@ -322,10 +338,18 @@ class ClientGame final : public Jettison::App::Game
 	HelmView m_helmView;
 	CabinScreens m_cabinScreens;
 
-	// What the forms' fields hold, as typed, by field, each bound as form_<field>: a document read
-	// again for another language shows them still. The company to deny is typed by venue, in its row.
+	// What the forms' fields hold, as typed or chosen, by field, each bound as form_<field>: a document
+	// read again for another language shows them still. The company to deny is chosen by venue, in its
+	// row.
 	std::map<std::string, std::string, std::less<>> m_form;
 	std::map<std::string, std::string> m_denyIds;
+
+	// The choices KeepChoices let go, by field, to be made again.
+	std::map<std::string, std::string, std::less<>> m_held;
+
+	// What each ID in a list sorts by, in the language it was worked out in.
+	std::map<std::string, std::string, std::less<>> m_sortKeys;
+	std::string m_sortLanguage;
 
 	// The freight form's field last refused for holding no whole number, by its text's key, until the
 	// next action; empty for none.

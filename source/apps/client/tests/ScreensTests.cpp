@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <format>
 #include <memory>
+#include <regex>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -17,6 +18,8 @@
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementDocument.h>
+#include <RmlUi/Core/ElementText.h>
+#include <RmlUi/Core/Elements/ElementFormControlSelect.h>
 #include <RmlUi/Core/Input.h>
 
 #include <jettison/app/Fonts.h>
@@ -43,6 +46,7 @@
 #include <manifest/world/State.h>
 
 #include "ClientGame.h"
+#include "Names.h"
 
 using Manifest::Client::ClientGame;
 using Manifest::Client::ServerPicker;
@@ -83,6 +87,54 @@ void Type(Jettison::Ui::UiSystem &ui, const std::string &field, const std::strin
 }
 
 
+// The list's choice of that value taken, as a press on it does.
+void Choose(Jettison::Ui::UiSystem &ui, const std::string &list, const std::string &value)
+{
+	auto *pList = rmlui_dynamic_cast<Rml::ElementFormControlSelect *>(
+	    ui.Context().GetRootElement()->GetElementById(list));
+	REQUIRE(pList != nullptr);
+	bool offered = false;
+	for (int at = 0; at < pList->GetNumOptions(); ++at)
+		offered = offered || pList->GetOption(at)->GetAttribute<Rml::String>("value", "") == value;
+	CAPTURE(value);
+	REQUIRE(offered);
+	pList->SetValue(value);
+	ui.Update(0.0);
+}
+
+
+// Every text the documents hold, shown or not, the lists' choices among them.
+void Texts(Rml::Element &element, std::vector<std::string> &texts)
+{
+	if (const auto *pText = rmlui_dynamic_cast<const Rml::ElementText *>(&element))
+		texts.push_back(pText->GetText());
+	constexpr bool kWithParts = true;
+	for (int at = 0; at < element.GetNumChildren(kWithParts); ++at)
+		Texts(*element.GetChild(at), texts);
+}
+
+
+// No document reads an ID to the player (L65): a kind and what follows it with no space, as ItemSteel,
+// VenueFrontier1B and Company2 are.
+void CheckNamed(Jettison::Ui::UiSystem &ui)
+{
+	static const std::regex kId{
+	    R"(\b(Item|Hull|Region|Venue|Planet|Star|System|Gate|Moongate|Organisation|Civilisation)"
+	    R"(|Skill|Facility|Project|Recipe|Offer|Grant|Tank|Drive|Category|Age|Principal|Company)"
+	    R"(|Ship|Order|Bid|Tender|Freight|Warrant|Forward|Loan|Auction|Colony|Extraction)"
+	    R"(|Expedition|Concession)[A-Z0-9])"};
+	std::vector<std::string> texts;
+	Texts(*ui.Context().GetRootElement(), texts);
+	CHECK(texts.size() > 100);
+	CAPTURE(ui.Strings().Language());
+	for (const std::string &text : texts)
+	{
+		CAPTURE(text);
+		CHECK_FALSE(std::regex_search(text, kId));
+	}
+}
+
+
 std::string Shown(Jettison::Ui::UiSystem &ui, const std::string &field)
 {
 	const Rml::Element *pField = ui.Context().GetRootElement()->GetElementById(field);
@@ -90,6 +142,73 @@ std::string Shown(Jettison::Ui::UiSystem &ui, const std::string &field)
 	return pField->GetAttribute<Rml::String>("value", "");
 }
 } // namespace
+
+
+// Every screen over the scenario the client plays by default, in every language: the market's tabs, the
+// lists by name, and the lists chosen from. The Japanese a font lacks would count as a problem.
+TEST_CASE("No screen of the stargates world shows an ID, in any language, and its lists go by name")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "stargates"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	const auto redraw = [&]
+	{
+		session->World().Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	redraw();
+	REQUIRE(game.Press("provision"));
+	redraw();
+	for (const std::string_view language : {"en", "fr", "de", "ja"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		for (const std::string_view screen :
+		     {ClientGame::kCompany, ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService,
+		      ClientGame::kAutopilot, ClientGame::kRegions, ClientGame::kStations, ClientGame::kPorts,
+		      ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kFreight,
+		      ClientGame::kTrees})
+		{
+			CAPTURE(screen);
+			game.Show(screen);
+			redraw();
+			redraw();
+			CheckNamed(ui);
+		}
+		REQUIRE(game.Press("trees-close"));
+		const Manifest::Client::Screen &view = game.Model()->View();
+		const auto key = [&ui](const Manifest::Client::GoodRow &good)
+		{ return Manifest::Client::SortKeyOf(Manifest::Client::NameOf(ui.Strings(), good.itemId)); };
+		REQUIRE(view.goods.size() > 1);
+		CHECK(std::ranges::is_sorted(view.goods, {}, key));
+	}
+	CHECK(ui.Problems() == 0);
+
+	// A system to found a gate in chosen, its jump points are the next list's; another chosen, they are
+	// that one's, and none of the first's is kept.
+	ui.SetLanguage("en");
+	game.Show(ClientGame::kExpeditions);
+	redraw();
+	const std::vector<Manifest::Client::SystemRow> systems = game.Model()->View().systems;
+	const auto &first = systems.at(0);
+	REQUIRE_FALSE(first.jumpPoints.empty());
+	Choose(ui, "target-system", first.systemId);
+	redraw();
+	Choose(ui, "target-jump-point", first.jumpPoints.front());
+	CHECK(Shown(ui, "target-jump-point") == first.jumpPoints.front());
+	REQUIRE(systems.size() > 1);
+	Choose(ui, "target-system", systems.at(1).systemId);
+	redraw();
+	CHECK(Shown(ui, "target-jump-point").empty());
+	CHECK(ui.Problems() == 0);
+}
 
 
 // The screens check: every document loads and is laid out with nothing RmlUi or the string table
@@ -232,7 +351,7 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 				if (named.id == region.governorId)
 					organisation.principalId = game.Model()->View().principal;
 	redraw();
-	CHECK(ui.ElementText(regions, "region-0") == "RegionPhestosVale");
+	CHECK(ui.ElementText(regions, "region-0") == "Vale, Phestos");
 	CHECK(game.Model()->View().regions.at(0).corruption == "Low");
 	// The element's markup, its other four bands hidden.
 	CHECK(ui.ElementText(regions, "corruption-0").find("'Low'\">Low</span>") != std::string::npos);
@@ -298,7 +417,7 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 
 	game.Show(ClientGame::kMarket);
 	ui.Update(0.0);
-	CHECK(ui.ElementText(game.Document(ClientGame::kMarket), "venue") == "VenueKaupangr");
+	CHECK(ui.ElementText(game.Document(ClientGame::kMarket), "venue") == "Kaupangr");
 	CHECK_FALSE(ui.ElementText(game.Document(ClientGame::kMarket), "ask-0").empty());
 
 	// Its tenders come once the model hears the market is shown: none as the world starts.
@@ -326,11 +445,11 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	const Jettison::Ui::DocumentHandle travel = game.Document(ClientGame::kTravel);
 	const std::vector<Manifest::Client::RouteGroup> &routes = game.Model()->View().routes;
 	REQUIRE(routes.size() == 2);
-	CHECK(routes[0].planet == "Phestos");
+	CHECK(routes[0].planet == "PlanetPhestos");
 	CHECK(routes[0].reach == "Planet");
 	CHECK(routes[0].venues.size() == 5);
-	CHECK(routes[1].planet == "Briseis");
-	CHECK(routes[1].system == "Alba");
+	CHECK(routes[1].planet == "PlanetBriseis");
+	CHECK(routes[1].system == "SystemAlba");
 	CHECK(routes[1].reach == "System");
 	CHECK(routes[1].venues.size() == 6);
 
@@ -375,6 +494,7 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 			CAPTURE(screen);
 			game.Show(screen);
 			ui.Update(0.0);
+			CheckNamed(ui);
 			CHECK(ui.IsShown(game.Document(screen)));
 		}
 		CHECK(ui.Problems() == 0);
@@ -526,6 +646,7 @@ TEST_CASE("The owners' screens set a venue's fees, a gate's fare, a wage tax and
 			CAPTURE(screen);
 			game.Show(screen);
 			ui.Update(0.0);
+			CheckNamed(ui);
 			CHECK(ui.IsShown(game.Document(screen)));
 		}
 		CHECK(ui.Problems() == 0);
@@ -569,11 +690,11 @@ TEST_CASE("The frontier, expeditions, tender, public-port and tank screens act a
 	game.Show(ClientGame::kFrontier);
 	redraw();
 	const Jettison::Ui::DocumentHandle frontier = game.Document(ClientGame::kFrontier);
-	CHECK(ui.ElementText(frontier, "deposit-1") == "RegionGlaukosSouth");
+	CHECK(ui.ElementText(frontier, "deposit-1") == "South Glaukos");
 	CHECK(ui.ElementText(frontier, "world-1").find("Developed") != std::string::npos);
 	CHECK(ui.ElementText(frontier, "reserves-1") == "480");
 	CHECK(ui.ElementText(frontier, "concession-1").find("72 hours") != std::string::npos);
-	CHECK(ui.ElementText(frontier, "haul-venue-0") == "VenueJorvik");
+	CHECK(ui.ElementText(frontier, "haul-venue-0") == "Jorvik");
 	REQUIRE(game.Press("extract-0"));
 	redraw();
 	CHECK(game.Model()->LastResult() == Manifest::Command::Result::Closed);
@@ -674,6 +795,7 @@ TEST_CASE("The frontier, expeditions, tender, public-port and tank screens act a
 			CAPTURE(screen);
 			game.Show(screen);
 			ui.Update(0.0);
+			CheckNamed(ui);
 			CHECK(ui.IsShown(game.Document(screen)));
 		}
 		CHECK(ui.Problems() == 0);
@@ -724,7 +846,7 @@ TEST_CASE("The freight screen shows the contracts, bids on one, collects it, and
 	redraw();
 	const Jettison::Ui::DocumentHandle freight = game.Document(ClientGame::kFreight);
 	CHECK(ui.IsShown(freight));
-	CHECK(ui.ElementText(freight, "freight-0") == "ItemFurs");
+	CHECK(ui.ElementText(freight, "freight-0") == "Furs");
 	CHECK(ui.ElementText(freight, "freight-state-0").find("Open for bids") != std::string::npos);
 	CHECK(ui.ElementText(freight, "freight-fee-0").find("3,000") != std::string::npos);
 	CHECK(ui.ElementText(freight, "freight-bid-fee-0") == "3,000");
@@ -750,9 +872,17 @@ TEST_CASE("The freight screen shows the contracts, bids on one, collects it, and
 	CHECK(ui.ElementText(freight, "status") == "Totes: give a whole number, in digits alone.");
 	REQUIRE(game.Model()->Buy("ItemFurs").status == Manifest::Command::Receipt::Status::Queued);
 	redraw();
+	Choose(ui, "freight-item", "ItemFurs");
+	Choose(ui, "freight-destination", "VenueBreidablik");
+	ui.SetLanguage("de");
+	redraw();
+	redraw();
+	CHECK(Shown(ui, "freight-item") == "ItemFurs");
+	CHECK(Shown(ui, "freight-destination") == "VenueBreidablik");
+	ui.SetLanguage("en");
+	redraw();
 	for (const auto &[field, typed] :
-	     {std::pair{"freight-item", "ItemFurs"}, std::pair{"freight-destination", "VenueBreidablik"},
-	      std::pair{"freight-totes", "1"}, std::pair{"freight-fee", "3,000"},
+	     {std::pair{"freight-totes", "1"}, std::pair{"freight-fee", "3,000"},
 	      std::pair{"freight-bid-days", "1"}, std::pair{"freight-delivery-days", "30"}})
 		Type(ui, field, typed);
 	REQUIRE(game.Press("post-freight"));
@@ -767,7 +897,7 @@ TEST_CASE("The freight screen shows the contracts, bids on one, collects it, and
 	CHECK(ui.ElementText(freight, "status") == "Done.");
 	REQUIRE(game.Model()->View().freight.size() == 2);
 	CHECK(game.Model()->View().freight.at(1).mostFee == 3'000);
-	CHECK(ui.ElementText(freight, "freight-1") == "ItemFurs");
+	CHECK(ui.ElementText(freight, "freight-1") == "Furs");
 	REQUIRE(game.Press("freight-cancel-1"));
 	redraw();
 	CHECK(ui.ElementText(freight, "freight-state-1").find("Cancelled") != std::string::npos);
@@ -796,6 +926,7 @@ TEST_CASE("The freight screen shows the contracts, bids on one, collects it, and
 			CAPTURE(screen);
 			game.Show(screen);
 			ui.Update(0.0);
+			CheckNamed(ui);
 			CHECK(ui.IsShown(game.Document(screen)));
 		}
 		CHECK(ui.Problems() == 0);
@@ -850,7 +981,7 @@ TEST_CASE("The market screen offers the other venues' reports and buys one at it
 	const auto position = static_cast<std::size_t>(at - reports.begin());
 	const std::string index = std::to_string(position);
 	CHECK(ui.ElementText(market, "report-price").find("500 credits") != std::string::npos);
-	CHECK(ui.ElementText(market, "report-" + index) == "VenueBreidablik");
+	CHECK(ui.ElementText(market, "report-" + index) == "Breidablik");
 	CHECK(ui.ElementText(market, "report-age-" + index).find("minutes ago") != std::string::npos);
 	CHECK_FALSE(reports[position].bought);
 
@@ -862,11 +993,15 @@ TEST_CASE("The market screen offers the other venues' reports and buys one at it
 	CHECK(game.Model()->View().credits == credits - 500);
 	CHECK(reports[position].bought);
 	CHECK(ui.ElementText(market, "report-bought-" + index) == "Bought.");
-	CHECK(ui.ElementText(market, "read") == "VenueBreidablik");
-	CHECK(ui.ElementText(market, "read-good-0") == game.Model()->View().readGoods.front().itemId);
+	CHECK(ui.ElementText(market, "read") == "Breidablik");
+	CHECK(
+	    ui.ElementText(market, "read-good-0") ==
+	    Manifest::Client::NameOf(ui.Strings(), game.Model()->View().readGoods.front().itemId));
 	REQUIRE(game.Press("read-report-0"));
 	redraw();
-	CHECK(ui.ElementText(market, "read") == reports.front().venueId);
+	CHECK(
+	    ui.ElementText(market, "read") ==
+	    Manifest::Client::NameOf(ui.Strings(), reports.front().venueId));
 	CHECK(ui.Problems() == 0);
 
 	for (const auto &[language, bought] :
@@ -878,6 +1013,7 @@ TEST_CASE("The market screen offers the other venues' reports and buys one at it
 		ui.SetLanguage(language);
 		game.Show(ClientGame::kMarket);
 		ui.Update(0.0);
+		CheckNamed(ui);
 		CHECK(ui.IsShown(market));
 		CHECK(ui.ElementText(market, "report-bought-" + index).find(bought) != std::string::npos);
 		CHECK(ui.Problems() == 0);
@@ -933,7 +1069,7 @@ TEST_CASE("The market screen buys a receipt another player offers there, and col
 	REQUIRE(game.Press("tab-receipts"));
 	redraw();
 	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
-	CHECK(ui.ElementText(market, "receipt-0") == "ItemFurs");
+	CHECK(ui.ElementText(market, "receipt-0") == "Furs");
 	CHECK(ui.ElementText(market, "receipt-price-0").find("credits") != std::string::npos);
 	CHECK(ui.Problems() == 0);
 	const auto &view = game.Model()->View();
@@ -969,6 +1105,7 @@ TEST_CASE("The market screen buys a receipt another player offers there, and col
 		ui.SetLanguage(language);
 		game.Show(ClientGame::kMarket);
 		ui.Update(0.0);
+		CheckNamed(ui);
 		CHECK(ui.ElementText(market, "receipt-price-0").find(credit) != std::string::npos);
 		CHECK(ui.Problems() == 0);
 	}
@@ -1059,6 +1196,7 @@ TEST_CASE("The market screen offers, accepts and delivers forward contracts")
 		ui.SetLanguage(language);
 		game.Show(ClientGame::kMarket);
 		ui.Update(0.0);
+		CheckNamed(ui);
 		CHECK(ui.ElementText(market, "forward-price-0").find(credit) != std::string::npos);
 		CHECK(ui.Problems() == 0);
 	}
@@ -1171,6 +1309,7 @@ TEST_CASE("The market screen borrows against a receipt and lends to another play
 		ui.SetLanguage(language);
 		game.Show(ClientGame::kMarket);
 		ui.Update(0.0);
+		CheckNamed(ui);
 		CHECK(ui.ElementText(market, "loan-terms-0").find(credit) != std::string::npos);
 		CHECK(ui.Problems() == 0);
 	}
@@ -1261,6 +1400,7 @@ TEST_CASE("The regions screen offers a region credit and shows what it owes and 
 		ui.SetLanguage(language);
 		game.Show(ClientGame::kRegions);
 		ui.Update(0.0);
+		CheckNamed(ui);
 		CHECK(ui.ElementText(regions, "credit-terms-0-0").find(terms) != std::string::npos);
 		CHECK(ui.Problems() == 0);
 	}
@@ -1353,6 +1493,7 @@ TEST_CASE("The market screen bids for goods seized from another player")
 		ui.SetLanguage(language);
 		game.Show(ClientGame::kMarket);
 		ui.Update(0.0);
+		CheckNamed(ui);
 		CHECK(ui.ElementText(market, "auction-end-0").find(day) != std::string::npos);
 		CHECK(ui.Problems() == 0);
 	}
@@ -1582,6 +1723,7 @@ TEST_CASE("The client's texts name the inputs their controls are on, remapped or
 		        body));
 		REQUIRE(pDocument != nullptr);
 		ui.Update(0.0);
+		CheckNamed(ui);
 		pDocument->Close();
 		CHECK(ui.Problems() == 0);
 	}
@@ -1660,6 +1802,7 @@ TEST_CASE("The helm's panel shows the ship's speed and berth while the player ho
 		CAPTURE(language);
 		ui.SetLanguage(language);
 		ui.Update(0.0);
+		CheckNamed(ui);
 		CHECK(ui.Problems() == 0);
 	}
 	ui.SetLanguage("en");
@@ -1696,6 +1839,7 @@ TEST_CASE("The helm's panel shows the ship's speed and berth while the player ho
 		CAPTURE(language);
 		ui.SetLanguage(language);
 		ui.Update(0.0);
+		CheckNamed(ui);
 		for (const std::string_view id :
 		     {"helm-contact", "helm-repairs", "helm-owed", "travel-contact", "travel-repairs",
 		      "travel-owed", "travel-air"})
@@ -1861,6 +2005,7 @@ TEST_CASE("The HUD has the helm's readings over the view, apart in every languag
 			CAPTURE(language);
 			ui.SetLanguage(language);
 			ui.Update(0.0);
+			CheckNamed(ui);
 			std::array<Edges, kGroups.size()> boxes{};
 			std::ranges::transform(kGroups, boxes.begin(), edges);
 			for (std::size_t one = 0; one < kGroups.size(); ++one)
@@ -1928,6 +2073,7 @@ TEST_CASE("The server picker lists the servers saved, says why it refuses, and g
 		CAPTURE(language);
 		ui.SetLanguage(language);
 		ui.Update(0.0);
+		CheckNamed(ui);
 		CHECK(ui.Problems() == 0);
 	}
 	ui.SetLanguage("en");
@@ -1988,7 +2134,17 @@ TEST_CASE("A form shows what it sends after the language changes, and each venue
 	REQUIRE(game.Model()->View().provisioned);
 	CHECK(game.Model()->View().ships.front().displayName == "Wren");
 
-	// Two private ports run by a government of the player's (fixture bootstrap), a company typed at
+	// Two other companies to deny.
+	for (const char *pName : {"Bea", "Cai"})
+	{
+		Manifest::Client::ClientModel other{session->World(), Manifest::Host::HostedServices(*session)};
+		REQUIRE(
+		    other.Provision(pName, std::string{pName} + " Co", "Lark").status ==
+		    Manifest::Command::Receipt::Status::Queued);
+		redraw();
+	}
+
+	// Two private ports run by a government of the player's (fixture bootstrap), a company chosen at
 	// each before either is denied.
 	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
 	entt::registry &registry = session->World().Registry();
@@ -2009,18 +2165,20 @@ TEST_CASE("A form shows what it sends after the language changes, and each venue
 	ui.Update(0.0);
 	const auto &venues = game.Model()->View().venues;
 	REQUIRE(venues.size() == 2);
-	Type(ui, "deny-id-0", "Company8");
-	Type(ui, "deny-id-1", "Company9");
+	const std::vector<std::string> companies = game.Model()->View().companies;
+	REQUIRE(companies.size() == 2);
+	Choose(ui, "deny-id-0", companies.at(0));
+	Choose(ui, "deny-id-1", companies.at(1));
 	ui.SetLanguage("en");
 	game.Present();
 	ui.Update(0.0);
-	CHECK(Shown(ui, "deny-id-0") == "Company8");
-	CHECK(Shown(ui, "deny-id-1") == "Company9");
+	CHECK(Shown(ui, "deny-id-0") == companies.at(0));
+	CHECK(Shown(ui, "deny-id-1") == companies.at(1));
 	REQUIRE(game.Press("deny-0"));
 	REQUIRE(game.Press("deny-1"));
 	game.Model()->Refresh();
-	CHECK(venues.at(0).denied == std::vector<std::string>{"Company8"});
-	CHECK(venues.at(1).denied == std::vector<std::string>{"Company9"});
+	CHECK(venues.at(0).denied == std::vector<std::string>{companies.at(0)});
+	CHECK(venues.at(1).denied == std::vector<std::string>{companies.at(1)});
 	CHECK(ui.Problems() == 0);
 }
 
@@ -2311,6 +2469,7 @@ TEST_CASE("The skill trees open and close by their key over the screens, and fit
 			game.Model()->Refresh();
 			game.Present();
 			ui.Update(0.0);
+			CheckNamed(ui);
 		}
 		CHECK(ui.Problems() == 0);
 	}
@@ -2476,6 +2635,7 @@ TEST_CASE("The regions' trees queue and cancel for a governor, and keep another'
 			game.Model()->Refresh();
 			game.Present();
 			ui.Update(0.0);
+			CheckNamed(ui);
 		}
 		CHECK(ui.Problems() == 0);
 	}

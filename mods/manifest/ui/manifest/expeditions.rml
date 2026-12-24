@@ -39,9 +39,9 @@
 				<td></td>
 			</tr>
 			<tr data-for="expedition, i : screen.expeditions">
-				<td data-attr-id="'expedition-' + i">{{expedition.sponsorId}}</td>
-				<td>{{expedition.venueId}}, {{expedition.jumpPoint}}</td>
-				<td>{{expedition.targetSystemId}}, {{expedition.targetJumpPoint}}</td>
+				<td data-attr-id="'expedition-' + i">{{expedition.sponsorId | name}}</td>
+				<td>{{expedition.venueId | name}}, {{expedition.jumpPoint | name}}</td>
+				<td>{{expedition.targetSystemId | name}}, {{expedition.targetJumpPoint | name}}</td>
 				<td data-attr-id="'expedition-state-' + i">
 					<span data-if="expedition.phase == 'Preparing'">[[manifest.expeditions.preparing]]</span><span data-if="expedition.phase == 'Building'">[[manifest.expeditions.building]]</span><span data-if="expedition.phase == 'Cancelled'">[[manifest.expeditions.cancelled]]</span><span data-if="expedition.phase == 'InFlight'">[[manifest.expeditions.inFlight]]</span><span data-if="expedition.phase == 'Commissioning'">[[manifest.expeditions.commissioning]]</span><span data-if="expedition.phase == 'Blocked'">[[manifest.expeditions.blocked]]</span><span data-if="expedition.phase == 'Open'">[[manifest.expeditions.open]]</span>
 					<span data-if="expedition.deadlineDay != 0">, [[manifest.expeditions.pausesOn]] {{expedition.deadlineDay}}</span><span data-if="expedition.readyDay != 0">, [[manifest.expeditions.readyBy]] {{expedition.readyDay}}</span>
@@ -57,20 +57,20 @@
 		<h2>[[manifest.expeditions.fund]]</h2>
 		<p id="not-docked" data-if="screen.jumpPoints.size == 0">[[manifest.expeditions.notDocked]]</p>
 		<div data-if="screen.jumpPoints.size > 0">
-			<p>[[manifest.expeditions.jumpPoints]] <span data-for="point, i : screen.jumpPoints" data-attr-id="'point-' + i">{{point}} </span></p>
+			<p>[[manifest.expeditions.jumpPoints]] <span data-for="point, i : screen.jumpPoints" data-attr-id="'point-' + i"><span data-if="i > 0">, </span>{{point | name}}</span></p>
 			<p>[[manifest.expeditions.systems]]</p>
 			<table>
 				<tr data-for="system, i : screen.systems">
-					<td data-attr-id="'system-' + i">{{system.systemId}}</td>
+					<td data-attr-id="'system-' + i">{{system.systemId | name}}</td>
 					<td class="number">{{system.lightYears | decimal(1)}} [[manifest.expeditions.lightYears]]</td>
 				</tr>
 			</table>
 			<p>[[manifest.expeditions.jumpPoint]]</p>
-			<input id="jump-point" type="text" data-attr-value="form_jumpPoint" data-event-change="type('jumpPoint', ev.value)"/>
+			<select id="jump-point" data-attr-value="form_jumpPoint" data-event-change="type('jumpPoint', ev.value)"><option value="">[[manifest.choose]]</option><option data-for="point : screen.jumpPoints" data-value="point">{{point | name}}</option></select>
 			<p>[[manifest.expeditions.targetSystem]]</p>
-			<input id="target-system" type="text" data-attr-value="form_targetSystem" data-event-change="type('targetSystem', ev.value)"/>
+			<select id="target-system" data-attr-value="form_targetSystem" data-event-change="type('targetSystem', ev.value)"><option value="">[[manifest.choose]]</option><option data-for="system : screen.systems" data-value="system.systemId">{{system.systemId | name}}</option></select>
 			<p>[[manifest.expeditions.targetJumpPoint]]</p>
-			<input id="target-jump-point" type="text" data-attr-value="form_targetJumpPoint" data-event-change="type('targetJumpPoint', ev.value)"/>
+			<select id="target-jump-point" data-attr-value="form_targetJumpPoint" data-event-change="type('targetJumpPoint', ev.value)"><option value="">[[manifest.expeditions.ownSite]]</option><option data-for="point : screen.targetJumpPoints" data-value="point">{{point | name}}</option></select>
 			<p><button id="fund" data-event-click="fundExpedition()">[[manifest.expeditions.fundButton]]</button></p>
 		</div>
 		<p id="clock">[[manifest.clock.dayAndTime]]</p>

@@ -38,8 +38,8 @@
 				<td></td>
 			</tr>
 			<tr data-for="site, i : screen.sites">
-				<td data-attr-id="'site-' + i">{{site.venueId}}</td>
-				<td>{{site.regionId}}</td>
+				<td data-attr-id="'site-' + i">{{site.venueId | name}}</td>
+				<td>{{site.regionId | name}}</td>
 				<td data-attr-id="'site-state-' + i"><span data-if="site.companyId == '' && !site.publicPort">[[manifest.ports.open]]</span><span data-if="site.publicPort">[[manifest.ports.publicPort]]. </span><span data-if="site.publicPort && site.bidHours > 0">[[manifest.ports.tendered]]</span><span data-if="site.publicPort && site.bidHours == 0 && site.operatorId != ''">[[manifest.ports.runBy]]</span><span data-if="site.publicPort && site.bidHours == 0 && site.operatorId == ''">[[manifest.ports.runByRegion]]</span><span data-if="site.phase == 'Gathering'">[[manifest.ports.gathering]]</span><span data-if="site.phase == 'Working'">[[manifest.ports.working]]</span><span data-if="site.phase == 'Built'">[[manifest.ports.built]]</span></td>
 				<td><span data-if="site.phase == 'Gathering'" data-attr-id="'site-goods-' + i">{{site.delivered | thousands}} / {{site.needed | thousands}}</span></td>
 				<td><span data-if="site.companyId != '' && site.phase != 'Built'" data-attr-id="'site-deadline-' + i">{{site.deadlineDay}}</span></td>

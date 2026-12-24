@@ -49,6 +49,7 @@ Snapshot Observe(
 	for (const auto &[entity, identity, company] :
 	     registry.view<const World::Identity, const World::Company>().each())
 	{
+		snapshot.names.push_back({identity.id, company.displayName});
 		if (actor.kind != Command::ActorKind::Administrator && company.principalId != actor.id)
 			continue;
 		const entt::entity account = identities.Require(World::Kind::CompanyAccount, identity.id);
@@ -338,6 +339,23 @@ Snapshot Observe(
 	for (RegionView &region : snapshot.regions)
 		std::ranges::sort(
 		    region.queue, {}, [](const ProjectView &view) { return view.project.queued; });
+
+	for (const auto &[entity, identity, organisation] :
+	     registry.view<const World::Identity, const World::Organisation>().each())
+		if (!organisation.principalId.empty())
+			snapshot.names.push_back({identity.id, organisation.displayName});
+	const auto nameShip = [&](const std::string &shipId)
+	{
+		if (const entt::entity ship = identities.Find(World::Kind::Ship, shipId); ship != entt::null)
+			snapshot.names.push_back({shipId, registry.get<const World::Ship>(ship).displayName});
+	};
+	for (const FreightView &view : snapshot.freight)
+		nameShip(view.freight.shipId);
+	for (const BookingView &view : snapshot.bookings)
+		nameShip(view.shipId);
+	std::ranges::sort(snapshot.names, {}, &NameView::id);
+	const auto repeated = std::ranges::unique(snapshot.names);
+	snapshot.names.erase(repeated.begin(), repeated.end());
 	return snapshot;
 }
 

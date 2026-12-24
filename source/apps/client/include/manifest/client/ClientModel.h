@@ -319,7 +319,7 @@ struct CreditRow
 struct RegionRow
 {
 	std::string regionId;
-	std::string governorName;
+	std::string governorId;
 	std::int64_t health{0};
 	std::int64_t happiness{0};
 
@@ -577,6 +577,9 @@ struct SystemRow
 	std::string systemId;
 	double lightYears{0.0};
 
+	// Its jump points, which a pair's far gate may stand at.
+	std::vector<std::string> jumpPoints{};
+
 	bool operator==(const SystemRow &) const = default;
 };
 
@@ -731,6 +734,12 @@ struct Screen
 	std::int64_t creditGraceDays{0};
 	std::vector<std::string> jumpPoints;
 	std::vector<SystemRow> systems;
+
+	// The jump points of the system the funding form has chosen, which ClientGame fills in.
+	std::vector<std::string> targetJumpPoints;
+
+	// Every other company, which a venue's owner may deny a booking.
+	std::vector<std::string> companies;
 
 	// The company's loose goods (L07), and the venues' open bookings it operates are in their rows.
 	std::vector<LooseRow> loose;
@@ -932,6 +941,19 @@ class ClientModel
 	{
 		return m_snapshot;
 	}
+
+	// How the lists that hold content by ID are ordered: by what the player reads for each ID (L65), as
+	// this gives it. In ID order with none.
+	using SortKey = std::function<const std::string &(const std::string &id)>;
+
+	void SortBy(SortKey sortKey)
+	{
+		m_sortKey = std::move(sortKey);
+	}
+
+	// What the company, ship or organisation was named by its player, as the snapshot has it; empty for
+	// an ID it has no name of.
+	std::string_view GivenName(std::string_view id) const;
 
 	const Screen &View() const
 	{
@@ -1347,6 +1369,9 @@ class ClientModel
 
 	void MakeScreen();
 
+	// The screen's lists in the order of m_sortKey, the regions the player governs first still.
+	void SortLists();
+
 	// The screen's rows of what the player owns, of the port sites and of the private destinations'
 	// quotes, a step lasting the seconds given.
 	void MakeOwned(double step);
@@ -1468,6 +1493,7 @@ class ClientModel
 	TreeScreen m_trees;
 	Query::TripQuotes m_quotes;
 	Query::Snapshot m_snapshot;
+	SortKey m_sortKey;
 	Screen m_screen;
 
 	// The requests of the last press whose answers are still to come, the first it was refused with,

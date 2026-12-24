@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <exception>
+#include <functional>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -15,6 +16,7 @@
 #include <glm/geometric.hpp>
 
 #include <jettison/core/Log.h>
+#include <jettison/core/Sorted.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/Controller.h>
@@ -467,7 +469,7 @@ void RegisterTypes()
 		    .Field<&CreditRow::defaulted>("defaulted", kSaved);
 		RegisterType<RegionRow>("Manifest.Client.RegionRow")
 		    .Field<&RegionRow::regionId>("regionId", kSaved)
-		    .Field<&RegionRow::governorName>("governorName", kSaved)
+		    .Field<&RegionRow::governorId>("governorId", kSaved)
 		    .Field<&RegionRow::health>("health", kSaved)
 		    .Field<&RegionRow::happiness>("happiness", kSaved)
 		    .Field<&RegionRow::powered>("powered", kSaved)
@@ -595,7 +597,8 @@ void RegisterTypes()
 		    .Field<&ExpeditionRow::readyDay>("readyDay", kSaved);
 		RegisterType<SystemRow>("Manifest.Client.SystemRow")
 		    .Field<&SystemRow::systemId>("systemId", kSaved)
-		    .Field<&SystemRow::lightYears>("lightYears", kSaved);
+		    .Field<&SystemRow::lightYears>("lightYears", kSaved)
+		    .Field<&SystemRow::jumpPoints>("jumpPoints", kSaved);
 		RegisterType<LooseRow>("Manifest.Client.LooseRow")
 		    .Field<&LooseRow::venueId>("venueId", kSaved)
 		    .Field<&LooseRow::itemId>("itemId", kSaved)
@@ -769,6 +772,8 @@ void RegisterTypes()
 		    .Field<&Screen::creditGraceDays>("creditGraceDays", kSaved)
 		    .Field<&Screen::jumpPoints>("jumpPoints", kSaved)
 		    .Field<&Screen::systems>("systems", kSaved)
+		    .Field<&Screen::targetJumpPoints>("targetJumpPoints", kSaved)
+		    .Field<&Screen::companies>("companies", kSaved)
 		    .Field<&Screen::loose>("loose", kSaved)
 		    .Field<&Screen::regions>("regions", kSaved)
 		    .Field<&Screen::thrustPercent>("thrustPercent", kSaved)
@@ -1015,6 +1020,7 @@ void ClientModel::Refresh()
 		    {ActorKind::Principal, m_screen.principal}, burn);
 	}
 	MakeScreen();
+	SortLists();
 	MakeTrees();
 	MakeReadout();
 }
@@ -1286,6 +1292,7 @@ void ClientModel::MakeScreen()
 	screen.creditGraceDays = 0;
 	screen.jumpPoints.clear();
 	screen.systems.clear();
+	screen.companies.clear();
 	screen.loose.clear();
 	screen.regions.clear();
 
@@ -1298,6 +1305,9 @@ void ClientModel::MakeScreen()
 		return;
 
 	const Query::CompanyView &company = m_snapshot.companies.front();
+	for (const Query::NameView &named : m_snapshot.names)
+		if (named.id != company.companyId && World::IssuedNumber(World::Kind::Company, named.id))
+			screen.companies.push_back(named.id);
 	screen.companyId = company.companyId;
 	screen.companyName = company.displayName;
 	screen.credits = company.credits;
@@ -1333,7 +1343,7 @@ void ClientModel::MakeScreen()
 	{
 		RegionRow &row = screen.regions.emplace_back();
 		row.regionId = region.regionId;
-		row.governorName = region.governorName;
+		row.governorId = region.governorId;
 		row.health = std::llround(region.health);
 		row.happiness = std::llround(region.happiness);
 		if (region.grid)
@@ -1943,9 +1953,17 @@ void ClientModel::MakeFrontier(double step)
 	if (origin < 0)
 		return;
 	const auto &here = pContent->galaxy.systems[static_cast<std::size_t>(origin)];
-	for (const Space::Body &body : pContent->systems[static_cast<std::size_t>(origin)].bodies)
-		if (body.kind == Space::BodyKind::JumpPoint)
-			screen.jumpPoints.push_back(body.name);
+	const auto jumpPointsOf = [pContent](const std::string &systemId)
+	{
+		std::vector<std::string> points;
+		const auto system = std::ranges::find(pContent->systems, systemId, &Space::StarSystem::name);
+		if (system != pContent->systems.end())
+			for (const Space::Body &body : system->bodies)
+				if (body.kind == Space::BodyKind::JumpPoint)
+					points.push_back(body.name);
+		return points;
+	};
+	screen.jumpPoints = jumpPointsOf(here.name);
 	for (const Space::GalaxySystem &system : pContent->galaxy.systems)
 	{
 		const double lightYears = glm::distance(here.position, system.position);
@@ -1955,6 +1973,56 @@ void ClientModel::MakeFrontier(double step)
 	std::ranges::sort(screen.systems, {}, &SystemRow::lightYears);
 	if (screen.systems.size() > kMostSystems)
 		screen.systems.resize(kMostSystems);
+	for (SystemRow &system : screen.systems)
+		system.jumpPoints = jumpPointsOf(system.systemId);
+}
+
+
+std::string_view ClientModel::GivenName(std::string_view id) const
+{
+	const Query::NameView *pName =
+	    Jettison::Core::FindSorted(m_snapshot.names, id, &Query::NameView::id);
+	return pName != nullptr ? std::string_view{pName->displayName} : std::string_view{};
+}
+
+
+void ClientModel::SortLists()
+{
+	if (!m_sortKey)
+		return;
+
+	// Stable, so a list by venue and then item is sorted by item first.
+	const auto sort = [this](auto &rows, auto id)
+	{
+		std::ranges::stable_sort(
+		    rows, {}, [this, id](const auto &row) -> const std::string &
+		    { return m_sortKey(std::invoke(id, row)); });
+	};
+	Screen &screen = m_screen;
+	sort(screen.goods, &GoodRow::itemId);
+	sort(screen.readGoods, &GoodRow::itemId);
+	sort(screen.reports, &ReportRow::venueId);
+	sort(screen.holdings, &HoldingRow::itemId);
+	sort(screen.holdings, &HoldingRow::venueId);
+	sort(screen.loose, &LooseRow::itemId);
+	sort(screen.loose, &LooseRow::venueId);
+	sort(screen.regions, &RegionRow::regionId);
+	std::ranges::stable_partition(screen.regions, &RegionRow::governed);
+	sort(screen.venues, &VenueRow::venueId);
+	for (VenueRow &venue : screen.venues)
+		sort(venue.denied, std::identity{});
+	sort(screen.gates, &GateRow::gateId);
+	sort(screen.quotes, &QuoteRow::venueId);
+	sort(screen.sites, &SiteRow::venueId);
+	sort(screen.deposits, &DepositRow::regionId);
+	sort(screen.hauls, &HaulRow::venueId);
+	sort(screen.hauls, &HaulRow::regionId);
+	sort(screen.jumpPoints, std::identity{});
+	for (SystemRow &system : screen.systems)
+		sort(system.jumpPoints, std::identity{});
+	sort(screen.companies, std::identity{});
+	for (RouteGroup &group : screen.routes)
+		sort(group.venues, &RouteRow::venueId);
 }
 
 
@@ -1967,13 +2035,6 @@ void ClientModel::MakeRoutes()
 	const Content::ScenarioDefinition *pScenario =
 	    pContent != nullptr ? &Content::SelectedScenario(*pContent) : nullptr;
 	m_screen.raiders = pScenario != nullptr && pScenario->raids;
-	const auto nameOf = [](const auto *pPlaces, const std::string &id, auto idOf)
-	{
-		if (pPlaces != nullptr)
-			if (const auto place = std::ranges::find(*pPlaces, id, idOf); place != pPlaces->end())
-				return place->displayName;
-		return id;
-	};
 	const auto share = [](double needed, double most)
 	{ return most > 0.0 ? static_cast<std::int64_t>(std::ceil(needed / most * kFullPercent)) : 0; };
 
@@ -1995,12 +2056,8 @@ void ClientModel::MakeRoutes()
 		order = first ? at : std::min(order, at);
 		if (first)
 		{
-			group.system = nameOf(
-			    pScenario ? &pScenario->systems : nullptr, trip.systemId,
-			    &Content::SystemDefinition::systemId);
-			group.planet = nameOf(
-			    pScenario ? &pScenario->planets : nullptr, trip.planetId,
-			    &Content::PlanetDefinition::planetId);
+			group.system = trip.systemId;
+			group.planet = trip.planetId;
 			group.reach = Jettison::Reflect::EnumName(trip.reach);
 		}
 		group.jumps = std::get<std::uint32_t>(order);

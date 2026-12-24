@@ -47,7 +47,7 @@
 		<div data-if="screen.raiders" class="insurance">
 			<div data-for="ship : screen.ships">
 				<h2>[[manifest.travel.raiders]]</h2>
-				<p data-if="ship.raided.size > 0" id="raided" class="warning">[[manifest.travel.raided]]<span data-for="lot, i : ship.raided"><span data-if="i > 0">,</span> {{lot.totes}} [[manifest.totes]] {{lot.itemId}}</span></p>
+				<p data-if="ship.raided.size > 0" id="raided" class="warning">[[manifest.travel.raided]]<span data-for="lot, i : ship.raided"><span data-if="i > 0">,</span> {{lot.totes}} [[manifest.totes]] {{lot.itemId | name}}</span></p>
 				<p>[[manifest.travel.insuring]]</p>
 				<p>[[manifest.travel.insure]] <button id="insure-never" data-class-selected="ship.insure == 'Never'" data-event-click="insure('Never', ship.shipId)">[[manifest.travel.insureNever]]</button><button id="insure-once" data-class-selected="ship.insure == 'Once'" data-event-click="insure('Once', ship.shipId)">[[manifest.travel.insureOnce]]</button><button id="insure-always" data-class-selected="ship.insure == 'Always'" data-event-click="insure('Always', ship.shipId)">[[manifest.travel.insureAlways]]</button></p>
 				<p data-if="ship.claim > 0" id="claim">[[manifest.travel.claim]] <button id="claim-insurance" data-event-click="claimInsurance(ship.shipId)">[[manifest.travel.claimButton]]</button></p>
@@ -58,7 +58,7 @@
 		<div data-for="group, g : screen.routes">
 			<div class="routes" data-class-beyond="group.reach == 'Beyond'">
 				<h3 data-attr-id="'route-group-' + g">
-					<span data-if="group.planet != ''">{{group.planet}}</span><span data-if="group.planet == ''">[[manifest.travel.openSpace]]</span><span data-if="group.reach != 'Planet'">, {{group.system}}</span>
+					<span data-if="group.planet != ''">{{group.planet | name}}</span><span data-if="group.planet == ''">[[manifest.travel.openSpace]]</span><span data-if="group.reach != 'Planet'">, {{group.system | name}}</span>
 					<span class="muted note"><span data-if="group.reach == 'Planet'">[[manifest.travel.thisPlanet]]</span><span data-if="group.reach == 'System'">[[manifest.travel.offWorld]]</span><span data-if="group.reach == 'Beyond'">[[manifest.travel.anotherSystem]]</span><span data-if="group.jumps > 0">, [[manifest.travel.jumps]]</span></span>
 				</h3>
 				<table>
@@ -72,7 +72,7 @@
 						<td class="route"></td>
 					</tr>
 					<tr data-for="route, i : group.venues" data-class-faint="route.refusal != ''">
-						<td data-attr-id="'route-' + g + '-' + i">{{route.venueId}}</td>
+						<td data-attr-id="'route-' + g + '-' + i">{{route.venueId | name}}</td>
 						<td class="number"><span data-if="route.hours > 0 && route.hours < 48">[[manifest.travel.hours]]</span><span data-if="route.hours >= 48">[[manifest.travel.days]]</span></td>
 						<td class="number"><span data-if="route.hours > 0">{{route.charges | thousands}}</span></td>
 						<td class="number"><span data-if="route.fuelPercent > 0">{{route.fuelPercent}}%</span></td>
@@ -96,7 +96,7 @@
 				<td></td>
 			</tr>
 			<tr data-for="quote, i : screen.quotes">
-				<td data-attr-id="'quote-' + i">{{quote.venueId}}</td>
+				<td data-attr-id="'quote-' + i">{{quote.venueId | name}}</td>
 				<td data-attr-id="'standard-' + i">{{quote.standard | thousands}}</td>
 				<td data-attr-id="'priority-' + i">{{quote.priority | thousands}}</td>
 				<td class="actions">

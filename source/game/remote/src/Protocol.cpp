@@ -167,6 +167,9 @@ void RegisterTypes()
 		RegisterType<Query::Burn>("Manifest.Query.Burn")
 		    .Field<&Query::Burn::thrustBps>("thrustBps", kSaved)
 		    .Field<&Query::Burn::accelerationMilliG>("accelerationMilliG", kSaved);
+		RegisterType<Query::NameView>("Manifest.Query.NameView")
+		    .Field<&Query::NameView::id>("id", kSaved)
+		    .Field<&Query::NameView::displayName>("displayName", kSaved);
 		RegisterType<Query::Snapshot>("Manifest.Query.Snapshot")
 		    .Field<&Query::Snapshot::step>("step", kSaved)
 		    .Field<&Query::Snapshot::companies>("companies", kSaved)
@@ -189,7 +192,8 @@ void RegisterTypes()
 		    .Field<&Query::Snapshot::extractions>("extractions", kSaved)
 		    .Field<&Query::Snapshot::colonies>("colonies", kSaved)
 		    .Field<&Query::Snapshot::expeditions>("expeditions", kSaved)
-		    .Field<&Query::Snapshot::trips>("trips", kSaved);
+		    .Field<&Query::Snapshot::trips>("trips", kSaved)
+		    .Field<&Query::Snapshot::names>("names", kSaved);
 		RegisterEnum<Role>("Manifest.Remote.Role")
 		    .Value<Role::Player>("Player")
 		    .Value<Role::Moderator>("Moderator")

@@ -30,21 +30,21 @@
 		<table>
 			<tr data-for="ship, i : screen.ships">
 				<td data-attr-id="'ship-' + i">{{ship.displayName}}</td>
-				<td>{{ship.hullId}}</td>
+				<td>{{ship.hullId | name}}</td>
 				<td data-if="ship.dockedAt != ''">[[manifest.company.docked]]</td>
 				<td data-if="ship.dockedAt == ''">[[manifest.company.underWay]]</td>
 				<td class="number">{{ship.aboard}} / {{ship.hold}} [[manifest.totes]]</td>
 			</tr>
 		</table>
 		<div data-for="ship : screen.ships">
-			<p data-for="lot : ship.cargo">{{ship.displayName}}: {{lot.itemId}} {{lot.totes}} [[manifest.totes]]</p>
+			<p data-for="lot : ship.cargo">{{ship.displayName}}: {{lot.itemId | name}} {{lot.totes}} [[manifest.totes]]</p>
 		</div>
 		<h2>[[manifest.company.holdings]]</h2>
 		<p data-if="screen.holdings.size == 0">[[manifest.company.noHoldings]]</p>
 		<table data-if="screen.holdings.size > 0">
 			<tr data-for="holding : screen.holdings">
-				<td>{{holding.venueId}}</td>
-				<td>{{holding.itemId}}</td>
+				<td>{{holding.venueId | name}}</td>
+				<td>{{holding.itemId | name}}</td>
 				<td class="number">{{holding.available}} [[manifest.totes]]</td>
 				<td class="number" data-if="holding.reserved > 0">{{holding.reserved}} [[manifest.company.reserved]]</td>
 			</tr>
@@ -53,12 +53,11 @@
 		<p data-if="screen.orders.size == 0">[[manifest.company.noOrders]]</p>
 		<table data-if="screen.orders.size > 0">
 			<tr data-for="order, i : screen.orders">
-				<td>{{order.orderId}}</td>
 				<td data-if="order.side == 'Buy'">[[manifest.market.buy]]</td>
 				<td data-if="order.side == 'Sell' && !order.consigned">[[manifest.market.sell]]</td>
 				<td data-if="order.consigned" data-attr-id="'consigned-' + i">[[manifest.market.consigned]]</td>
-				<td>{{order.itemId}}</td>
-				<td>{{order.venueId}}</td>
+				<td>{{order.itemId | name}}</td>
+				<td>{{order.venueId | name}}</td>
 				<td class="number">{{order.remaining}} / {{order.totes}}</td>
 				<td class="number">{{order.price | decimal(2)}}</td>
 				<td><button data-attr-id="'cancel-' + i" data-event-click="cancel(order.orderId)">[[manifest.company.cancel]]</button></td>

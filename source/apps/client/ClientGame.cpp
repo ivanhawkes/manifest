@@ -1,9 +1,11 @@
 #include "ClientGame.h"
+#include "Names.h"
 #include "src/ClientLog.h"
 
 #include <RmlUi/Core/Variant.h>
 
 #include <RmlUi/Core/Context.h>
+#include <RmlUi/Core/DataModelHandle.h>
 #include <RmlUi/Core/ElementDocument.h>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -17,6 +19,7 @@
 #include <exception>
 #include <format>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -147,6 +150,9 @@ constexpr const char *kServersWorld =
 
 // The frames the render test lets pass after an answer, so the screen has drawn it.
 constexpr int kSmokeSettleFrames = 2;
+
+// The language written with no spaces between its words.
+constexpr std::string_view kUnspaced = "ja";
 
 // How far the render test's piloting stage lifts the ship from where it began to fly, in metres: well
 // clear of a stopped ship's jitter, and a few seconds of the thrusters' lift.
@@ -363,6 +369,17 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui, const Jettison::Vfs::Fi
 	m_pUi = &ui;
 	m_pAssets = pAssets;
 	m_pData = &ui.CreateDataModel("manifest");
+
+	// {{good.itemId | name}}: what the player reads for the ID.
+	ui.Context()
+	    .GetDataModel(m_pData->Name())
+	    .RegisterTransformFunc(
+	        "name",
+	        [this](const Rml::VariantList &arguments)
+	        {
+		        return arguments.empty() ? Rml::Variant{}
+		                                 : Rml::Variant{Named(arguments[0].Get<std::string>())};
+	        });
 	m_pData->Bind("screen", &m_screen);
 	m_pData->Bind("marketTab", &m_marketTab);
 	m_pData->Bind("picker", &m_servers);
@@ -408,9 +425,13 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    [this](Arguments arguments)
 	    {
 		    constexpr std::size_t kOperands = 2;
-		    if (const auto field = m_form.find(Text(arguments));
-		        arguments.size() == kOperands && field != m_form.end())
-			    field->second = Text(arguments.subspan(1));
+		    const auto field = m_form.find(Text(arguments));
+		    if (arguments.size() != kOperands || field == m_form.end())
+			    return;
+		    std::string text = Text(arguments.subspan(1));
+		    if (field->first == "targetSystem" && field->second != text)
+			    Forget({"targetJumpPoint"});
+		    field->second = std::move(text);
 	    });
 	act("provision", [this](ClientModel &model, Arguments)
 	    { model.Provision(m_form["name"], m_form["company"], m_form["ship"]); });
@@ -630,8 +651,16 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    [this](Arguments arguments)
 	    {
 		    constexpr std::size_t kOperands = 2;
-		    if (arguments.size() == kOperands)
-			    m_denyIds[Text(arguments)] = Text(arguments.subspan(1));
+		    if (arguments.size() != kOperands)
+			    return;
+
+		    // In its row as well at once: a list read again sends back what its row holds.
+		    const std::string venueId = Text(arguments);
+		    const std::string companyId = Text(arguments.subspan(1));
+		    m_denyIds[venueId] = companyId;
+		    if (const auto venue = std::ranges::find(m_screen.venues, venueId, &VenueRow::venueId);
+		        venue != m_screen.venues.end())
+			    venue->denyId = companyId;
 	    });
 	act("deny", [this](ClientModel &model, Arguments arguments)
 	    { model.Deny(Text(arguments), m_denyIds[Text(arguments)], true); });
@@ -928,6 +957,9 @@ void ClientGame::Attach(Jettison::Sim::SimWorld &world)
 	}
 	else
 		m_model.emplace(world, Host::HostedServices(*m_pWorld));
+	m_sortKeys.clear();
+	if (m_pUi != nullptr)
+		m_model->SortBy([this](const std::string &id) -> const std::string & { return SortKey(id); });
 	Present();
 }
 
@@ -1254,10 +1286,21 @@ void ClientGame::Present()
 		screen.principal = m_form["name"];
 		screen.companyName = m_form["company"];
 	}
+	const auto held = m_held.find("targetSystem");
+	if (const auto target = std::ranges::find(
+	        screen.systems, held != m_held.end() ? held->second : m_form["targetSystem"],
+	        &SystemRow::systemId);
+	    target != screen.systems.end())
+		screen.targetJumpPoints = target->jumpPoints;
+	KeepChoices(screen);
 	for (VenueRow &venue : screen.venues)
 		if (const auto typed = m_denyIds.find(venue.venueId); typed != m_denyIds.end())
 			venue.denyId = typed->second;
 	const Jettison::Ui::StringTable &strings = m_pUi->Strings();
+
+	// Kept on each document, since a language chosen reads them all again (manifest.rcss).
+	for (int at = 0; at < m_pUi->Context().GetNumDocuments(); ++at)
+		m_pUi->Context().GetDocument(at)->SetClass("unspaced", strings.Language() == kUnspaced);
 	for (RouteGroup &group : screen.routes)
 		for (RouteRow &route : group.venues)
 			if (!route.refusal.empty())
@@ -1343,6 +1386,64 @@ void ClientGame::Present()
 		m_pUi->Show(Document(kHud));
 	else
 		m_pUi->Hide(Document(kHud));
+}
+
+
+std::string ClientGame::Named(const std::string &id) const
+{
+	return NameOf(m_pUi->Strings(), id, m_model ? m_model->GivenName(id) : std::string_view{});
+}
+
+
+const std::string &ClientGame::SortKey(const std::string &id)
+{
+	if (const std::string &language = m_pUi->Strings().Language(); language != m_sortLanguage)
+	{
+		m_sortKeys.clear();
+		m_sortLanguage = language;
+	}
+	const auto [key, added] = m_sortKeys.try_emplace(id);
+	if (added)
+		key->second = SortKeyOf(Named(id));
+	return key->second;
+}
+
+
+void ClientGame::Forget(std::initializer_list<std::string_view> fields)
+{
+	for (const std::string_view field : fields)
+		if (const auto held = m_form.find(field); held != m_form.end() && !held->second.empty())
+		{
+			held->second.clear();
+			m_pData->Changed(std::format("form_{}", field));
+		}
+}
+
+
+void ClientGame::KeepChoices(const Screen &screen)
+{
+	for (auto &[field, value] : std::exchange(m_held, {}))
+	{
+		m_form[field] = std::move(value);
+		m_pData->Changed(std::format("form_{}", field));
+	}
+	const auto keep = [this](std::string_view field, const auto &now, const auto &before, auto id)
+	{
+		const std::string &value = m_form.find(field)->second;
+		if (value.empty() || std::ranges::equal(now, before, {}, id, id))
+			return;
+		if (std::ranges::find(now, value, id) != now.end())
+			m_held.emplace(field, value);
+		Forget({field});
+	};
+	keep("forwardItem", screen.goods, m_screen.goods, &GoodRow::itemId);
+	keep("freightItem", screen.goods, m_screen.goods, &GoodRow::itemId);
+	keep("freightDestination", screen.reports, m_screen.reports, &ReportRow::venueId);
+	keep("jumpPoint", screen.jumpPoints, m_screen.jumpPoints, std::identity{});
+	keep("targetJumpPoint", screen.targetJumpPoints, m_screen.targetJumpPoints, std::identity{});
+	keep("targetSystem", screen.systems, m_screen.systems, &SystemRow::systemId);
+	if (screen.companies != m_screen.companies)
+		m_denyIds.clear();
 }
 
 
@@ -1451,10 +1552,9 @@ void ClientGame::PresentTrees()
 
 	// The language's name for the item, or the content's own for one its tables lack.
 	const auto named = [&strings](std::string_view id, std::string &name)
-	{
-		if (const auto text = strings.Find(std::format("manifest.trees.name.{}", id)))
-			name = *text;
-	};
+	{ name = NameOf(strings, id, name); };
+	for (TreeSubject &subject : trees.subjects)
+		named(subject.id, subject.name);
 	for (TreeNode &node : trees.nodes)
 	{
 		named(node.id, node.name);
@@ -1725,10 +1825,19 @@ void ClientGame::DriveSmoke(Jettison::App::SmokeActions &actions, Jettison::App:
 	};
 	actions.piloting = [this, &shell] { return SmokeFlies(shell); };
 
-	// Provisioning, if the piloting stages have not, then a tote bought at the market's first good's
+	// The market's cheapest good offered, by its row: the first by name may cost more than a founder
+	// has.
+	const auto cheapest = [this]
+	{
+		const auto cost = [](const GoodRow &good)
+		{ return good.askRaw > 0 ? good.askRaw : std::numeric_limits<std::int64_t>::max(); };
+		return std::ranges::min_element(m_screen.goods, {}, cost) - m_screen.goods.begin();
+	};
+
+	// Provisioning, if the piloting stages have not, then a tote bought of the cheapest good at its
 	// ask: each pressed as the player would, and waited for until its step has answered and a frame has
 	// shown it.
-	actions.gameUi = [this, &shell]() -> std::optional<bool>
+	actions.gameUi = [this, &shell, cheapest]() -> std::optional<bool>
 	{
 		if (m_pUi == nullptr)
 			return std::nullopt;
@@ -1739,7 +1848,7 @@ void ClientGame::DriveSmoke(Jettison::App::SmokeActions &actions, Jettison::App:
 		{
 			m_smokePresses = 1;
 			Show(kMarket);
-			return Press("buy-0");
+			return Press(std::format("buy-{}", cheapest()));
 		}
 		Show(kStart);
 		if (m_pUi->ElementText(Document(kStart), "provision").empty())
@@ -1747,7 +1856,7 @@ void ClientGame::DriveSmoke(Jettison::App::SmokeActions &actions, Jettison::App:
 		m_smokePresses = 2;
 		return Press("provision");
 	};
-	actions.gameUiWaiting = [this]
+	actions.gameUiWaiting = [this, cheapest]
 	{
 		if (!m_model || m_model->Waiting() || ++m_smokeFrames < kSmokeSettleFrames)
 			return true;
@@ -1755,11 +1864,12 @@ void ClientGame::DriveSmoke(Jettison::App::SmokeActions &actions, Jettison::App:
 			return false;
 		Show(kMarket);
 		m_smokeFrames = 0;
-		return Press("buy-0");
+		return Press(std::format("buy-{}", cheapest()));
 	};
-	actions.gameUiAnswered = [this]
+	actions.gameUiAnswered = [this, cheapest]
 	{
-		const std::string held = m_pUi->ElementText(Document(kMarket), "held-0");
+		const std::string held =
+		    m_pUi->ElementText(Document(kMarket), std::format("held-{}", cheapest()));
 		Jettison::Core::Log(
 		    Jettison::Core::Severity::Info, kClient, "The render test's purchase: {}, {} held",
 		    m_screen.status, held);

@@ -3,6 +3,7 @@ version: 1
 # French, German and Japanese hold every key of it (the client_strings suite).
 manifest:
   totes: totes
+  choose: "Choose…"
   nav:
     company: Company
     market: Market
@@ -49,8 +50,8 @@ manifest:
     title: Company
     credits: "Credits:"
     ships: Ships
-    docked: "Docked at {{ship.dockedAt}}"
-    underWay: "Under way to {{ship.destination}}"
+    docked: "Docked at {{ship.dockedAt | name}}"
+    underWay: "Under way to {{ship.destination | name}}"
     holdings: Goods in warehouses
     noHoldings: No goods in any warehouse.
     reserved: reserved
@@ -148,7 +149,7 @@ manifest:
     byHandIntro: "Fly the ship yourself: undock, fly about, and land on a berth."
     takeHelm: "Take the helm"
     bookings: "Bookings at private stations"
-    booked: "{{ship.displayName}} is booked at {{ship.bookedAt}}, up to {{ship.bookingCap | thousands}} credits."
+    booked: "{{ship.displayName}} is booked at {{ship.bookedAt | name}}, up to {{ship.bookingCap | thousands}} credits."
     cancelBooking: "Cancel the booking"
     noQuotes: "No private station to book."
     standard: "Standard"
@@ -185,7 +186,7 @@ manifest:
     premium: "Insurance"
   helm:
     title: Helm
-    speed: "Speed against {{helm.reference}}:"
+    speed: "Speed against {{helm.reference | name}}:"
     assistOn: "Flight assist: on"
     assistOff: "Flight assist: off"
     distance: "Distance to the berth:"
@@ -198,7 +199,7 @@ manifest:
     met: "met"
     unmet: "not met"
     undock: "Undock"
-    land: "Land at {{helm.reference}}"
+    land: "Land at {{helm.reference | name}}"
     leave: "Leave the helm"
     throttle: "Throttle:"
     autoDocking: 'The docks are flying the ship in. Press <key action="helm.helm_dock"/> again, or push a stick, to take it back.'
@@ -212,10 +213,10 @@ manifest:
     repairs: "Repairs to pay at the next dock: {{helm.repairs | thousands}} credits."
     owed: "To pay here before the ship leaves: {{helm.owed | thousands}} credits."
     airLow: "The ship has air for {{helm.airDays | decimal(1)}} days. If it runs out in space, a tug takes the ship to the nearest station for {{helm.rescueFee | thousands}} credits."
-    tow: "Out of air, the ship is under tow to {{helm.towedTo}}. That costs {{helm.rescueFee | thousands}} credits as it docks."
+    tow: "Out of air, the ship is under tow to {{helm.towedTo | name}}. That costs {{helm.rescueFee | thousands}} credits as it docks."
     rescued: "The ship ran out of air and was towed here. That cost {{helm.rescueFee | thousands}} credits."
   hud:
-    speed: "Against {{helm.reference}}"
+    speed: "Against {{helm.reference | name}}"
     closing: "closing"
     opening: "opening"
     ahead: "Ahead"
@@ -325,7 +326,7 @@ manifest:
       debugView: "Next debug view"
   flight:
     title: Under way
-    to: "{{ship.displayName}}: to {{ship.destination}}"
+    to: "{{ship.displayName}}: to {{ship.destination | name}}"
     fastForwardOn: "Fast-forward: on"
     fastForwardOff: "Fast-forward: off"
   # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
@@ -375,7 +376,7 @@ manifest:
     capability: "{{trees.detail.capability}}% AI capability; the region has {{trees.detail.capabilityHas}}%"
     nextRank: "To reach rank {{trees.detail.nextRank}}"
     takes: "What it takes"
-    good: "{{good.itemId}}: {{good.totes | thousands}} totes"
+    good: "{{good.itemId | name}}: {{good.totes | thousands}} totes"
     held: "({{good.held | thousands}} held)"
     days: "Days of work: {{trees.detail.days}}"
     queue: "Add to the queue"
@@ -552,7 +553,7 @@ manifest:
     oxygen: "Oxygen:"
     scrubbers: "Scrubbers:"
     occupantDays: occupant-days
-    connected: "Connected to the station's life support at {{ship.connectedTo}}"
+    connected: "Connected to the station's life support at {{ship.connectedTo | name}}"
     reactionMass: "Reaction mass:"
     pellets: "Fusion pellets:"
     refill: Refill the tanks
@@ -560,7 +561,7 @@ manifest:
     refuelOn: Refuel on docking
     refuelOff: Do not refuel
     exchange: "Exchange the emptiest tank"
-    loose: "{{loose.quantity | decimal(1)}} kg of {{loose.itemId}} loose at {{loose.venueId}}, from tanks exchanged"
+    loose: "{{loose.quantity | decimal(1)}} kg of {{loose.itemId | name}} loose at {{loose.venueId | name}}, from tanks exchanged"
   autopilot:
     title: Autopilot
     intro: "What each ship does when it trades on its own. Changes wait for Apply."
@@ -626,7 +627,7 @@ manifest:
     noneDenied: "No company is denied here."
     denied: "Companies denied here:"
     allow: "Allow"
-    denyCompany: "Deny a company, by its ID:"
+    denyCompany: "Deny a company:"
     deny: "Deny"
     gates: "Gates"
     fare: "Fare, of the lane's toll:"
@@ -658,7 +659,7 @@ manifest:
     abandon: "Abandon"
     publicPort: "Public port"
     tendered: "Its operation is tendered: {{site.bidHours}} hours to bid."
-    runBy: "Run by {{site.operatorId}} for {{site.sharePercent}}% of its takings, until day {{site.termEndDay}}."
+    runBy: "Run by {{site.operatorId | name}} for {{site.sharePercent}}% of its takings, until day {{site.termEndDay}}."
     runByRegion: "Run by its region."
     share: "Your sealed bid, of its takings"
     bid: "Bid"
@@ -681,7 +682,7 @@ manifest:
     fulfilled: "Delivered"
     defaulted: "In default"
     bidsClose: "Bids close in {{contract.hoursLeft}} hours; {{contract.deliveryDays}} days to deliver."
-    carriedBy: "{{contract.carrierId}}, ship {{contract.shipId}}: {{contract.collected}} collected, {{contract.delivered}} of {{contract.totes}} delivered, bond {{contract.bond | thousands}}, delivery closes on day {{contract.deliveryCloseDay}}."
+    carriedBy: "{{contract.carrierId | name}}, ship {{contract.shipId | name}}: {{contract.collected}} collected, {{contract.delivered}} of {{contract.totes}} delivered, bond {{contract.bond | thousands}}, delivery closes on day {{contract.deliveryCloseDay}}."
     bid: "Bid"
     replaceBid: "Replace the bid"
     withdraw: "Withdraw the bid"
@@ -708,7 +709,7 @@ manifest:
     concession: "Concession"
     core: "Core region, open to all"
     firstPort: "Granted to the first port's company for {{deposit.hoursLeft}} hours"
-    exclusive: "Held by {{deposit.concessionCompanyId}}, {{deposit.hoursLeft}} hours left"
+    exclusive: "Held by {{deposit.concessionCompanyId | name}}, {{deposit.hoursLeft}} hours left"
     spent: "Spent: open to all"
     world: "World"
     developed: "Developed"
@@ -770,7 +771,8 @@ manifest:
     lightYears: "light years"
     jumpPoint: "Its jump point here"
     targetSystem: "The target system"
-    targetJumpPoint: "Its jump point there, empty for a gate site of its own"
+    targetJumpPoint: "Its jump point there"
+    ownSite: "A gate site of its own"
     fundButton: "Fund it"
   result:
     waiting: Sent; waiting for the next step.

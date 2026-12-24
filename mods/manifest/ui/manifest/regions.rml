@@ -33,9 +33,9 @@
 		<p>[[manifest.regions.creditPercent]]</p>
 		<input id="credit-percent" type="text" data-attr-value="form_creditPercent" data-event-change="type('creditPercent', ev.value)"/>
 		<div data-for="region, i : screen.regions">
-			<h2 data-attr-id="'region-' + i">{{region.regionId}}</h2>
-			<p data-if="region.governorName != ''">[[manifest.regions.governor]] {{region.governorName}}</p>
-			<p data-if="region.governorName == ''">[[manifest.regions.ungoverned]]</p>
+			<h2 data-attr-id="'region-' + i">{{region.regionId | name}}</h2>
+			<p data-if="region.governorId != ''">[[manifest.regions.governor]] {{region.governorId | name}}</p>
+			<p data-if="region.governorId == ''">[[manifest.regions.ungoverned]]</p>
 			<p>[[manifest.regions.health]] {{region.health}} &nbsp; [[manifest.regions.happiness]] {{region.happiness}}</p>
 			<p data-if="region.powered" data-attr-id="'power-' + i">[[manifest.regions.power]]</p>
 			<p data-if="region.computing" data-attr-id="'compute-' + i">[[manifest.regions.compute]]</p>
@@ -44,7 +44,7 @@
 			<p data-if="region.forSale">[[manifest.regions.price]] <span data-attr-id="'price-' + i">{{region.price | thousands}}</span> <button data-attr-id="'buy-' + i" data-event-click="buyRegion(region.regionId)">[[manifest.regions.buy]]</button></p>
 			<table data-if="region.credit.size > 0">
 				<tr data-for="line, j : region.credit">
-					<td data-attr-id="'credit-' + i + '-' + j">{{line.companyId}}</td>
+					<td data-attr-id="'credit-' + i + '-' + j">{{line.companyId | name}}</td>
 					<td data-attr-id="'credit-terms-' + i + '-' + j">[[manifest.regions.creditTerms]]</td>
 					<td data-attr-id="'credit-state-' + i + '-' + j"><span data-if="line.defaulted" class="warning">[[manifest.regions.creditDefaulted]]</span><span data-if="!line.defaulted && line.judgedDay != 0">[[manifest.regions.creditJudged]]</span></td>
 					<td class="actions"><button data-attr-id="'withdraw-credit-' + i + '-' + j" data-if="line.own && line.limit > 0" data-event-click="withdrawCredit(region.regionId)">[[manifest.regions.withdrawCredit]]</button></td>
@@ -103,7 +103,7 @@
 				<p data-if="region.owed.size > 0">[[manifest.regions.finesOwed]]</p>
 				<table>
 					<tr data-for="fine, j : region.owed">
-						<td data-attr-id="'owed-' + i + '-' + j">{{fine.companyId}}</td>
+						<td data-attr-id="'owed-' + i + '-' + j">{{fine.companyId | name}}</td>
 						<td>{{fine.credits | thousands}}</td>
 						<td class="actions"><button data-attr-id="'forgive-' + i + '-' + j" data-event-click="forgive(region.regionId, fine.companyId)">[[manifest.regions.forgive]]</button></td>
 					</tr>
@@ -111,7 +111,7 @@
 				<p data-if="region.forgiven.size > 0">[[manifest.regions.forgiven]]</p>
 				<table>
 					<tr data-for="fine : region.forgiven">
-						<td>{{fine.companyId}}</td>
+						<td>{{fine.companyId | name}}</td>
 						<td>{{fine.credits | thousands}}</td>
 					</tr>
 				</table>

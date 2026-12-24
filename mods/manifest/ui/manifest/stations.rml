@@ -29,7 +29,7 @@
 		<p>[[manifest.stations.intro]]</p>
 		<p id="no-stations" data-if="screen.venues.size == 0 && screen.gates.size == 0">[[manifest.stations.none]]</p>
 		<div data-for="venue, i : screen.venues">
-			<h2 data-attr-id="'venue-' + i">{{venue.venueId}}</h2>
+			<h2 data-attr-id="'venue-' + i">{{venue.venueId | name}}</h2>
 			<table>
 				<tr>
 					<td class="setting">[[manifest.stations.padClass]]</td>
@@ -39,7 +39,7 @@
 					<td></td>
 				</tr>
 				<tr data-for="fee, j : venue.fees">
-					<td>{{fee.padClass}}</td>
+					<td>{{fee.padClass | name}}</td>
 					<td data-attr-id="'docking-' + i + '-' + j">{{fee.docking | thousands}}</td>
 					<td class="actions">
 						<button data-attr-id="'docking-less-' + i + '-' + j" data-event-click="adjustVenue(venue.venueId, 'docking-' + fee.padClass, -1)">-</button>
@@ -74,12 +74,12 @@
 				<p data-if="venue.denied.size > 0">[[manifest.stations.denied]]</p>
 				<table>
 					<tr data-for="company, j : venue.denied">
-						<td data-attr-id="'denied-' + i + '-' + j">{{company}}</td>
+						<td data-attr-id="'denied-' + i + '-' + j">{{company | name}}</td>
 						<td class="actions"><button data-attr-id="'allow-' + i + '-' + j" data-event-click="allow(venue.venueId, company)">[[manifest.stations.allow]]</button></td>
 					</tr>
 				</table>
 				<p>[[manifest.stations.denyCompany]]</p>
-				<input type="text" data-attr-id="'deny-id-' + i" data-attr-value="venue.denyId" data-event-change="denyId(venue.venueId, ev.value)"/>
+				<select data-attr-id="'deny-id-' + i" data-attr-value="venue.denyId" data-event-change="denyId(venue.venueId, ev.value)"><option value="">[[manifest.choose]]</option><option data-for="company : screen.companies" data-value="company">{{company | name}}</option></select>
 				<button data-attr-id="'deny-' + i" data-event-click="deny(venue.venueId)">[[manifest.stations.deny]]</button>
 			</div>
 			<h3>[[manifest.stations.bookings]]</h3>
@@ -95,8 +95,8 @@
 					<td class="number">[[manifest.stations.arriveBy]]</td>
 				</tr>
 				<tr data-for="booking, j : venue.bookings">
-					<td data-attr-id="'booking-ship-' + i + '-' + j">{{booking.shipId}}</td>
-					<td data-attr-id="'booking-company-' + i + '-' + j">{{booking.companyId}}</td>
+					<td data-attr-id="'booking-ship-' + i + '-' + j">{{booking.shipId | name}}</td>
+					<td data-attr-id="'booking-company-' + i + '-' + j">{{booking.companyId | name}}</td>
 					<td><span data-if="booking.priority">[[manifest.travel.priority]]</span><span data-if="!booking.priority">[[manifest.travel.standard]]</span></td>
 					<td><span data-if="booking.state == 'Accepted'">[[manifest.stations.accepted]]</span><span data-if="booking.state == 'Visit'">[[manifest.stations.visit]]</span></td>
 					<td class="number">{{booking.cap | thousands}}</td>
@@ -109,7 +109,7 @@
 		<h2 data-if="screen.gates.size > 0">[[manifest.stations.gates]]</h2>
 		<table>
 			<tr data-for="gate, i : screen.gates">
-				<td data-attr-id="'gate-' + i">{{gate.gateId}}</td>
+				<td data-attr-id="'gate-' + i">{{gate.gateId | name}}</td>
 				<td>[[manifest.stations.fare]] <span data-attr-id="'fare-' + i">{{gate.farePercent}}</span>%</td>
 				<td class="actions">
 					<button data-attr-id="'fare-less-' + i" data-event-click="adjustFare(gate.gateId, -1)">-</button><button data-attr-id="'fare-more-' + i" data-event-click="adjustFare(gate.gateId, 1)">+</button>

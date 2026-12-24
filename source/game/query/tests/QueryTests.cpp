@@ -94,6 +94,7 @@ TEST_CASE("A player sees their own company as it was at the completed step, and 
 
 	loaded.markets.clear();
 	loaded.regions.clear();
+	const auto names = std::exchange(loaded.names, {});
 	CHECK(
 	    loaded == Snapshot{
 	                  2,
@@ -115,6 +116,7 @@ TEST_CASE("A player sees their own company as it was at the completed step, and 
 	                      {},
 	                      World::Fuel{4000.0, 12.5},
 	                      World::Fuel{4000.0, 12.5}}}}}});
+	CHECK(names == std::vector<Manifest::Query::NameView>{{"Company1", "Co"}});
 
 	REQUIRE(hosted.Run(kAda, Company::kUnload, move) == Result::Succeeded);
 	CHECK(loaded.companies[0].ships[0].cargo[0].totes == 3);

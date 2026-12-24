@@ -165,6 +165,7 @@ TEST_CASE(
 
 	// A report the company bought (L20), not live.
 	snapshot.markets = {{World::Report{"VenueDyflinn", World::Source::Bought, 5, 1, {}}, false}};
+	snapshot.names = {{"Company2", "Bea Co"}};
 	Query::RegionView region;
 	region.regionId = "RegionPhestosVale";
 	region.overrideFineBps = 12'000;
