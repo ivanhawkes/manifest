@@ -99,6 +99,9 @@ enum class Result
 	NameNotAllowed,
 	NameLocked,
 
+	// The polity may not ban that good (L120): people or ships live on it, or it is licensed.
+	NotBannable,
+
 	// Not a result: the number of them, which its registration and the ledger's test are held to.
 	Count
 };

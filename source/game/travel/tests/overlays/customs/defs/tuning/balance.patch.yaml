@@ -1,0 +1,5 @@
+version: 1
+# Every ship with contraband aboard searched, for the searches to be seen (L120).
+customs:
+  contrabandBps: 10000
+  mostBps: 10000

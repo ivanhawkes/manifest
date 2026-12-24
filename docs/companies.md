@@ -216,15 +216,15 @@ fuel only where its company may buy it.
 - `SetLicence{organisationId, companyId, granted}`, sent by a player's polity's director, grants or
   revokes, free. A grant to a company that owes the polity a fine is refused `InsufficientFunds`.
 - Revoking (`Company::Revoke`) cancels the company's resting orders of licensed items at the polity's
-  venues, their escrow returned. Units carried without a licence are contraband in name only: nothing
-  inspects or seizes them.
+  venues, their escrow returned. Units carried without a licence are contraband, which
+  [customs](travel.md#customs) search for.
 
 The licences are the company's `World::Licences`, in the order granted, shown in its snapshot.
 
 ### Fines owed
 
-What a company cannot pay of an [override's fine](travel.md#the-emergency-override), or of a
-[rescue's fee](travel.md#rescues), it owes
+What a company cannot pay of an [override's fine](travel.md#the-emergency-override), of a
+[rescue's fee](travel.md#rescues) or of [customs'](travel.md#customs), it owes
 (`World::Debts`, [D-140](decision-ledger.md#d-140)): an entry for each venue's or region's account, with
 the polity or other organisation that ran it when the fine was made.
 
@@ -250,6 +250,7 @@ Every company, a player's and an NPC's alike, has a social score ([D-215](decisi
 | A freight contract failed, or delivered | -40, +10 | its fee | the contract's end (`Freight::Settle`) |
 | A public tender's contract failed, or fulfilled | -40, +10 | its total | the contract's end (`Procurement::Settle`) |
 | A loan defaulted on, or repaid | -50, +10 | what was borrowed | the loan's end |
+| Contraband found by [customs](travel.md#customs) | -60 | | as the ship docks |
 | A fine for an [override](travel.md#the-emergency-override) | -40 | | as the journey starts |
 
 - **It drifts** a twentieth of the way back to 500 each day, a point at least, so half of a mark is lived down in

@@ -71,6 +71,24 @@ const T *FindAuthored(
 }
 
 
+// Whether the good keeps people or ships alive, is people, or is one a polity licenses: one no polity
+// may ban, whatever burns it (Bannable).
+bool Vital(const TuningDefinition &tuning, const Core::ItemNode &item)
+{
+	return item.licensed || item.itemId == tuning.colony.settlerItem ||
+	       item.itemId == tuning.lifeSupport.oxygenItemId ||
+	       item.itemId == tuning.lifeSupport.cartridgeItemId ||
+	       item.itemId == tuning.fuel.reactionMassItemId ||
+	       std::ranges::any_of(
+	           tuning.needs,
+	           [&item](const NeedDefinition &need)
+	           {
+		           return std::ranges::find(need.items, item.itemId, &ItemSelection::itemId) !=
+		                  need.items.end();
+	           });
+}
+
+
 template <typename Range, typename Value, typename Projection>
 bool Contains(const Range &range, const Value &value, Projection projection)
 {
@@ -809,6 +827,9 @@ constexpr std::uint32_t kLeastTowMilliG = 100;
 constexpr std::uint32_t kMostTowMilliG = 1000;
 constexpr double kMostRescueAirDays = 365.0;
 
+// The most a banned good's price may be let climb to: past any the brokers' curves reach.
+constexpr double kMostWantedMarkup = 10.0;
+
 // The longest a booking's window may be, in hours: a year, past which a reserve would outlive any plan.
 constexpr double kMostBookingHours = 365.0 * 24.0;
 
@@ -1123,6 +1144,18 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "rescue",
 		    "needs dockingFees in [1, 1000000], accelerationMilliG in [100, 1000] and airDays above 0 "
 		    "and at most 365");
+		const CustomsTuning &customs = tuning.customs;
+		checker.Require(
+		    FinitePositive(customs.hullCubicMetres) && customs.hullBps >= 0 &&
+		        customs.hullBps <= Core::kWholeBps && customs.contrabandBps > 0 &&
+		        customs.contrabandBps <= Core::kWholeBps && customs.mostBps > 0 &&
+		        customs.mostBps <= Core::kWholeBps && customs.fineBps >= 0 &&
+		        customs.fineBps <= 1'000'000 && std::isfinite(customs.wantedMarkup) &&
+		        customs.wantedMarkup >= 1.0 && customs.wantedMarkup <= kMostWantedMarkup,
+		    "customs",
+		    "needs hullCubicMetres above 0, hullBps in [0, 10000], contrabandBps and mostBps in [1, "
+		    "10000], "
+		    "fineBps in [0, 1000000] and wantedMarkup in [1, 10]");
 		const SocialTuning &social = tuning.social;
 		checker.Require(
 		    social.start > 0 && social.start < social.most && social.most <= 10'000 &&
@@ -2077,6 +2110,31 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 			checker.Require(
 			    organisation.kind.has_value(), "organisations",
 			    std::format("'{}' kind is required", organisation.organisationId));
+		for (const OrganisationDefinition &organisation : scenario.organisations)
+			for (auto ban = organisation.bans.begin(); ban != organisation.bans.end(); ++ban)
+			{
+				const auto *pGood = FindAuthored(registry, ban->itemId, &Core::ItemNode::itemId);
+				checker.Require(
+				    organisation.kind == OrganisationKind::Polity && pGood != nullptr &&
+				        Contains(scenario.items, ban->itemId, &ItemSelection::itemId) &&
+				        std::none_of(
+				            organisation.bans.begin(), ban, [&ban](const ItemSelection &earlier)
+				            { return earlier.itemId == ban->itemId; }) &&
+				        !Vital(tuning, *pGood) &&
+				        std::ranges::none_of(
+				            registry.Names<DriveDefinition>(),
+				            [&](const std::string &drive)
+				            {
+					            return registry.Find<DriveDefinition>(drive)->pelletItemId ==
+					                   ban->itemId;
+				            }),
+				    "organisations",
+				    std::format(
+				        "'{}' bans '{}', which no polity may ban, is no good of the scenario's, or is "
+				        "banned "
+				        "twice",
+				        organisation.organisationId, ban->itemId));
+			}
 		for (const PlanetDefinition &planet : scenario.planets)
 			checker.Require(
 			    planet.gateOperatorId.empty() || organisations.contains(planet.gateOperatorId),
@@ -2679,6 +2737,16 @@ const Core::ItemNode *FindItem(const ContentSet &content, std::string_view itemI
 {
 	const auto item = std::ranges::find(content.gameMode.items, itemId, &Core::ItemNode::itemId);
 	return item == content.gameMode.items.end() ? nullptr : &*item;
+}
+
+
+bool Bannable(const ContentSet &content, std::string_view itemId)
+{
+	const Core::ItemNode *pItem = FindItem(content, itemId);
+	return pItem != nullptr && !Vital(content.tuning, *pItem) &&
+	       std::ranges::none_of(
+	           content.driveClasses,
+	           [&](const auto &drive) { return drive.second.pelletItemId == itemId; });
 }
 
 

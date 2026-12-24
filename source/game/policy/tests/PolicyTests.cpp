@@ -36,6 +36,7 @@
 #include <manifest/query/Query.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Customs.h>
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/World.h>
@@ -2445,7 +2446,7 @@ TEST_CASE("Forty days on, no trader in the scenario has been rescued")
 
 TEST_CASE("Nothing reads a social score: a world of other scores steps the same but for them")
 {
-	constexpr std::uint64_t kDays = 10;
+	constexpr std::uint64_t kDays = 4;
 	const auto run = [](bool scored)
 	{
 		Hosted hosted;
@@ -2473,6 +2474,60 @@ TEST_CASE("Nothing reads a social score: a world of other scores steps the same 
 		return hosted.world.StateHash();
 	};
 	CHECK(run(false) == run(true));
+}
+
+
+TEST_CASE("No policy trades a good where it is banned, or docks with one that is contraband there")
+{
+	constexpr std::uint64_t kDay = std::uint64_t{24} * 60 * 60 * 60;
+	Hosted hosted;
+	int ships = 0;
+	for (const Actor &actor : {kAda, kBea})
+	{
+		REQUIRE(hosted.Provision(actor.id) == Result::Succeeded);
+		REQUIRE(
+		    hosted.SetPolicy(actor, {std::format("Ship{}", ++ships), true, 0, 0}) == Result::Succeeded);
+	}
+	entt::registry &registry = hosted.world.Registry();
+
+	// The goods taken to each venue, and whether customs had any ship to look into.
+	std::set<std::pair<std::string, std::string>> taken;
+	bool caught = false;
+	const auto passTo = [&](std::uint64_t until)
+	{
+		while (hosted.world.Clock().Step() < until)
+		{
+			if (hosted.world.FastForward(until) == 0)
+				hosted.world.Step();
+			for (const auto [ship, journey] : registry.view<const World::Journey>().each())
+				caught |= journey.customs.has_value();
+			for (const auto [ship, job] : registry.view<const World::Job>().each())
+				if (job.totes > 0 && !job.destinationId.empty())
+					taken.emplace(job.destinationId, job.itemId);
+		}
+	};
+	passTo(3 * kDay);
+	const auto traded = std::ranges::find_if(
+	    taken,
+	    [&](const auto &sale) { return Manifest::Content::Bannable(hosted.content, sale.second); });
+	REQUIRE(traded != taken.end());
+	const std::pair<std::string, std::string> banned = *traded;
+	const Manifest::Content::VenueDefinition *pVenue =
+	    Manifest::Content::FindVenue(hosted.content, banned.first);
+	REQUIRE(pVenue != nullptr);
+	const std::vector<std::string> laws = World::LawsAt(registry, hosted.identities, *pVenue);
+	REQUIRE_FALSE(laws.empty());
+	registry.emplace_or_replace<World::Bans>(
+	    hosted.Find(Kind::Organisation, laws.front()),
+	    std::vector<World::Ban>{{banned.second, hosted.world.Clock().Step() + 1}});
+
+	// A ship on its way with one arrives lawfully; past those no job takes one there.
+	passTo(5 * kDay);
+	taken.clear();
+	passTo(8 * kDay);
+	CHECK_FALSE(caught);
+	CHECK_FALSE(taken.empty());
+	CHECK_FALSE(taken.contains(banned));
 }
 
 

@@ -19,6 +19,7 @@
 #include <jettison/reflect/Reflect.h>
 
 #include <manifest/space/StarSystem.h>
+#include <manifest/world/Customs.h>
 
 namespace Manifest::World
 {
@@ -464,6 +465,14 @@ std::any Identities::Prepare(
 				    std::format(
 				        "a fine is owed to '{}' of '{}', which the world does not hold", debt.id,
 				        debt.organisationId));
+	}
+	for (const auto [entity, bans] : loaded.view<const Bans>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(bans))
+			reader.Fail(*problem);
+		const auto *pOrganisation = loaded.try_get<const Organisation>(entity);
+		if (pOrganisation == nullptr || pOrganisation->kind != Content::OrganisationKind::Polity)
+			reader.Fail("goods are banned by no polity");
 	}
 	for (const auto [entity, social] : loaded.view<const SocialScore>().each())
 	{

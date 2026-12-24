@@ -229,6 +229,7 @@ class ManifestConsole
 	std::string CommandIncome(Arguments arguments);
 
 	std::string CommandFines(Arguments arguments);
+	std::string CommandBan(Arguments arguments);
 
 	std::string CommandForgive(Arguments arguments);
 

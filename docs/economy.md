@@ -225,6 +225,18 @@ Then, whether or not every need was met ([L80](kanban/03-done/economy/p1-ft-l80-
 bucket's `demandShare`, at up to its bucket's `premium` over `a`. The buckets group item categories
 (`optionalGoods`); a category in no bucket is bought at `a`, all of its demand.
 
+### Banned goods
+
+A good banned at a station ([customs](travel.md#customs)) is no longer made or sold there by its region's employer: a batch
+under way is finished, and its goods lie in the warehouse until the ban is lifted. A station a scenario opens with a
+ban has none in stock. Orders resting at the market, companies' goods in store and the broker's own dealing are left
+as they are, since the broker is the only way people buy.
+
+People still want it. With no lawful supply the broker's stock runs down and its price climbs its curve, and households
+pay up to `customs.wantedMarkup` (3) times the going price for a banned good, not their bucket's premium. So a small load
+that gets past customs sells at several times what it cost, and a large one drives its own price down.
+An industry that uses a banned good may still buy it.
+
 ### Condition
 
 The interval's [severity](#severity), which reports show, is each need's unmet share, capped at fully met so that a

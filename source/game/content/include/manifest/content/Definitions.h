@@ -1144,6 +1144,20 @@ struct RescueTuning
 	double airDays{0.0};
 };
 
+// Customs (L120, D-214): the chance a ship docking with contraband aboard is searched, in basis points,
+// hullBps for each doubling of its hull's box past hullCubicMetres and contrabandBps for each of the
+// totes of contraband, at most mostBps; the fine, in basis points of what the contraband is worth at
+// base prices; and the most a region's people pay for a good banned there, times the going price.
+struct CustomsTuning
+{
+	double hullCubicMetres{0.0};
+	int hullBps{0};
+	int contrabandBps{0};
+	int mostBps{0};
+	int fineBps{0};
+	double wantedMarkup{0.0};
+};
+
 // The companies' social scores (L122, D-215): the one every company starts at, on a scale from 0 to
 // most; the share of its way back to the start a score drifts each day, in basis points; the least
 // worth of a deal a good mark is made for, in whole credits, and the days between two of a kind; and
@@ -1261,6 +1275,7 @@ struct TuningDefinition
 	DamageTuning damage;
 	RescueTuning rescue;
 	SocialTuning social;
+	CustomsTuning customs;
 	MarketTuning market;
 	ChargesTuning charges;
 	CreditTuning credit;
@@ -1346,6 +1361,9 @@ struct OrganisationDefinition
 	std::string organisationId;
 	std::optional<OrganisationKind> kind;
 	std::string displayName;
+
+	// The goods a polity bans from the start (L120), each one Bannable.
+	std::vector<ItemSelection> bans{};
 };
 
 // Seeded explicitly, so that using one never needs the technology it serves.

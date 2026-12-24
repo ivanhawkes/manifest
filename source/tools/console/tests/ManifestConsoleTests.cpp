@@ -1331,6 +1331,13 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	Execute(session, "forgive Ada RegionGlaukosNorth CompanyNobody");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.Forgive: UnknownTarget");
 
+	// And a good its government bans, never one its people need.
+	Execute(session, "ban Ada Organisation1 ItemTin on");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.SetBan: Succeeded");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", bans ItemTin");
+	Execute(session, "ban Ada Organisation1 ItemDrinkingWater on");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.SetBan: NotBannable");
+
 	// A gate's fare, of which this scenario has none.
 	Execute(session, "fare Ada GatePhestosKeleos 5000");
 	MANIFEST_CHECK_CONTAINS(

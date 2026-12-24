@@ -2,6 +2,7 @@
 #include "Scenario.h"
 #include "TestHelpers.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -21,6 +22,7 @@
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Pricing.h>
+#include <manifest/world/Customs.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::Trade;
@@ -1964,4 +1966,89 @@ TEST_CASE(
 	CHECK(after("", false) == 10'100);
 	CHECK(after("Ada", true) == 10'100);
 	CHECK(after("Ada", false) == 10'000);
+}
+
+
+TEST_CASE(
+    "A ban empties a station's shelves of the good, and people pay a smuggler over the odds for it")
+{
+	constexpr std::uint64_t kDay = 86'400;
+	constexpr std::string_view kDelta = "VenueAndvari";
+	constexpr std::string_view kDeltaRegion = "RegionBriseisDelta";
+	constexpr std::string_view kFurs = "ItemFurs";
+	ContentSet content = Trading();
+	for (Content::OrganisationDefinition &organisation : ScenarioOf(content).organisations)
+		organisation.bans.clear();
+	Hosted lawful{content};
+	for (Content::OrganisationDefinition &organisation : ScenarioOf(content).organisations)
+		if (organisation.organisationId == "OrganisationBriseisDeltaCouncil")
+			organisation.bans = {{std::string{kFurs}}};
+	Hosted banned{content};
+	CHECK(lawful.Totes(Kind::Broker, kDelta, kDelta, kFurs) > 0);
+	CHECK(banned.Totes(Kind::Broker, kDelta, kDelta, kFurs) == 0);
+	Manifest::Host::ForwardTo(lawful.world, 5 * kDay);
+	Manifest::Host::ForwardTo(banned.world, 5 * kDay);
+	const auto bid = [&](const Hosted &of)
+	{
+		std::int64_t best = 0;
+		for (const auto [entity, order] : of.world.Registry().view<const World::Order>().each())
+			if (order.ownerKind == Kind::Broker && order.venueId == kDelta && order.itemId == kFurs &&
+			    order.side == World::Side::Buy)
+				best = std::max(best, order.limit);
+		return best;
+	};
+	CHECK(banned.Totes(Kind::Broker, kDelta, kDelta, kFurs) == 0);
+	CHECK(bid(banned) > 3 * bid(lawful));
+
+	// As much offered at twice what the lawful shop asks waits there, and sells where it is banned.
+	const std::int64_t price = 2 * bid(lawful);
+	lawful.Offer(kDelta, kFurs, 6, price);
+	banned.Offer(kDelta, kFurs, 6, price);
+	Manifest::Host::ForwardTo(lawful.world, 8 * kDay);
+	Manifest::Host::ForwardTo(banned.world, 8 * kDay);
+	CHECK(lawful.Totes(Kind::Company, "CompanyA", kDelta, kFurs) == 6);
+	CHECK(banned.Totes(Kind::Company, "CompanyA", kDelta, kFurs) < 6);
+	CHECK(banned.Balance(Kind::HouseholdAccount, kDeltaRegion) > 0);
+}
+
+
+TEST_CASE("A ban stops an employer making and selling the good, and leaves what companies have there")
+{
+	ContentSet content = OneBatch();
+	Hosted made{content};
+	Hosted banned{content};
+	const auto employed = [&](Hosted &of)
+	{ return of.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.size(); };
+
+	// A company's ask resting there and its goods in store, as the ban falls.
+	for (Hosted *pHosted : {&made, &banned})
+	{
+		pHosted->Offer(kBriseis, kMedical, 3, 1'000'000'000);
+		pHosted->StepTo(1);
+	}
+	const std::size_t before = employed(banned);
+	REQUIRE(before == 1);
+	banned.world.Registry().emplace_or_replace<World::Bans>(
+	    banned.identities.Find(Kind::Organisation, "OrganisationBriseisCouncil"),
+	    std::vector<World::Ban>{{std::string{kMedical}, 2}});
+	made.StepTo(3'050);
+	banned.StepTo(3'050);
+	CHECK(employed(made) == 1);
+
+	// The batch under way was finished; no other was begun, and what it made is not sold.
+	CHECK(employed(banned) == 0);
+	CHECK(banned.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical) == 1);
+	CHECK(banned.Totes(Kind::Company, "CompanyA", kBriseis, kMedical) == 3);
+	std::uint64_t resting = 0;
+	for (const auto [entity, order] : banned.world.Registry().view<const World::Order>().each())
+		if (order.ownerId == "CompanyA")
+			resting += order.remaining;
+	CHECK(resting == 3);
+
+	// Lifted, the warehouse's totes are sold and the work goes on.
+	banned.world.Registry().remove<World::Bans>(
+	    banned.identities.Find(Kind::Organisation, "OrganisationBriseisCouncil"));
+	banned.StepTo(3'700);
+	CHECK(employed(banned) == 1);
+	CHECK(banned.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical) == 0);
 }

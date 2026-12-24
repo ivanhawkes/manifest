@@ -14,6 +14,8 @@
 
 #include <jettison/core/Assert.h>
 
+#include <manifest/world/Customs.h>
+
 namespace Manifest::World
 {
 namespace
@@ -102,6 +104,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<Loan>();
 	world.RegisterComponent<Borrowing>();
 	world.RegisterComponent<SocialScore>();
+	world.RegisterComponent<Bans>();
 	auto identities = std::make_unique<Identities>();
 	Identities &added = *identities;
 	world.AddService("Manifest.Identities", std::move(identities));
@@ -188,7 +191,7 @@ void CreateVenue(
 	registry.emplace<Broker>(broker, venue.operatorId);
 	Stock &stock = registry.emplace<Stock>(broker);
 	for (const Content::MarketEntry &entry : venue.market)
-		if (entry.stock > 0)
+		if (entry.stock > 0 && !Banned(registry, identities, venue, entry.itemId, 0))
 			stock.holdings.push_back({venue.venueId, entry.itemId, entry.stock, 0});
 	std::ranges::sort(stock.holdings, {}, &Holding::itemId);
 	// A port site's broker has nothing to make a market in (L05).
@@ -224,10 +227,18 @@ void CreateInitialState(
 	entt::registry &registry = world.Registry();
 	for (const Content::OrganisationDefinition &organisation : scenario.organisations)
 	{
+		const entt::entity created =
+		    CreateOrRefuse(world, identities, Kind::Organisation, organisation.organisationId);
+
 		// The content set holds every organisation to having a kind.
 		registry.emplace<Organisation>(
-		    CreateOrRefuse(world, identities, Kind::Organisation, organisation.organisationId),
-		    organisation.kind.value(), organisation.displayName, "");
+		    created, organisation.kind.value(), organisation.displayName, "");
+		if (organisation.bans.empty())
+			continue;
+		Bans &bans = registry.emplace<Bans>(created);
+		for (const Content::ItemSelection &ban : organisation.bans)
+			bans.goods.push_back({ban.itemId, 0});
+		std::ranges::sort(bans.goods, {}, &Ban::itemId);
 	}
 	for (const Content::RegionDefinition &region : scenario.regions)
 		(void)CreateRegion(world, identities, content, region);

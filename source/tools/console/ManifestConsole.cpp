@@ -30,6 +30,7 @@
 #include <manifest/remote/Tokens.h>
 #include <manifest/trade/Credit.h>
 #include <manifest/trade/Trade.h>
+#include <manifest/travel/Customs.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Pricing.h>
 #include <manifest/world/State.h>
@@ -236,6 +237,19 @@ std::string DescribeRaid(const World::Journey &journey)
 	std::string text;
 	for (const World::Lot &lot : journey.raided)
 		text += std::format(", {} totes of {} taken by raiders", lot.totes, lot.itemId);
+	return text;
+}
+
+
+std::string DescribeCustoms(const World::Journey &journey)
+{
+	if (!journey.customs)
+		return {};
+	if (!journey.customs->searched)
+		return ", waved through customs with contraband aboard";
+	std::string text = std::format(", searched by customs and fined {} credits", journey.customs->fine);
+	for (const World::Lot &lot : journey.customs->taken)
+		text += std::format(", {} totes of {} taken", lot.totes, lot.itemId);
 	return text;
 }
 
@@ -580,6 +594,8 @@ std::string Describe(const Query::RegionView &region)
 		    "{:.1f}",
 		    region.compute->capability * 100.0, region.compute->made, region.compute->wanted,
 		    region.compute->capacity);
+	for (const std::string &itemId : region.bans)
+		text += std::format(", bans {}", itemId);
 	for (const World::Pardon &pardon : region.pardons)
 		text += std::format(
 		    ", forgave {} {} credits at step {}", pardon.companyId, pardon.credits, pardon.step);
@@ -677,7 +693,7 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 			     << (ship.nameLocked ? "' (name locked) " : "' ") << ship.hullId << ", "
 			     << (ship.dockedAt.empty() ? std::string{"undocked"} : "docked at " + ship.dockedAt)
 			     << (ship.journey ? Describe(*ship.journey, snapshot.step) : "")
-			     << (ship.journey ? DescribeRaid(*ship.journey) : "")
+			     << (ship.journey ? DescribeRaid(*ship.journey) + DescribeCustoms(*ship.journey) : "")
 			     << (ship.insurance ? Describe(*ship.insurance) : "");
 			view << "\n    hold of " << ship.hold << " totes";
 			for (const World::Fitting &fitting : ship.systems)
@@ -1137,6 +1153,12 @@ void ManifestConsole::RegisterCommands()
 	    "its region, in basis points of the tuning's, 10000 being the tuning's own, for the overrides "
 	    "that start after it; the principal only when not connected",
 	    2, 3, [this](Arguments arguments) { return CommandFines(arguments); });
+	RegisterCommand(
+	    "ban",
+	    "ban [principal] <polity> <item> <on|off>: queues the ban on a good, or its lifting, by a "
+	    "polity "
+	    "the principal directs, for ships that set out after it; the principal only when not connected",
+	    3, 4, [this](Arguments arguments) { return CommandBan(arguments); });
 	RegisterCommand(
 	    "forgive",
 	    "forgive [principal] <region> <company>: queues a governor's forgiving of all a company owes "
@@ -2453,6 +2475,16 @@ std::string ManifestConsole::CommandFines(Arguments arguments)
 	            o[0], static_cast<int>(ParseCount(
 	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
 	        Travel::kVersion));
+}
+
+
+std::string ManifestConsole::CommandBan(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 3> kNames{"polity", "item", "on|off"};
+	const Arguments o = Operands(arguments, 0, "ban", kNames, 0);
+	return Queue(
+	    arguments, 0, Travel::kSetBan, Travel::kVersion,
+	    Encode(Travel::SetBan{o[0], o[1], ParseSwitch(o[2])}, Travel::kVersion));
 }
 
 

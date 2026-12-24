@@ -130,7 +130,9 @@ haulers leave it a few at a time, not all at once ([D-135](decision-ledger.md#d-
 
 Only venues with a pad the ship's hull fits are weighed, as source, destination or a tender's venue
 (`Content::PadFits`), so a pulse carrier is never sent to a highport; and only those that admit the
-ship's company (`World::Admits`), so a job routes round a private port whose owner denies it (L04).
+ship's company (`World::Admits`), so a job routes round a private port whose owner denies it (L04). None is of a good
+banned at either end, and no job flies to a station where anything aboard is [contraband](travel.md#customs): one whose
+lot is banned at its destination after it was bought looks for another.
 
 Ships reading the same reports would all make for the same few totes, so a good is left to the ships on
 policies already making for it once they are as many as the totes it offers, or as the station's

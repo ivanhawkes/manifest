@@ -230,6 +230,11 @@ checked, resolved for one [game mode](#game-mode) and, for a hosted world, one
 [scenario](#scenario), with its [content identity](#content-identity). It keeps no reference to the
 files it came from. See [content](content.md).
 
+### Contraband
+
+Goods a ship may not bring to a station: those a polity whose law holds there bans, or licenses when the
+company has no licence. See [travel](travel.md#customs).
+
 ### Corruption
 
 A region's government's trait, 0 to 1 (`World::Region`'s `corruption`): how far
@@ -263,6 +268,10 @@ How a drive covers a cruise when its game mode gives one (`Jettison::Transit::Mo
 thrust share. A game mode's `cruise` sets a manned and an unmanned profile; without one, a drive's
 time follows a power law of the distance and burns no fuel. See [travel and fuel](travel.md) and
 Jettison's [motion profile](../../jettison/docs/glossary.md#motion-profile).
+
+### Customs
+
+A station's search of a ship that docks with [contraband](#contraband). See [travel](travel.md#customs).
 
 ### Decimal price
 

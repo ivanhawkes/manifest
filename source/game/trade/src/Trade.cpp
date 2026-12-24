@@ -38,6 +38,7 @@
 #include <manifest/types/Decimal.h>
 #include <manifest/types/Pricing.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/Customs.h>
 #include <manifest/world/FromContent.h>
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
@@ -2360,11 +2361,24 @@ std::vector<Content::ItemTotes> InputsOf(const Row &row, const World::Batch &bat
 }
 
 
+// Whether the good is banned at the venue (L120), whose lawful trade then stops: no employer makes or
+// sells it there. What is under way is finished, and lies in its warehouse.
+bool BannedAt(
+    const entt::registry &registry, const Rules &rules, const std::string &venueId,
+    const std::string &itemId)
+{
+	const Content::VenueDefinition *pVenue = Content::FindVenue(*rules.pContent, venueId);
+	return pVenue != nullptr && World::Banned(registry, rules.identities, *pVenue, itemId);
+}
+
+
 // Whether the region may work the row: its recipe unlocked there and the skill it needs known (L31d),
 // and the facility that takes and its own (L31c) standing.
 bool Workable(
     const entt::registry &registry, const Rules &rules, const std::string &regionId, const Row &row)
 {
+	if (BannedAt(registry, rules, row.venueId, row.itemId))
+		return false;
 	if (row.pRecipe == nullptr ||
 	    (row.pUnlock == nullptr && !row.pRecipe->facility && row.pRecipe->skillId.empty()))
 		return true;
@@ -2818,7 +2832,8 @@ void Sell(SimWorld &world, const Rules &rules)
 			const std::optional<std::int64_t> floor = SaleFloor(rules, holding.itemId, paidBps);
 			const auto inputs = kept.find({holding.venueId, holding.itemId});
 			const std::uint64_t held = inputs == kept.end() ? 0 : inputs->second;
-			if (holding.available <= held || !floor)
+			if (holding.available <= held || !floor ||
+			    BannedAt(registry, rules, holding.venueId, holding.itemId))
 				continue;
 			World::Order order;
 			order.ownerKind = Kind::Employer;
@@ -3109,9 +3124,21 @@ double Consume(
 constexpr double kPressureSeconds = 3'600.0;
 
 
+// The markup a region's households pay at most for an optional good: its bucket's premium, or as much
+// as the tuning lets a good banned at their venue climb to (L120), which only smugglers bring.
+double MostMarkup(const entt::registry &registry, const Rules &rules, const Row &row)
+{
+	const double premium = 1.0 + row.premium;
+	return BannedAt(registry, rules, row.venueId, row.itemId)
+	           ? std::max(premium, rules.pContent->tuning.customs.wantedMarkup)
+	           : premium;
+}
+
+
 // The optional goods' prices at a region's venue, by its wanted rows, at the most its households would
 // pay.
-std::vector<double> WantedPrices(const Rules &rules, const Economy &economy)
+std::vector<double> WantedPrices(
+    const entt::registry &registry, const Rules &rules, const Economy &economy)
 {
 	std::vector<double> prices;
 	for (const Row &row : economy.wanted)
@@ -3119,7 +3146,8 @@ std::vector<double> WantedPrices(const Rules &rules, const Economy &economy)
 		const Good *pGood = GoodAt(rules, economy.venueId, row.itemId);
 		JETTISON_VERIFY(pGood != nullptr);
 		prices.push_back(
-		    Decimal::FromRaw(MarkedUp(*pGood, rules.spreadBps, 1.0 + row.premium)).ToDouble());
+		    Decimal::FromRaw(MarkedUp(*pGood, rules.spreadBps, MostMarkup(registry, rules, row)))
+		        .ToDouble());
 	}
 	return prices;
 }
@@ -3159,11 +3187,13 @@ double EssentialsCost(const Rules &rules, const Economy &economy, double populat
 // Whether a region's people would buy more with a basic income (L80, L91): a class of them cannot
 // afford all the optional goods it wants, or together they hold less than a day of their essentials,
 // which those who can pay for those who cannot. A region with no venue wants none.
-bool Wanting(const Rules &rules, const Economy &economy, const World::Pantry &pantry, double population)
+bool Wanting(
+    const entt::registry &registry, const Rules &rules, const Economy &economy,
+    const World::Pantry &pantry, double population)
 {
 	if (economy.venueId.empty())
 		return false;
-	const double cost = WantedCost(economy, WantedPrices(rules, economy));
+	const double cost = WantedCost(economy, WantedPrices(registry, rules, economy));
 	const std::vector<Content::PopulationClass> &classes = rules.pContent->tuning.classes;
 	const double spendPerDay = rules.pContent->tuning.happiness.spendPerDay;
 	double funds = 0.0;
@@ -3185,13 +3215,13 @@ bool Wanting(const Rules &rules, const Economy &economy, const World::Pantry &pa
 // tuning's days of it. A tote dearer waits on the shelf for their savings. A region that wants none is
 // content with what it has.
 void Furnish(
-    const Rules &rules, const Economy &economy, World::Pantry &pantry, double days,
-    const std::function<double()> &balance,
+    const entt::registry &registry, const Rules &rules, const Economy &economy, World::Pantry &pantry,
+    double days, const std::function<double()> &balance,
     const std::function<double(std::span<const std::string>, double, double, std::int64_t)> &consume)
 {
 	const Content::HappinessTuning &tuning = rules.pContent->tuning.happiness;
 	const std::vector<Content::PopulationClass> &classes = rules.pContent->tuning.classes;
-	const std::vector<double> prices = WantedPrices(rules, economy);
+	const std::vector<double> prices = WantedPrices(registry, rules, economy);
 	const double cost = WantedCost(economy, prices);
 	std::vector<double> afforded;
 	std::vector<double> asked;
@@ -3221,7 +3251,8 @@ void Furnish(
 		const double required = row.perDay * days * share;
 		const auto left = static_cast<std::int64_t>(std::max(0.0, most - (before - balance())));
 		had += prices[at] * row.perDay *
-		       (consume(std::span{&row.itemId, 1}, required, 1.0 + row.premium, left) / required);
+		       (consume(std::span{&row.itemId, 1}, required, MostMarkup(registry, rules, row), left) /
+		        required);
 	}
 	PayTogether(pantry.classes, asked, before - balance());
 	const double supplied = cost > 0.0 ? had / cost : 1.0;
@@ -3386,7 +3417,7 @@ void Households(SimWorld &world, const Rules &rules)
 				    pressure + smoothing * ((required - consumed) / required - pressure), 0.0, 1.0);
 			}
 			PayTogether(pantry.classes, people, before - balance());
-			Furnish(rules, economy, pantry, days, balance, consume);
+			Furnish(registry, rules, economy, pantry, days, balance, consume);
 		}
 		pantry.severity = Severity(met);
 		if (pantry.severity > 0.0)
@@ -3554,7 +3585,7 @@ void Steer(SimWorld &world, const Rules &rules)
 		    region.basicIncomeOn ? region.basicIncome : 0,
 		    WorkRate(region.health, region.happiness, rules.condition),
 		    Wanting(
-		        rules, economy,
+		        registry, rules, economy,
 		        registry.get<const World::Pantry>(
 		            rules.identities.Require(Kind::Household, economy.regionId)),
 		        region.population),

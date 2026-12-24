@@ -465,6 +465,19 @@ enum class Reach
 
 inline constexpr std::size_t kReachCount = 3;
 
+// What docking at a venue would risk of a ship setting out now (L120; Travel::RiskAt): the contraband
+// aboard there, by item, the chance of a search in basis points, and the fine if there is one, in whole
+// credits; and, whatever is aboard, the goods banned there, by item ID.
+struct CustomsRisk
+{
+	std::vector<World::Lot> contraband{};
+	int searchBps{0};
+	std::int64_t fine{0};
+	std::vector<std::string> banned{};
+
+	bool operator==(const CustomsRisk &) const = default;
+};
+
 // A venue as a ship would travel to it now (Trips): its star system and planet, the planet empty for
 // one in open space, and how far off it is; what Travel would answer, Succeeded for a journey it would
 // start; the lanes it takes, and the gates it enters them by, in order; what is paid as it starts, in
@@ -489,6 +502,9 @@ struct Trip
 	int raidBps{0};
 	std::int64_t premium{0};
 	bool insured{false};
+
+	// What its customs would make of the cargo aboard now (L120): nothing for lawful goods.
+	CustomsRisk customs{};
 
 	bool operator==(const Trip &) const = default;
 };

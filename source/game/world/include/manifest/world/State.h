@@ -379,8 +379,8 @@ struct Freight
 	std::uint64_t collected{0};
 	std::uint64_t delivered{0};
 
-	// Of those collected, the totes raiders took from the ship (L23), which come back to no one: the
-	// bond pays the shipper for them as for any undelivered.
+	// Of those collected, the totes raiders (L23) or customs (L120) took from the ship, which come back
+	// to no one: the bond pays the shipper for them as for any undelivered.
 	std::uint64_t raided{0};
 
 	std::uint64_t Aboard() const
@@ -559,6 +559,17 @@ struct Insurance
 
 std::optional<std::string> Broken(const Insurance &insurance);
 
+// What a station's customs did as a ship docked with contraband aboard (L120): searched it, taking all
+// of it, by item, for a fine in whole credits, paid or owed (Debts); or waved it through.
+struct Customs
+{
+	bool searched{false};
+	std::vector<Lot> taken{};
+	std::int64_t fine{0};
+
+	bool operator==(const Customs &) const = default;
+};
+
 // A ship's journey to a venue, from the Travel command that started it, on the ship's entity. One is
 // under way until its leg is Arrived or Failed, which a new journey replaces.
 struct Journey
@@ -595,6 +606,10 @@ struct Journey
 
 	// What raiders have taken from it on the way (L23), its company's goods and freight alike, by item.
 	std::vector<Lot> raided{};
+
+	// What customs did as it docked with contraband aboard (L120); none for a ship with none, or
+	// before.
+	std::optional<Customs> customs{};
 
 	// What its company pays as it docks for being rescued out of air (D-209), whole credits, above 0
 	// for a tow alone: a tug's journey, whose station is the nearest and whose drive is the tug's.

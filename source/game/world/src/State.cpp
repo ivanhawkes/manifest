@@ -10,6 +10,7 @@
 #include <jettison/math/Integer.h>
 #include <jettison/reflect/Reflect.h>
 
+#include <manifest/world/Customs.h>
 #include <manifest/world/Identities.h>
 #include <manifest/world/Social.h>
 
@@ -245,6 +246,9 @@ std::optional<std::string> Broken(const Journey &journey)
 			return "a journey's fuel paid is less than nothing, or no number";
 	if (journey.fine < 0 || journey.docking < 0 || journey.rescueFee < 0)
 		return "a journey's fine, docking fee or rescue's is less than nothing";
+	if (journey.customs &&
+	    (journey.customs->fine < 0 || journey.customs->searched == journey.customs->taken.empty()))
+		return "a journey's search fined less than nothing, or took what no search did";
 	return std::nullopt;
 }
 
@@ -1187,6 +1191,10 @@ void RegisterTypes()
 		RegisterType<Licences>("Manifest.World.Licences")
 		    .Field<&Licences::polities>("polities", kSaved);
 		RegisterType<Claims>("Manifest.World.Claims").Field<&Claims::grants>("grants", kSaved);
+		RegisterType<Customs>("Manifest.World.Customs")
+		    .Field<&Customs::searched>("searched", kSaved)
+		    .Field<&Customs::taken>("taken", kSaved)
+		    .Field<&Customs::fine>("fine", kSaved);
 		RegisterType<Journey>("Manifest.World.Journey")
 		    .Field<&Journey::venueId>("venueId", kSaved)
 		    .Field<&Journey::leg>("leg", kSaved)
@@ -1200,6 +1208,7 @@ void RegisterTypes()
 		    .Field<&Journey::gate>("gate", kSaved)
 		    .Field<&Journey::route>("route", kSaved)
 		    .Field<&Journey::raided>("raided", kSaved)
+		    .Field<&Journey::customs>("customs", kSaved)
 		    .Field<&Journey::rescueFee>("rescueFee", kSaved);
 		RegisterType<Holding>("Manifest.World.Holding")
 		    .Field<&Holding::venueId>("venueId", kSaved)
@@ -1750,6 +1759,7 @@ void RegisterTypes()
 		RegisterType<IdentityCounters>("Manifest.World.IdentityCounters")
 		    .Field<&IdentityCounters::issued>("issued", kSaved);
 		RegisterSocialTypes();
+		RegisterCustomsTypes();
 		return true;
 	}();
 	(void)registered;

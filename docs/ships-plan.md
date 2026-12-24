@@ -75,8 +75,8 @@ The new fuels are new trade goods:
   water.
 - **Pulse units** (`ItemPulseUnits`, counted by the unit, 100 kg and 10 credits each),
   made only at polity-operated venues and sold only to a ship whose owner that
-  [polity](glossary.md#polity) licenses. Carried without a licence, they are contraband. No licence
-  exists in the code yet; one is [planned](#the-licence).
+  [polity](glossary.md#polity) licenses. Carried without a
+  [licence](#the-licence), they are contraband.
 
 The hauler's neutrons want shielding, which is hull mass. The pulse drive's fallout is why its
 radius covers populated bodies too.
@@ -233,8 +233,8 @@ A [polity](glossary.md#polity) licenses a company to buy pulse units at the venu
 - **Revoked** by an AI polity when the company owes it an override's fine it could not pay
   ([below](#the-emergency-override)), or by a player's polity. Revoking cancels the company's
   resting buys of licensed items at the polity's venues (`Trade::CancelAt`), their escrow returned,
-  so no ask fills them later. Units carried without a licence are contraband in
-  name only: nothing inspects or seizes them yet.
+  so no ask fills them later. Units carried without a licence are contraband,
+  which [customs](travel.md#customs) search for.
 
 #### The dry dock
 

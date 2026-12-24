@@ -140,13 +140,15 @@ sequenceDiagram
 | `fare` | `Manifest.Travel.SetFareScale` |
 | `haul` | `Manifest.Company.HaulMoongate` |
 | `fines`, `forgive` | `Manifest.Travel.SetFines`, `Forgive` |
+| `ban` | `Manifest.Travel.SetBan` |
 
 The commands' rules belong to their modules: [companies](companies.md), [trading](trading.md),
 [travel](travel.md), [stations](stations.md), [policies](policies.md) and
 [governance](governance.md).
 
 `observe [principal]` prints `Query::Observe`'s [snapshot](glossary.md#snapshot-query) for that
-principal, or for the administrator with none. It shows the company's credits and holdings, each
+principal, or for the administrator with none. It shows the company's credits and holdings, its
+[social score](companies.md#the-social-score) with its marks and every other company's score, each
 ship (its name, dock, journey, hold, systems, fuel, policy, job, booking, cargo, opened totes, life support),
 resting orders and sealed bids, then the player's [market reports](glossary.md#report-market), live or stale
 with their age and each with its venue's posted fees and any booking terms, the player's own tenders (every one, to the host) and [freight contracts](trading.md#freight-contracts) (those it ships, carries or has bid on, and, with `freight list`, the open ones at a venue; its own sealed bid is among its bids, no other's), and every region with its governor, condition, [corruption band](governance.md#what-players-see-of-corruption), wage-tax rate and, to its governor and

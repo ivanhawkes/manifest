@@ -239,6 +239,9 @@ struct RegionView
 	std::vector<World::Pardon> pardons{};
 	std::vector<FineOwed> owed{};
 
+	// The goods its governor bans (L120), by item ID.
+	std::vector<std::string> bans{};
+
 	// What companies lend it and are owed (L30), in the order first offered, every player's to see: a
 	// lender judges by it, and a buyer what stands against it.
 	std::vector<World::CreditLine> credit{};

@@ -39,9 +39,11 @@
 #include <manifest/procurement/Procurement.h>
 #include <manifest/trade/Credit.h>
 #include <manifest/trade/Trade.h>
+#include <manifest/travel/Customs.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/Customs.h>
 #include <manifest/world/FromContent.h>
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
@@ -758,12 +760,33 @@ struct Context
 	}
 
 
+	// Whether the ship would dock at the venue with nothing aboard that is contraband there (L120), as
+	// a policy never does; and where it is docked it is past the search.
+	bool Lawful(const std::string &venueId) const
+	{
+		return Record().dockedAt == venueId ||
+		       Travel::ContrabandAboard(
+		           Registry(), rules.identities, rules.content, ship, venueId, world.Clock().Step())
+		           .Empty();
+	}
+
+
+	// Whether the good is banned at the venue: no policy buys or sells one there.
+	bool Banned(const std::string &venueId, const std::string &itemId) const
+	{
+		const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, venueId);
+		return pVenue != nullptr && World::Banned(Registry(), rules.identities, *pVenue, itemId);
+	}
+
+
 	// Whether a pad of the venue takes the ship's hull (Content::PadFits), and the venue admits its
-	// company (World::Admits): a job routes round a private port that denies it (L04).
+	// company (World::Admits): a job routes round a private port that denies it (L04), and one where
+	// something aboard is contraband.
 	bool Fits(const std::string &venueId) const
 	{
 		return Content::PadFits(rules.content, venueId, Record().hullId) &&
-		       World::Admits(Registry(), rules.identities, rules.content, venueId, ship);
+		       World::Admits(Registry(), rules.identities, rules.content, venueId, ship) &&
+		       Lawful(venueId);
 	}
 
 
@@ -838,7 +861,8 @@ struct Context
 
 	// Starts the ship's journey to the venue, an override where that earns more of a job estimated to
 	// make so much (Overriding), its docking fee, tolls and fine charges of the lot aboard; blocked
-	// when the journey is refused, or the ship's air would not last the way (D-209).
+	// when the journey is refused, the ship's air would not last the way (D-209), or something aboard
+	// is contraband there.
 	void Go(const std::string &venueId, Phase phase, std::int64_t estimate) const
 	{
 		// To its source, the rest of the route goes on to its destination, unless that is the same.
@@ -846,7 +870,7 @@ struct Context
 		    phase == Phase::ToSource && Job().destinationId != venueId ? venueId : std::string{};
 		const std::string to = via.empty() ? venueId : Job().destinationId;
 		std::vector<Leg> legs = Legs(via, to);
-		if (!Priced(legs, Thrust(), 0.0).airLasts)
+		if (!Lawful(venueId) || !Priced(legs, Thrust(), 0.0).airLasts)
 			return Block(World::Blockage::Refused);
 		const auto sent = [&](bool override)
 		{
@@ -1191,6 +1215,13 @@ std::optional<Deal> ChooseTrade(const Context &context)
 	std::vector<bool> fits(venues.size());
 	for (std::size_t venue = 0; venue < venues.size(); ++venue)
 		fits[venue] = context.Fits(venues[venue]);
+	std::vector<std::vector<std::string>> bans(venues.size());
+	for (std::size_t venue = 0; venue < venues.size(); ++venue)
+		if (const Content::VenueDefinition *pVenue =
+		        Content::FindVenue(context.rules.content, venues[venue]))
+			bans[venue] = World::BannedAt(context.Registry(), context.rules.identities, *pVenue);
+	const auto banned = [&bans](std::size_t venue, const std::string &itemId)
+	{ return std::ranges::binary_search(bans[venue], itemId); };
 
 	// A route between two venues with a pad the hull fits, its least seconds, at the most thrust, and
 	// what it costs whatever the burn, its fees and tolls.
@@ -1250,7 +1281,7 @@ std::optional<Deal> ChooseTrade(const Context &context)
 		{
 			const Rules::Item &item = context.rules.items[index];
 			const World::Line *pAsk = LineOf(reports, venues[source], item.itemId);
-			if (!pAsk || pAsk->asks.empty() || !fits[source])
+			if (!pAsk || pAsk->asks.empty() || !fits[source] || banned(source, item.itemId))
 				continue;
 			if (const auto others = making.find({venues[source], item.itemId});
 			    others != making.end() && record.dockedAt != venues[source] &&
@@ -1266,7 +1297,8 @@ std::optional<Deal> ChooseTrade(const Context &context)
 				const World::Line *pBid = expected ? &*expected : nullptr;
 
 				// No charge is below 0, so a bid no higher than the ask makes nothing.
-				if (destination == source || !pBid || pBid->Bid() <= pAsk->Ask() || !fits[destination])
+				if (destination == source || !pBid || pBid->Bid() <= pAsk->Ask() ||
+				    !fits[destination] || banned(destination, item.itemId))
 					continue;
 				const auto totes =
 				    static_cast<double>(std::min({Totes(pAsk->asks), Totes(pBid->bids), free}));
@@ -1483,8 +1515,9 @@ std::optional<Supply> SupplyOf(
 	std::optional<Supply> best;
 	for (const std::string &sourceId : context.rules.venues)
 	{
-		const World::Line *pAsk =
-		    context.Fits(sourceId) ? LineOf(context.Markets(), sourceId, tender.itemId) : nullptr;
+		const World::Line *pAsk = context.Fits(sourceId) && !context.Banned(sourceId, tender.itemId)
+		                              ? LineOf(context.Markets(), sourceId, tender.itemId)
+		                              : nullptr;
 		const std::optional<Walked> buy =
 		    pAsk ? Walk(pAsk->asks, totes, item.unitsPerTote, context.rules.feeBps, true)
 		         : std::nullopt;

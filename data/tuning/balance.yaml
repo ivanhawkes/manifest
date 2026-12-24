@@ -463,6 +463,19 @@ rescue:
   accelerationMilliG: 250
   airDays: 10
 
+# Customs (L120, D-214): a station searches ships that dock with contraband. All best guesses. A tenth of the hold of a compact
+# (43 cubic metres, 32 totes) is found one time in twelve and a full one one in six; the starter's full 160
+# totes one in four, the medium freighter's 4,000 two in three, the pulse carrier's nine in ten.
+# The fine is twice what the contraband is worth at base prices. A region whose own law bans a
+# good people want still buys it, at up to three times the going price.
+customs:
+  hullCubicMetres: 32
+  hullBps: 300
+  contrabandBps: 250
+  mostBps: 9000
+  fineBps: 20000
+  wantedMarkup: 3
+
 # A company's social score (L122, D-215), all best guesses: from 500 on a scale of 0 to 1,000, drifting a twentieth of
 # the way back to the start each day, so half of a mark is lived down in a fortnight. A good mark is
 # made once a week a kind and only for a deal of 1,000 credits, so the most arranged deals can hold is 25 points

@@ -2,6 +2,7 @@
 
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Lanes.h>
+#include <manifest/world/Customs.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/Social.h>
 #include <manifest/world/World.h>
@@ -200,6 +201,9 @@ Snapshot Observe(
 			const entt::entity governor =
 			    identities.Require(World::Kind::Organisation, region.governorId);
 			const World::Organisation &organisation = registry.get<World::Organisation>(governor);
+			if (const auto *pBans = registry.try_get<const World::Bans>(governor))
+				for (const World::Ban &ban : pBans->goods)
+					view.bans.push_back(ban.itemId);
 			view.governorName = organisation.displayName;
 			view.playerGoverned = !organisation.principalId.empty();
 			director = organisation.principalId;

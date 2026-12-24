@@ -249,6 +249,44 @@ the rest still owed.
 
 An autopilot's estimate counts neither the risk nor the premium, and an NPC insures nothing.
 
+### Customs
+
+A station searches ships that dock with contraband aboard ([D-214](decision-ledger.md#d-214); `manifest/travel/Customs.h`).
+
+- **Whose law.** The polity that operates the station, and the governors of the regions it serves (`World::LawsAt`). At
+  a station with neither, nothing is contraband.
+- **Contraband** is a good any of them bans, or a [licensed](companies.md#licences) one when none of them licenses the
+  ship's company. A ban counts from the step after it is made for a ship that sets out then; one already on its
+  way was not told of it. A licence is judged as the ship docks. What a company still owes a tender at that station is
+  lawful: the government called for it. Pulse units spare in the hold count, those in the magazine do not.
+- **Banning.** `SetBan{organisationId, itemId, banned}`, sent by the player directing the polity. Refused
+  `NotBannable` for a licensed good, one a need is met by, passengers, oxygen, scrubber cartridges, reaction mass and
+  pellets, so no ban starves a region or strands a ship. A scenario's organisation may ban goods from the start
+  (`bans`), and a governor's bans are on the regions screen.
+- **The search** is drawn from the step and the ship as it docks, as a [raid](#raiders) is, so a replay is searched
+  alike. The chance is `customs.hullBps` (300) for each doubling of the hull's box past 32 cubic metres, and
+  `customs.contrabandBps` (250) for each of the totes of contraband, to `customs.mostBps` (9,000):
+
+| Hull | 3 totes | A full hold |
+| --- | --- | --- |
+| Compact, 43 m³ | 8% | 18% (32 totes) |
+| Starter, 113 m³ | 11% | 26% (160) |
+| Medium freighter, 120,000 m³ | 41% | 66% (4,000) |
+| Pulse carrier, 1.2 million m³ | 53% | 90% (160,000) |
+
+- **Caught**, the company loses all the contraband, which is destroyed, and is fined `customs.fineBps` (twice) of what it
+  is worth at base prices, shared evenly among the regions the station serves. What it cannot pay is
+  [owed](companies.md#fines-owed), and a polity the AI runs that it then owes revokes its licence. It is marked against
+  its [social score](companies.md#the-social-score). It keeps the ship and the lawful cargo.
+- **Freight** that is contraband is taken with the carrier's own, and the carrier fined and marked for it. The contract
+  counts it as raiders' takings, so the shipper is paid from the bond.
+- **Never searched:** a ship with no contraband, which is neither drawn for nor delayed, and one a tug brings in.
+- **Told.** Each quoted trip has the contraband aboard there, the chance and the fine, and the goods banned there
+  (`Trip::customs`). `World::Journey::customs` says what happened as it docked.
+
+A [standing policy](policies.md#choosing-a-trade), a player's or an NPC's, never carries contraband. What a ban does to
+the price is in [economy](economy.md#banned-goods).
+
 ### Rescues
 
 A ship off its pad whose own oxygen or scrubbing is all spent is rescued ([D-209](decision-ledger.md#d-209),
@@ -692,7 +730,8 @@ The settled choices are in [decisions](decision-ledger.md#travel-and-fuel). The 
 [D-132](decision-ledger.md#d-132) (moongates and the fare scale),
 [D-155](decision-ledger.md#d-155) (handing the helm over),
 [D-165](decision-ledger.md#d-165) (crossing a stargate pair),
-[D-209](decision-ledger.md#d-209) (rescues) and
+[D-209](decision-ledger.md#d-209) (rescues),
+[D-214](decision-ledger.md#d-214) (customs) and
 [D-166](decision-ledger.md#d-166) (rival pairs, and a journey kept to its route). How it was built is in the
 [Stage 4 record](history/stage-4-trading-plan.md#delivered-w05-2026-11-20), with W17 and W21 after
 it.

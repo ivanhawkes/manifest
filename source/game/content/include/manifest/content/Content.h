@@ -176,6 +176,11 @@ const ScenarioDefinition &SelectedScenario(const ContentSet &content);
 // The game mode's item by its ID, or null for none.
 const Core::ItemNode *FindItem(const ContentSet &content, std::string_view itemId);
 
+// Whether a polity may ban the item (L120): one of the game mode's that is not licensed, that no need
+// is met by and no ship lives or flies on, its oxygen, cartridges, reaction mass and any drive's
+// pellets, so that no ban starves a region or strands a ship.
+bool Bannable(const ContentSet &content, std::string_view itemId);
+
 // The game mode's skill by its ID, or null for none.
 const Core::SkillNode *FindSkill(const ContentSet &content, std::string_view skillId);
 

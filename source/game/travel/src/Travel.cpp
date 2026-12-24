@@ -46,6 +46,7 @@
 #include <manifest/content/Content.h>
 #include <manifest/content/Definitions.h>
 #include <manifest/content/PadPoles.h>
+#include <manifest/travel/Customs.h>
 #include <manifest/travel/Raids.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/LifeSupport.h>
@@ -373,6 +374,20 @@ bool Levy(
 }
 
 
+// Whether the organisation is a polity no player directs, which licenses by itself.
+bool AiPolity(
+    const entt::registry &registry, const World::Identities &identities,
+    const std::string &organisationId)
+{
+	const entt::entity organisation = identities.Find(Kind::Organisation, organisationId);
+	const auto *pOrganisation = organisation == entt::null
+	                                ? nullptr
+	                                : registry.try_get<const World::Organisation>(organisation);
+	return pOrganisation && pOrganisation->kind == Content::OrganisationKind::Polity &&
+	       pOrganisation->principalId.empty();
+}
+
+
 // An override's fines charged and its harm done (W22b): a station's sphere's to its venue's account, a
 // planet's evenly to the public accounts of the regions on it, by region ID, the remainder to the
 // first, each paid in that order while the credits last and the rest owed (World::Debts); each region
@@ -386,12 +401,7 @@ void Inflict(
 	std::vector<std::string> polities;
 	const auto revoked = [&](const std::string &organisationId)
 	{
-		const entt::entity organisation = rules.identities.Find(Kind::Organisation, organisationId);
-		const auto *pOrganisation = organisation == entt::null
-		                                ? nullptr
-		                                : registry.try_get<const World::Organisation>(organisation);
-		if (pOrganisation && pOrganisation->kind == Content::OrganisationKind::Polity &&
-		    pOrganisation->principalId.empty() &&
+		if (AiPolity(registry, rules.identities, organisationId) &&
 		    std::ranges::find(polities, organisationId) == polities.end())
 			polities.push_back(organisationId);
 	};
@@ -1483,6 +1493,64 @@ void TakeDocking(SimWorld &world, const Rules &rules, entt::entity ship, World::
 }
 
 
+// A ship docked past its station's customs (Travel::Search, D-214): the fine for what a search took
+// shared evenly among the regions the station serves, or its venue's where it serves none, paid as far
+// as its company can and the rest owed, an AI-run polity owed revoking its licence as for an
+// override's; and its company marked for it.
+void Inspected(SimWorld &world, const Rules &rules, entt::entity ship)
+{
+	entt::registry &registry = world.Registry();
+	const std::int64_t fine = Search(world, rules.identities, rules.fleet, ship);
+	const World::Journey &journey = registry.get<const World::Journey>(ship);
+	if (!journey.customs || !journey.customs->searched)
+		return;
+	const std::string companyId = registry.get<const World::Ship>(ship).companyId;
+	const std::string venueId = journey.venueId;
+	const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, venueId);
+	JETTISON_VERIFY(pVenue != nullptr);
+	World::Account &account =
+	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, companyId));
+	const std::int64_t before = account.balance;
+	std::int64_t credits = before;
+	std::vector<std::string> owed;
+	const std::size_t shares = pVenue->regions.size();
+	for (std::size_t at = 0; at < shares; ++at)
+	{
+		const std::string &regionId = pVenue->regions[at].regionId;
+		const std::string &governorId =
+		    registry.get<const World::Region>(rules.identities.Require(Kind::Region, regionId))
+		        .governorId;
+		if (Levy(
+		        registry, rules.identities, companyId, Kind::PublicAccount, regionId, governorId,
+		        World::ShareOf(fine, shares, at), credits))
+			owed.push_back(governorId);
+	}
+	if (shares == 0)
+	{
+		const std::string &operatorId =
+		    registry.get<const World::Broker>(rules.identities.Require(Kind::Broker, venueId))
+		        .operatorId;
+		if (Levy(
+		        registry, rules.identities, companyId, Kind::VenueAccount, venueId, operatorId, fine,
+		        credits))
+			owed.push_back(operatorId);
+	}
+	account.balance = credits;
+	if (credits != before)
+		world.Events().Emit(
+		    World::Activity{
+		        .what = "fine",
+		        .companyId = companyId,
+		        .shipId = registry.get<const World::Identity>(ship).id,
+		        .placeId = venueId,
+		        .credits = credits - before});
+	for (const std::string &polity : owed)
+		if (AiPolity(registry, rules.identities, polity))
+			rules.fleet.Revoke(world, companyId, polity);
+	World::Judge(world, rules.identities, companyId, World::Conduct::Smuggling, fine, venueId);
+}
+
+
 // A rescued ship docked (D-209): the fee charged as a planet's fine is (D-140), shared evenly among the
 // regions on the station's planet, by region ID, or its venue's where none are, paid as far as its
 // company can and the rest owed; and the days of air it buys, its tanks and cartridges topped up to
@@ -1696,6 +1764,8 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 				TakeDocking(world, rules, ship, journey);
 				if (journey.rescueFee > 0)
 					Rescued(world, rules, ship, journey);
+				else
+					Inspected(world, rules, ship);
 				if (const auto *pInsurance = registry.try_get<const World::Insurance>(ship);
 				    pInsurance && pInsurance->when == World::Insure::Always)
 					(void)PayClaim(world, rules.identities, ship);
@@ -2521,6 +2591,7 @@ void RegisterTypes()
 		RegisterType<SetFareScale>("Manifest.Travel.SetFareScale")
 		    .Field<&SetFareScale::gateId>("gateId", Attribute::Saved)
 		    .Field<&SetFareScale::scaleBps>("scaleBps", Attribute::Saved);
+		RegisterCustomsTypes();
 		RegisterType<SetFines>("Manifest.Travel.SetFines")
 		    .Field<&SetFines::regionId>("regionId", Attribute::Saved)
 		    .Field<&SetFines::overrideBps>("overrideBps", Attribute::Saved);
@@ -2921,6 +2992,7 @@ std::vector<Trip> Trips(
 		trip.result = Reckon(world, identities, fleet, actor, travel, reckoned);
 		trip.jumps = static_cast<std::uint32_t>(reckoned.jumps.size());
 		trip.charges = reckoned.fee + reckoned.owed + reckoned.toll + reckoned.Fine();
+		trip.customs = RiskAt(world, identities, fleet, ship, venue.venueId);
 		for (const Content::Jump &jump : reckoned.jumps)
 		{
 			trip.gates.push_back(jump.gate);
@@ -3093,6 +3165,7 @@ Fleet &Register(
 	    std::string{kSetFines}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetFines &set)
 	    { return FinesSet(target, *rules, actor, set); });
+	RegisterCustoms(requests, identities, content);
 	requests.Register<Forgive>(
 	    std::string{kForgive}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Forgive &forgive)

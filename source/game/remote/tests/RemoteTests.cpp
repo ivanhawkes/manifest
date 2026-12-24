@@ -170,6 +170,7 @@ TEST_CASE(
 	Query::RegionView region;
 	region.regionId = "RegionPhestosVale";
 	region.overrideFineBps = 12'000;
+	region.bans = {"ItemTin"};
 	region.corruption = World::CorruptionBand::High;
 	region.pardons = {{"Company2", 40, 9}};
 	region.owed = {{"Company1", 80}};
@@ -179,6 +180,10 @@ TEST_CASE(
 	region.facilities =
 	    World::Facilities{{{"FacilityVale", Manifest::Content::FacilityKind::Smelter, true}}};
 	snapshot.regions = {region};
+	Manifest::Travel::Trip trip;
+	trip.venueId = "VenueDyflinn";
+	trip.customs = {{{"ItemTin", 3}}, 800, 900, {"ItemTin"}};
+	snapshot.trips = {trip};
 	const Jettison::Serialise::FormatVersion version{kVersion};
 	CHECK(
 	    Jettison::Serialise::BinaryArchive::Read<Query::Snapshot>(
