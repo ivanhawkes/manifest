@@ -110,6 +110,9 @@ TEST_CASE("The table lists each way of an axis on the input that pushes it, by i
 	CHECK(on("rollLeft", InputColumn::Gamepad) == Inputs{{kLeftX, -1}});
 	CHECK(on("dock", InputColumn::Joystick) == Inputs{{Button(0, 3), 1}});
 	CHECK(on("hud", InputColumn::Keyboard) == Inputs{{Character('h'), 1}});
+	CHECK(on("lamps", InputColumn::Keyboard) == Inputs{{Character('t'), 1}});
+	CHECK(on("lamps", InputColumn::Gamepad) == Inputs{{Jettison::Input::Gamepad::Guide, 1}});
+	CHECK(on("lamps", InputColumn::Joystick) == Inputs{{Button(0, 7), 1}});
 
 	// A vector's four ways are four rows.
 	CHECK(on("cameraLeft", InputColumn::Keyboard) == Inputs{{Character('a'), 1}});
@@ -160,22 +163,22 @@ TEST_CASE("A cell takes its own device's inputs, no stick for a button, and neve
 TEST_CASE("An input put on one way of an axis keeps the other way's, and the other devices' stay")
 {
 	Fixture fixture;
-	CHECK(fixture.Assign("throttleUp", Character('t')).empty());
+	CHECK(fixture.Assign("throttleUp", Character('u')).empty());
 	CHECK(
-	    fixture.Bound("throttleUp") == "GamepadAxis.RightTrigger/GamepadAxis.LeftTrigger, Key.T/Key.S");
+	    fixture.Bound("throttleUp") == "GamepadAxis.RightTrigger/GamepadAxis.LeftTrigger, Key.U/Key.S");
 	CHECK(fixture.Assign("throttleDown", Character('y')).empty());
 	CHECK(
-	    fixture.Bound("throttleUp") == "GamepadAxis.RightTrigger/GamepadAxis.LeftTrigger, Key.T/Key.Y");
+	    fixture.Bound("throttleUp") == "GamepadAxis.RightTrigger/GamepadAxis.LeftTrigger, Key.U/Key.Y");
 
 	// A stick pushed forward, which reads negative, for more throttle takes both ways of it, from the
 	// pitch it was on; a button for one way of it then leaves the other way none.
 	CHECK(fixture.Assign("throttleUp", kLeftY, -1) == Ids{"pitchUp", "pitchDown"});
-	CHECK(fixture.Bound("throttleUp") == "Key.T/Key.Y, GamepadAxis.LeftY*-1");
+	CHECK(fixture.Bound("throttleUp") == "Key.U/Key.Y, GamepadAxis.LeftY*-1");
 	CHECK(fixture.Bound("pitchUp") == "Key.Down/Key.Up, Joystick1.Axis1");
 	CHECK(fixture.Assign("throttleDown", kSquare) == Ids{"dock"});
-	CHECK(fixture.Bound("throttleUp") == "Key.T/Key.Y, Gamepad.X*-1");
+	CHECK(fixture.Bound("throttleUp") == "Key.U/Key.Y, Gamepad.X*-1");
 	CHECK(fixture.Assign("throttleUp", kR2).empty());
-	CHECK(fixture.Bound("throttleUp") == "Key.T/Key.Y, GamepadAxis.RightTrigger/Gamepad.X");
+	CHECK(fixture.Bound("throttleUp") == "Key.U/Key.Y, GamepadAxis.RightTrigger/Gamepad.X");
 
 	// Flown by: the input does what its row says.
 	fixture.input.PushContext(PilotInput::kContext);
@@ -269,9 +272,9 @@ TEST_CASE("A control the console has too is changed, taken and put back in both 
 		CHECK(fixture.BoundIn("console", action) == shell);
 		return shell;
 	};
-	CHECK(fixture.Assign("console", Character('t')).empty());
-	CHECK(both("toggle_console") == "Key.T");
-	CHECK(fixture.Assign("back", Jettison::Input::Gamepad::Guide).empty());
+	CHECK(fixture.Assign("console", Character('u')).empty());
+	CHECK(both("toggle_console") == "Key.U");
+	CHECK(fixture.Assign("back", Jettison::Input::Gamepad::Guide) == Ids{"lamps"});
 	CHECK(both("back") == "Key.Escape, Gamepad.Guide");
 	CHECK(fixture.Assign("back", Jettison::Input::Keys::F4).empty());
 	CHECK(both("back") == "Gamepad.Guide, Key.F4");
@@ -280,16 +283,16 @@ TEST_CASE("A control the console has too is changed, taken and put back in both 
 	fixture.input.PushContext("shell");
 	fixture.input.PushContext("console");
 	fixture.input.Poll();
-	fixture.input.SetButton(Character('t'), true);
+	fixture.input.SetButton(Character('u'), true);
 	fixture.input.Poll();
 	CHECK(fixture.input.WasPressedThisFrame(fixture.input.Action("toggle_console")));
 
 	Jettison::Core::Config settings;
 	fixture.input.SaveBindings(settings);
-	CHECK(settings.GetString("input.shell.toggle_console") == "Key.T");
-	CHECK(settings.GetString("input.console.toggle_console") == "Key.T");
+	CHECK(settings.GetString("input.shell.toggle_console") == "Key.U");
+	CHECK(settings.GetString("input.console.toggle_console") == "Key.U");
 
-	CHECK(fixture.Assign("quickSave", Character('t')) == Ids{"console"});
+	CHECK(fixture.Assign("quickSave", Character('u')) == Ids{"console"});
 	CHECK(both("toggle_console").empty());
 	CHECK(ResetControl(fixture.input, fixture.Row("console")).empty());
 	CHECK(both("toggle_console") == "Key.GraveAccent");

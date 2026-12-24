@@ -1,0 +1,6 @@
+# A ship whose cabin has a lamp and no switch, which the validator refuses.
+version: 1
+model: models/ships/starter-a/starter-a.glb
+modelLength: 9.8
+lamps:
+  - {at: [0, 0.08, -0.25], facing: [0, -1, 0], along: [0.02, 0, 0], width: 0.003, glow: 1, reach: 0.17}

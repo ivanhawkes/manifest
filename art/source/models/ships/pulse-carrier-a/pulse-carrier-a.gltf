@@ -1,6 +1,6 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
+		"generator":"Khronos glTF Blender I/O v5.3.43",
 		"version":"2.0"
 	},
 	"extensionsUsed":[
@@ -236,7 +236,7 @@
 		{
 			"bufferView":8,
 			"componentType":5126,
-			"count":42730,
+			"count":42850,
 			"max":[
 				38,
 				28,
@@ -252,29 +252,29 @@
 		{
 			"bufferView":9,
 			"componentType":5126,
-			"count":42730,
+			"count":42850,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":10,
 			"componentType":5123,
-			"count":42730,
+			"count":42850,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":11,
 			"componentType":5123,
-			"count":122880,
+			"count":123540,
 			"type":"SCALAR"
 		},
 		{
 			"bufferView":12,
 			"componentType":5126,
-			"count":4282,
+			"count":4230,
 			"max":[
 				31.220001220703125,
-				24,
+				20.450000762939453,
 				31.05000114440918
 			],
 			"min":[
@@ -287,20 +287,20 @@
 		{
 			"bufferView":13,
 			"componentType":5126,
-			"count":4282,
+			"count":4230,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":14,
 			"componentType":5123,
-			"count":4282,
+			"count":4230,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":15,
 			"componentType":5123,
-			"count":7908,
+			"count":7812,
 			"type":"SCALAR"
 		},
 		{
@@ -390,80 +390,80 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":512760,
+			"byteLength":514200,
 			"byteOffset":1641700,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":512760,
-			"byteOffset":2154460,
+			"byteLength":514200,
+			"byteOffset":2155900,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":341840,
-			"byteOffset":2667220,
+			"byteLength":342800,
+			"byteOffset":2670100,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":245760,
-			"byteOffset":3009060,
+			"byteLength":247080,
+			"byteOffset":3012900,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":51384,
-			"byteOffset":3254820,
+			"byteLength":50760,
+			"byteOffset":3259980,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":51384,
-			"byteOffset":3306204,
+			"byteLength":50760,
+			"byteOffset":3310740,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":34256,
-			"byteOffset":3357588,
+			"byteLength":33840,
+			"byteOffset":3361500,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":15816,
-			"byteOffset":3391844,
+			"byteLength":15624,
+			"byteOffset":3395340,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":1344,
-			"byteOffset":3407660,
+			"byteOffset":3410964,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1344,
-			"byteOffset":3409004,
+			"byteOffset":3412308,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":896,
-			"byteOffset":3410348,
+			"byteOffset":3413652,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":528,
-			"byteOffset":3411244,
+			"byteOffset":3414548,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":3411772,
+			"byteLength":3415076,
 			"uri":"pulse-carrier-a.bin"
 		}
 	]

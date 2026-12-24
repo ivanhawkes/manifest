@@ -28,6 +28,7 @@ constexpr std::int32_t kAssistButton = 1;
 constexpr std::int32_t kViewButton = 2;
 constexpr std::int32_t kDockButton = 3;
 constexpr std::int32_t kFirstScreenButton = 4;
+constexpr std::int32_t kLampsButton = 7;
 
 // Pushed forward, a stick or a throttle reads negative, so what asks for more of a demand when pushed
 // forward scales it by this.
@@ -62,6 +63,7 @@ PilotInput::PilotInput(Jettison::Input::InputSystem &input)
 	for (std::size_t place = 0; place < kCabinPlaces.size(); ++place)
 		m_screens[place] =
 		    input.DefineAction(std::format("helm_screen_{}", kCabinPlaces[place]), ActionType::Button);
+	m_lamps = input.DefineAction("helm_lamps", ActionType::Button);
 	const std::string context{kContext};
 	input.DefineContext(context);
 
@@ -107,6 +109,11 @@ PilotInput::PilotInput(Jettison::Input::InputSystem &input)
 		    context, action,
 		    Binding{Button(kHotas, kFirstScreenButton + static_cast<std::int32_t>(place))});
 	}
+
+	// The one button of a gamepad that nothing else has.
+	input.Bind(context, m_lamps, Binding{Character('t')});
+	input.Bind(context, m_lamps, Binding{Gamepad::Guide});
+	input.Bind(context, m_lamps, Binding{Button(kHotas, kLampsButton)});
 }
 
 

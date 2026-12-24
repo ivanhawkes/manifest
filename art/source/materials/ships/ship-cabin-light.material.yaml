@@ -1,11 +1,11 @@
-# The dim strips in the starter's cabin, which show its dash and posts with the sun behind.
+# The lamps and strips of a cabin, each put there by the game, which gives it its colour and glow (MeshComponent's emissiveScale).
 # Written by scripts/make-ship-models.py.
 version: 1
 program: mesh
 parameters:
   - name: baseColor
-    value: [0.1, 0.08, 0.06, 1]
+    value: [0.1, 0.09, 0.08, 1]
   - name: metallicRoughness
     value: [0, 0.6, 0, 0]
   - name: emissive
-    value: [1, 0.5, 0.18, 0.1]
+    value: [1, 1, 1, 1]

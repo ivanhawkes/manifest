@@ -8,6 +8,7 @@
 #include <vector>
 
 #include <entt/entt.hpp>
+#include <glm/vec3.hpp>
 
 #include <jettison/math/Bounds.h>
 
@@ -25,6 +26,12 @@ inline constexpr std::string_view kButtonModel = "models/ships/cabin-button/cabi
 inline constexpr std::string_view kButtonClips = "animations/cabin-button.clip.yaml";
 inline constexpr float kDownSeconds = 0.06f;
 inline constexpr float kUpSeconds = 0.19f;
+
+// How far along a ray in the scene's frame, in its lengths, it meets the box about an entity's origin,
+// in that entity's axes, by half its sides; none for a miss, a box behind it or an entity not placed.
+std::optional<double> Meets(
+    const entt::registry &scene, entt::entity socket, const Jettison::Math::DRay &ray,
+    const glm::dvec3 &half);
 
 // The buttons of the screens in the cabin of the ship flown (docs/client.md, "The cabin's screens"),
 // each an entity that a clip moves and is heard by. A button does what it is for at the bottom of its

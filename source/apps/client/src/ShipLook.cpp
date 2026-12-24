@@ -23,6 +23,14 @@ constexpr Jettison::Serialise::FormatVersion kLookVersion{1};
 constexpr double kFarthestPart = 1.0;
 constexpr double kWidestPort = 0.5;
 
+// A cabin's light is for the cabin: one that reaches a ship's length from it is a mistake. And its
+// fitting is lit no brighter than the sun lights a white hull, about.
+constexpr double kFarthestReach = 0.5;
+constexpr float kBrightestLamp = 4.0f;
+
+// The sine of the least angle between the way a lamp shines and its length, for it to be laid by them.
+constexpr double kLeastAcross = 0.1;
+
 // The seconds over which a nozzle's warmth rises towards how hard it fires and falls back: a time
 // constant each, so it is two thirds of the way after that long. Slow, as hot metal is; a jet's pulse
 // of a few steps barely warms it.
@@ -49,6 +57,36 @@ bool OnShip(const glm::dvec3 &place)
 bool Positive(double value)
 {
 	return std::isfinite(value) && value > 0.0;
+}
+
+
+// The way the thing faces made a unit vector; false for one off the ship or facing no way.
+template <typename Placed> bool Settle(Placed &placed)
+{
+	const double way = glm::length(placed.facing);
+	if (!OnShip(placed.at) || !Positive(way))
+		return false;
+	placed.facing /= way;
+	return true;
+}
+
+
+void CheckLamps(std::vector<CabinLamp> &lamps, std::string_view kind, std::string_view path)
+{
+	for (std::size_t index = 0; index < lamps.size(); ++index)
+	{
+		CabinLamp &lamp = lamps[index];
+		const bool sized = std::isfinite(lamp.width) && lamp.width >= 0.0 &&
+		                   lamp.width <= kFarthestPart && std::isfinite(lamp.reach) &&
+		                   lamp.reach >= 0.0 && lamp.reach <= kFarthestReach && lamp.glow >= 0.0f &&
+		                   lamp.glow <= kBrightestLamp;
+		if (!Settle(lamp) || !OnShip(lamp.along) || !sized ||
+		    glm::length(glm::cross(lamp.along, lamp.facing)) <= kLeastAcross * glm::length(lamp.along))
+			throw std::runtime_error{std::format(
+			    "{}: {} {} is off the ship, or shines no way or along itself, or has a width, glow or "
+			    "reach no cabin's has",
+			    path, kind, index + 1)};
+	}
 }
 } // namespace
 
@@ -77,14 +115,16 @@ ShipLook ReadShipLook(const Jettison::Vfs::FileSystem &files, std::string_view h
 		port.exhaust /= way;
 	}
 	for (std::size_t index = 0; index < look.buttons.size(); ++index)
-	{
-		CabinButton &button = look.buttons[index];
-		const double way = glm::length(button.facing);
-		if (!OnShip(button.at) || !Positive(way))
+		if (!Settle(look.buttons[index]))
 			throw std::runtime_error{
 			    std::format("{}: button {} is off the ship or faces no way", path, index + 1)};
-		button.facing /= way;
-	}
+	CheckLamps(look.lamps, "lamp", path);
+	CheckLamps(look.glows, "glow", path);
+	if (std::ranges::none_of(look.lamps, [](const CabinLamp &lamp) { return lamp.reach > 0.0; }))
+		throw std::runtime_error{std::format("{}: no lamp lights the cabin", path)};
+	if (!Settle(look.lampSwitch))
+		throw std::runtime_error{
+		    std::format("{}: the lamps have no switch, or it is off the ship or faces no way", path)};
 	return look;
 }
 

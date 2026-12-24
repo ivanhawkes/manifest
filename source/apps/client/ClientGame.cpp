@@ -1204,6 +1204,7 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 	     .map = [this](const MapReadings &last) { return ReadMap(*m_model, m_helm, last); },
 	     .named = [this](const std::string &id) { return Named(id); }});
 	buttons.Light(scene, m_cabinScreens.Pages(), m_cabinScreens.Chosen(), m_pointed);
+	m_helmView.Lamps().Light(scene, m_controls.lamps, m_pointedLamps);
 	if (m_cabinScreens.Chosen() != m_controls.screens)
 	{
 		m_controls.screens = m_cabinScreens.Chosen();
@@ -1221,14 +1222,44 @@ void ClientGame::PollCabin(const Jettison::Input::InputSystem &input, Jettison::
 			PressCabin(scene, place, std::nullopt);
 	if (!*m_pCursor)
 		return;
-	const Rml::Vector2i frame = m_pUi->Context().GetDimensions();
-	m_pointed = m_pUi->WantsMouse() ? std::nullopt
-	                                : m_helmView.Buttons().Under(
-	                                      scene, Jettison::Render::ScreenRay(
-	                                                 Jettison::Render::ActiveCameraView(scene),
-	                                                 **m_pCursor, glm::dvec2{frame.x, frame.y}));
+	const std::optional<Jettison::Math::DRay> ray = CursorRay(scene);
+	m_pointed = ray ? m_helmView.Buttons().Under(scene, *ray) : std::nullopt;
 	if (m_pointed && input.WasPressedThisFrame(input.Action(kClickAction)))
 		PressCabin(scene, m_pointed->screen, m_pointed->page);
+}
+
+
+std::optional<Jettison::Math::DRay> ClientGame::CursorRay(const entt::registry &scene) const
+{
+	if (m_pUi->WantsMouse())
+		return std::nullopt;
+	const Rml::Vector2i frame = m_pUi->Context().GetDimensions();
+	return Jettison::Render::ScreenRay(
+	    Jettison::Render::ActiveCameraView(scene), **m_pCursor, glm::dvec2{frame.x, frame.y});
+}
+
+
+void ClientGame::PollLamps(const Jettison::Input::InputSystem &input, entt::registry &scene)
+{
+	if (m_pilotInput->LampsToggled(input))
+		TurnLamps(scene);
+	if (!m_seated)
+		m_pointedLamps = false;
+	else if (*m_pCursor)
+	{
+		const std::optional<Jettison::Math::DRay> ray = CursorRay(scene);
+		m_pointedLamps = ray && m_helmView.Lamps().Under(scene, *ray);
+		if (m_pointedLamps && input.WasPressedThisFrame(input.Action(kClickAction)))
+			TurnLamps(scene);
+	}
+}
+
+
+void ClientGame::TurnLamps(entt::registry &scene)
+{
+	Control("lamps", 1);
+	if (m_seated)
+		m_helmView.Lamps().Throw(scene, m_controls.lamps);
 }
 
 
@@ -1272,6 +1303,7 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 		PollCabin(input, shell);
 	else
 		m_pointed.reset();
+	PollLamps(input, shell.Scene().Registry());
 	if (m_helm.autoDocking)
 	{
 		if (m_pilotInput->DockToggled(input) || m_pilotInput->TakesBack(input))
@@ -1680,8 +1712,8 @@ void ClientGame::Present()
 	// but in a cabin whose screens have them.
 	const bool clear = m_helm.held && !m_treesShown && !m_pUi->IsShown(Document(m_shown));
 	const bool hud = clear && m_controls.hud;
-	const bool cabin =
-	    clear && m_helmView.CabinModel() != entt::null && m_helmView.View() == kCockpitView;
+	m_seated = clear && m_helmView.View() == kCockpitView;
+	const bool cabin = m_seated && m_helmView.CabinModel() != entt::null;
 	if (hud == m_hud.on && cabin == m_hud.cabin)
 		return;
 	m_hud = {};
@@ -2101,19 +2133,31 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 	    "cabin",
 	    "cabin <left|centre|right> <page|next>: press the button of a page, or of the next, on a "
 	    "screen "
-	    "of the cabin; cabin point <left|centre|right> <page>: point at a button, as the cursor does",
+	    "of the cabin; cabin lamps: turn its lamps on or off by their switch; cabin point "
+	    "<left|centre|right> <page>, or cabin point lamps: point at a button or the switch, as the "
+	    "cursor does",
 	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
 	    {
 		    const bool points = !arguments.empty() && arguments.front() == "point";
 		    if (points)
 			    arguments = arguments.subspan(1);
+		    if (arguments.size() == 1 && arguments.front() == "lamps")
+		    {
+			    if (m_pShell == nullptr || !m_helm.held)
+				    throw std::runtime_error{"cabin: no helm is held"};
+			    if (points)
+				    m_pointedLamps = true;
+			    else
+				    TurnLamps(m_pShell->Scene().Registry());
+			    return;
+		    }
 		    const bool named = arguments.size() == 2;
 		    const auto place = named ? FindPlace(arguments[0]) : std::nullopt;
 		    const auto page = named ? FindPage(arguments[1]) : std::nullopt;
 		    if (m_pShell == nullptr || !place || (!page && (points || arguments[1] != "next")))
 			    throw std::runtime_error{
-			        "usage: cabin <left|centre|right> <page|next>, or cabin point <left|centre|right> "
-			        "<page>"};
+			        "usage: cabin <left|centre|right> <page|next>, cabin lamps, cabin point "
+			        "<left|centre|right> <page>, or cabin point lamps"};
 		    if (!m_hud.cabin)
 			    throw std::runtime_error{"cabin: no screens of a cabin are in view"};
 		    if (points)

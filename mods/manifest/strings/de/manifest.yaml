@@ -372,6 +372,7 @@ manifest:
       screenLeft: "Linker Bildschirm: nächste Seite"
       screenCentre: "Mittlerer Bildschirm: nächste Seite"
       screenRight: "Rechter Bildschirm: nächste Seite"
+      lamps: "Kabinenlicht ein und aus"
       galaxy: "Galaxiekarte"
       trees: "Fähigkeitenbäume"
       quickSave: "Schnellspeichern"

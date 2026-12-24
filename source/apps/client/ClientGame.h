@@ -14,6 +14,7 @@
 #include <jettison/app/Game.h>
 #include <jettison/host/Session.h>
 #include <jettison/host/WorldContent.h>
+#include <jettison/math/Bounds.h>
 #include <jettison/ui/UiSystem.h>
 
 #include <glm/vec2.hpp>
@@ -186,6 +187,15 @@ class ClientGame final : public Jettison::App::Game
 	// The page's button on the screen, or with no page the next's, pressed, which turns the screen once
 	// it is down; at once where the cabin has no such button.
 	void PressCabin(entt::registry &scene, CabinPlace place, std::optional<CabinPage> page);
+
+	// The cabin's lamps in any view, by the pilot's input or a click on their switch.
+	void PollLamps(const Jettison::Input::InputSystem &input, entt::registry &scene);
+
+	// The lamps turned on or off, and kept so; from the seat their switch is seen and heard to go over.
+	void TurnLamps(entt::registry &scene);
+
+	// The ray under the cursor in the scene's frame, none while it is over a panel.
+	std::optional<Jettison::Math::DRay> CursorRay(const entt::registry &scene) const;
 
 	// The HUD's marks placed in the view by the scene's camera, as it stands this frame.
 	void PlaceMarks(Jettison::App::Shell &shell);
@@ -405,6 +415,11 @@ class ClientGame final : public Jettison::App::Game
 	std::shared_ptr<std::optional<glm::dvec2>> m_pCursor =
 	    std::make_shared<std::optional<glm::dvec2>>();
 	std::optional<CabinButtons::Named> m_pointed;
+
+	// Whether the view is the pilot's, from the seat with no screen over it, and the cursor is on the
+	// lamps' switch.
+	bool m_seated{false};
+	bool m_pointedLamps{false};
 
 	// What the forms' fields hold, as typed or chosen, by field, each bound as form_<field>: a document
 	// read again for another language shows them still. The company to deny is chosen by venue, in its

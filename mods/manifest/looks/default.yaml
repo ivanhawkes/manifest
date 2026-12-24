@@ -10,11 +10,42 @@ version: 1
 #   screens             The screens in its cabin, by the places its materials name; left is lit for its pilot.
 #   buttons             The buttons of those screens, each the one that shows a page on one: at is the middle of
 #                       its cap, facing the way it faces.
+#   lamps               The lamps in its cabin, which it must have (docs/client.md, "The cabin's lamps"): at is the middle of
+#                       the fitting, facing the way it shines, along the fitting from end to end and width across that,
+#                       or 0 for a light with no fitting to be seen, such as what a deck throws back;
+#                       glow is how bright the fitting is, in the HDR target's linear units; reach is how far its light
+#                       goes, which is not to be past the cabin's walls, or 0 for a strip that glows and lights nothing.
+#   lampSwitch          Their switch, which it must have: the middle of its rocker, facing the way it faces.
+#   glows               What its screens and instruments light about them, as lamps are, with no switch. One of no width
+#                       has no fitting: its light is a screen's.
 #   ports               Where its thrust leaves it. at is the middle of the nozzle's mouth, exhaust the way the
 #                       exhaust goes, radius the mouth's, inside its wall. An Engine shows a plume, a Jet a puff.
 model: models/ships/pulse-carrier-a/pulse-carrier-a.glb
 modelLength: 280
 grip: [0.11036, -0.032, 0.15]
+lamps:
+  - {at: [0.04286, 0.08044, -0.13071], facing: [0, -1, 0], along: [0.00353, 0, 0], width: 0.00152, glow: 1.2, reach: 0.00668}
+  - {at: [0.01761, 0.0832, -0.32611], facing: [0, -0.16653, -0.98604], along: [-0.00731, 0, 0], width: 0.00266, glow: 0.6, reach: 0.00000}
+  - {at: [0.0088, 0.0832, -0.32611], facing: [0, -0.16653, -0.98604], along: [-0.00731, 0, 0], width: 0.00266, glow: 0.6, reach: 0.00000}
+  - {at: [0, 0.0832, -0.32611], facing: [0, -0.16653, -0.98604], along: [-0.00731, 0, 0], width: 0.00266, glow: 0.6, reach: 0.00000}
+  - {at: [-0.0088, 0.0832, -0.32611], facing: [0, -0.16653, -0.98604], along: [-0.00731, 0, 0], width: 0.00266, glow: 0.6, reach: 0.00000}
+  - {at: [-0.01761, 0.0832, -0.32611], facing: [0, -0.16653, -0.98604], along: [-0.00731, 0, 0], width: 0.00266, glow: 0.6, reach: 0.00000}
+  - {at: [-0.01074, 0.08533, -0.34821], facing: [0, -1, 0], along: [0.00645, 0, 0], width: 0.00161, glow: 1.2, reach: 0.01414}
+  - {at: [0, 0.08533, -0.34821], facing: [0, -1, 0], along: [0.00645, 0, 0], width: 0.00161, glow: 1.2, reach: 0.01414}
+  - {at: [0.01074, 0.08533, -0.34821], facing: [0, -1, 0], along: [0.00645, 0, 0], width: 0.00161, glow: 1.2, reach: 0.01414}
+  - {at: [0.00321, 0.08154, -0.35043], facing: [0, 1, 0], along: [0.02149, 0, 0], width: 0.00000, glow: 0, reach: 0.00579}
+glows:
+  - {at: [0, 0.08079, -0.35335], facing: [0, 0, 1], along: [0.01234, 0, 0], width: 0.00005, glow: 0.1, reach: 0.00000}
+  - {at: [0, 0.08336, -0.35112], facing: [0, -1, 0], along: [0.01234, 0, 0], width: 0.00000, glow: 0, reach: 0.00579}
+  - {at: [0.01359, 0.08079, -0.34964], facing: [-0.70711, 0, 0.70711], along: [0.0048, 0, 0.0048], width: 0.00005, glow: 0.1, reach: 0.00000}
+  - {at: [0.01201, 0.08336, -0.34806], facing: [0, -1, 0], along: [0.0048, 0, 0.0048], width: 0.00000, glow: 0, reach: 0.00579}
+  - {at: [0.01731, 0.08079, -0.33748], facing: [-1, 0, 0], along: [0, 0, 0.01063], width: 0.00005, glow: 0.1, reach: 0.00000}
+  - {at: [0.01507, 0.08336, -0.33748], facing: [0, -1, 0], along: [0, 0, 0.01063], width: 0.00000, glow: 0, reach: 0.00579}
+  - {at: [-0.01731, 0.08079, -0.33748], facing: [1, 0, 0], along: [0, 0, -0.01063], width: 0.00005, glow: 0.1, reach: 0.00000}
+  - {at: [-0.01507, 0.08336, -0.33748], facing: [0, -1, 0], along: [0, 0, -0.01063], width: 0.00000, glow: 0, reach: 0.00579}
+  - {at: [-0.01359, 0.08079, -0.34964], facing: [0.70711, 0, 0.70711], along: [0.0048, 0, -0.0048], width: 0.00005, glow: 0.1, reach: 0.00000}
+  - {at: [-0.01201, 0.08336, -0.34806], facing: [0, -1, 0], along: [0.0048, 0, -0.0048], width: 0.00000, glow: 0, reach: 0.00579}
+lampSwitch: {at: [0.00214, 0.08115, -0.35333], facing: [0, 0.70711, 0.70711]}
 ports:
   - {at: [0, 0, 0.49321], exhaust: [0, 0, 1], radius: 0.00714, kind: Engine}
   - {at: [0.11571, -0.01393, 0.35357], exhaust: [0, 0, 1], radius: 0.00932, kind: Engine}

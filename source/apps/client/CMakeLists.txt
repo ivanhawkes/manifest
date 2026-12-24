@@ -78,7 +78,7 @@ endif()
 
 # The client's presentation on the shell: its screens over the model, a library so the screens check
 # loads them with no shell.
-add_library(manifest_client_game STATIC BuggyView.cpp BuggyView.h CabinButtons.cpp CabinButtons.h CabinScreens.cpp CabinScreens.h ClientGame.cpp ClientGame.h FleetPanel.cpp FleetPanel.h GalaxyPanel.cpp GalaxyPanel.h HelmView.cpp HelmView.h Names.cpp Names.h PadKeys.cpp PadKeys.h SceneParts.h
+add_library(manifest_client_game STATIC BuggyView.cpp BuggyView.h CabinButtons.cpp CabinButtons.h CabinLamps.cpp CabinLamps.h CabinScreens.cpp CabinScreens.h ClientGame.cpp ClientGame.h FleetPanel.cpp FleetPanel.h GalaxyPanel.cpp GalaxyPanel.h HelmView.cpp HelmView.h Names.cpp Names.h PadKeys.cpp PadKeys.h SceneParts.h
 	ShipSounds.cpp ShipSounds.h StarLines.cpp StarLines.h StationView.cpp StationView.h Thrusters.cpp Thrusters.h)
 target_include_directories(manifest_client_game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(manifest_client_game

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <format>
 #include <stdexcept>
 #include <string>
@@ -17,11 +18,14 @@
 #include <jettison/test/Scratch.h>
 #include <jettison/vfs/FileSystem.h>
 
+#include <manifest/client/ShipCameras.h>
 #include <manifest/client/ShipLook.h>
 #include <manifest/host/Start.h>
 #include <manifest/travel/Travel.h>
 
 using Jettison::Physics::Thrust;
+using Manifest::Client::CabinLamp;
+using Manifest::Client::CabinSwitch;
 using Manifest::Client::PortFiring;
 using Manifest::Client::PortKind;
 using Manifest::Client::ReadShipLook;
@@ -154,6 +158,40 @@ TEST_CASE(
 }
 
 
+// L126: a cabin and no lamp or switch is a file ReadShipLook refuses, so each that reads has them.
+TEST_CASE("Every ship has lamps that light its cabin and their switch, before the pilot's eye")
+{
+	Jettison::Vfs::FileSystem files;
+	files.AddMount({"base", MANIFEST_MOD_DIRECTORY});
+	const std::vector<std::string> looks = files.Enumerate("looks");
+	REQUIRE(looks.size() == 5);
+	for (const std::string &path : looks)
+	{
+		CAPTURE(path);
+		const std::string hull = std::filesystem::path{path}.stem().string();
+		const ShipLook look = ReadShipLook(files, hull);
+		const glm::dvec3 eye = Manifest::Client::ReadShipCameras(files, hull).seat;
+		double nearest = 1.0;
+		for (const Manifest::Client::CabinLamp &lamp : look.lamps)
+			if (lamp.reach > 0.0 && lamp.width > 0.0)
+			{
+				CHECK(lamp.glow > 0.0f);
+				nearest = std::min(nearest, glm::distance(lamp.at, eye) / lamp.reach);
+			}
+		CHECK_FALSE(look.glows.empty());
+
+		// The default is the carrier's look for any hull, whose cameras are not the carrier's.
+		if (hull == "default")
+			continue;
+		CHECK(nearest < 1.0);
+		const glm::dvec3 way = (look.lampSwitch.at - eye) * look.modelLength;
+		CHECK(glm::length(way) < 2.0);
+		CHECK(way.z < 0.0);
+		CHECK(glm::dot(look.lampSwitch.facing, -way) > 0.0);
+	}
+}
+
+
 TEST_CASE("A nozzle warms in about a second of firing and cools over two and a half, at any frame rate")
 {
 	const auto over = [](float warmth, float firing, double seconds, int frames)
@@ -178,7 +216,17 @@ TEST_CASE("A hull's own look replaces the default's, and a file no ship could be
 	const Jettison::Test::Scratch scratch{"ship-look"};
 	Jettison::Vfs::FileSystem files;
 	(void)scratch.Put("models/one.glb", "a model");
-	const std::string good = "version: 1\nmodel: models/one.glb\nmodelLength: 10\n";
+	const auto lamps = [](std::string_view lamp, std::string_view lampSwitch)
+	{
+		return std::format(
+		    "version: 1\nmodel: models/one.glb\nmodelLength: 10\nlamps: [{{{}}}]\nlampSwitch: {{{}}}\n",
+		    lamp, lampSwitch);
+	};
+	const std::string lamp =
+	    "at: [0, 0.1, 0], facing: [0, -2, 0], along: [0.1, 0, 0], width: 0.01, glow: 1, reach: 0.2";
+	const std::string lampSwitch = "at: [0, 0, 0], facing: [0, 0, 3]";
+	const std::string good = lamps(lamp, lampSwitch);
+	const std::string lit = good.substr(good.find("lamps:"));
 	(void)scratch.Put("looks/default.yaml", good);
 	const auto port = [&](std::string_view fields)
 	{ return std::format("{}ports: [{{{}}}]\n", good, fields); };
@@ -186,18 +234,37 @@ TEST_CASE("A hull's own look replaces the default's, and a file no ship could be
 	    "looks/hull-own.yaml",
 	    port("at: [0.1, 0, 0.5], exhaust: [0, 0, 4], radius: 0.02, kind: Engine"));
 	files.AddMount({"base", scratch.Path("")});
-	CHECK(ReadShipLook(files, "hull-skiff") == ShipLook{"models/one.glb", 10.0, {}, {}, {}, {}});
+	const ShipLook plain = ReadShipLook(files, "hull-skiff");
+	CHECK(plain.model == "models/one.glb");
+	CHECK(plain.modelLength == 10.0);
+	CHECK(plain.ports.empty());
+	REQUIRE(plain.lamps.size() == 1);
+	CHECK(plain.lamps.front() == CabinLamp{{0, 0.1, 0}, {0, -1, 0}, {0.1, 0, 0}, 0.01, 1.0f, 0.2});
+	CHECK(plain.lampSwitch == CabinSwitch{{0, 0, 0}, {0, 0, 1}});
 	const ShipLook own = ReadShipLook(files, "hull-own");
 	REQUIRE(own.ports.size() == 1);
 	CHECK(own.ports.front() == ThrusterPort{{0.1, 0, 0.5}, {0, 0, 1}, 0.02, PortKind::Engine});
 
 	for (const std::string &bad :
-	     {std::string{"version: 1\nmodelLength: 10\n"},
-	      std::string{"version: 1\nmodel: models/none.glb\nmodelLength: 10\n"},
-	      std::string{"version: 1\nmodel: models/one.glb\n"},
-	      std::string{"version: 1\nmodel: models/one.glb\nmodelLength: -10\n"},
-	      std::string{"version: 1\nmodel: models/one.glb\nmodelLength: .nan\n"},
-	      std::string{"version: 2\nmodel: models/one.glb\nmodelLength: 10\n"},
+	     {"version: 1\nmodelLength: 10\n" + lit,
+	      "version: 1\nmodel: models/none.glb\nmodelLength: 10\n" + lit,
+	      "version: 1\nmodel: models/one.glb\n" + lit,
+	      "version: 1\nmodel: models/one.glb\nmodelLength: -10\n" + lit,
+	      "version: 1\nmodel: models/one.glb\nmodelLength: .nan\n" + lit,
+	      "version: 2\nmodel: models/one.glb\nmodelLength: 10\n" + lit,
+	      std::string{"version: 1\nmodel: models/one.glb\nmodelLength: 10\n"},
+	      good.substr(0, good.find("lampSwitch:")),
+	      lamps(lamp, "at: [0, 0, 0]"),
+	      lamps(lamp, "at: [0, 7, 0], facing: [0, 0, 1]"),
+	      lamps(
+	          "at: [0, 0.1, 0], facing: [0, -1, 0], along: [0.1, 0, 0], width: 0.01, glow: 1",
+	          lampSwitch),
+	      lamps("at: [0, 0.1, 0], along: [0.1, 0, 0], reach: 0.2", lampSwitch),
+	      lamps("at: [0, 0.1, 0], facing: [0, -1, 0], along: [0, 0.1, 0], reach: 0.2", lampSwitch),
+	      lamps("at: [0, 0.1, 0], facing: [0, -1, 0], along: [0.1, 0, 0], reach: 9", lampSwitch),
+	      lamps(
+	          "at: [0, 0.1, 0], facing: [0, -1, 0], along: [0.1, 0, 0], glow: .nan, reach: 0.2",
+	          lampSwitch),
 	      good + "nozzles: []\n",
 	      good + "grip: [5, 0, 0.1]\n",
 	      good + "grip: [-0.1, 0, 0.1]\n",

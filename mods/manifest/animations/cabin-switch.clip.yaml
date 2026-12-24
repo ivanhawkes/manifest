@@ -1,0 +1,23 @@
+# The switch of a cabin's lamps thrown (docs/client.md, "The cabin's lamps"): its rocker goes over with a snap
+# and stays, its top in for on and its foot in for off. Radians about its own X. CabinLamps.cpp has when its
+# contact is made (kContactSeconds), which is when the lamps change.
+#
+# Its event names its sound, defs/sounds/cabin-switch.yaml.
+version: 1
+clips:
+  - name: 'on'
+    tracks:
+      - node: rocker
+        path: rotation
+        times: [0, 0.035, 0.05, 0.07, 0.09]
+        values: [[-0.21, 0, 0], [-0.1, 0, 0], [0.21, 0, 0], [0.19, 0, 0], [0.21, 0, 0]]
+    events:
+      - {time: 0.05, name: cabin.switch}
+  - name: 'off'
+    tracks:
+      - node: rocker
+        path: rotation
+        times: [0, 0.035, 0.05, 0.07, 0.09]
+        values: [[0.21, 0, 0], [0.1, 0, 0], [-0.21, 0, 0], [-0.19, 0, 0], [-0.21, 0, 0]]
+    events:
+      - {time: 0.05, name: cabin.switch}

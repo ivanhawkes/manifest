@@ -63,6 +63,21 @@ bool HeldDown(const Scene::ClipPlayerComponent &press)
 } // namespace
 
 
+std::optional<double> Meets(
+    const entt::registry &scene, entt::entity socket, const Jettison::Math::DRay &ray,
+    const glm::dvec3 &half)
+{
+	const auto *pAt =
+	    scene.valid(socket) ? scene.try_get<Scene::WorldTransformComponent>(socket) : nullptr;
+	if (pAt == nullptr)
+		return std::nullopt;
+	const glm::dmat4 into = glm::inverse(pAt->matrix);
+	return Enters(
+	    glm::dvec3{into * glm::dvec4{ray.origin, 1.0}},
+	    glm::dvec3{into * glm::dvec4{ray.direction, 0.0}}, half);
+}
+
+
 CabinButtons::Made CabinButtons::Make(
     entt::registry &scene, entt::entity proxy, std::span<const CabinButton> buttons, double length)
 {
@@ -134,15 +149,7 @@ std::optional<CabinButtons::Named> CabinButtons::Under(
 	double nearest = std::numeric_limits<double>::infinity();
 	for (const Shown &button : m_buttons)
 	{
-		const auto *pAt = scene.valid(button.socket)
-		                      ? scene.try_get<Scene::WorldTransformComponent>(button.socket)
-		                      : nullptr;
-		if (pAt == nullptr)
-			continue;
-		const glm::dmat4 into = glm::inverse(pAt->matrix);
-		const std::optional<double> enters = Enters(
-		    glm::dvec3{into * glm::dvec4{ray.origin, 1.0}},
-		    glm::dvec3{into * glm::dvec4{ray.direction, 0.0}}, kReach);
+		const std::optional<double> enters = Meets(scene, button.socket, ray, kReach);
 		if (enters && *enters < nearest)
 		{
 			nearest = *enters;

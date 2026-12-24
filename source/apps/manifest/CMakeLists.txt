@@ -39,10 +39,11 @@ target_link_libraries(manifest-traders PRIVATE
     Manifest::Company Manifest::Host Manifest::Policy Manifest::World Jettison::Reflect Jettison::Serialise
     Jettison::Sim manifest_warnings)
 
-# The content validator: the host's options and loading, with no world.
+# The content validator: the host's options and loading, with no world, and the client's reading of ships' looks.
 add_executable(manifest-validate validate.cpp)
 set_target_properties(manifest-validate PROPERTIES FOLDER "Apps")
-target_link_libraries(manifest-validate PRIVATE Manifest::Host Jettison::Core manifest_warnings)
+target_link_libraries(manifest-validate PRIVATE
+    Manifest::Client Manifest::Host Jettison::Core Jettison::Vfs manifest_warnings)
 manifest_distributed(manifest-validate)
 
 # The staged directory and the pack are validated with each scenario, the pack's content manifest the
@@ -167,6 +168,8 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
         --scenario trading WORKING_DIRECTORY "${elsewhere}")
     add_test(NAME validate_broken_overlay COMMAND ${validate} ${directory}
         --overlay "${overlays}/blank-age" WORKING_DIRECTORY "${elsewhere}")
+    add_test(NAME validate_unlit_overlay COMMAND ${validate} ${directory}
+        --overlay "${overlays}/unlit" WORKING_DIRECTORY "${elsewhere}")
     add_test(NAME validate_unknown_scenario COMMAND ${validate} --content "${MANIFEST_MOD_DIRECTORY}"
         --scenario elsewhere WORKING_DIRECTORY "${elsewhere}")
     add_test(NAME validate_no_arguments COMMAND ${validate} WORKING_DIRECTORY "${elsewhere}")
@@ -195,6 +198,8 @@ mod:blank-age \\(patch\\)\\)")
         "XDG_[A-Z]+_HOME is unset or relative, and so is HOME")
     set_tests_properties(cli_broken_overlay validate_broken_overlay
         PROPERTIES PASS_REGULAR_EXPRESSION "${blank}")
+    set_tests_properties(validate_unlit_overlay PROPERTIES PASS_REGULAR_EXPRESSION
+        "looks/hull-unlit.yaml: the lamps have no switch")
     set_tests_properties(cli_serve_missing_tokens
         PROPERTIES PASS_REGULAR_EXPRESSION "the token file ${elsewhere}/none.yaml cannot be read")
     set_tests_properties(token_revoke_none PROPERTIES PASS_REGULAR_EXPRESSION "Ada has no token")

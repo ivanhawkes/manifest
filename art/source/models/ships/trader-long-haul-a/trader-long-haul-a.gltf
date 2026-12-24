@@ -1,6 +1,6 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
+		"generator":"Khronos glTF Blender I/O v5.3.43",
 		"version":"2.0"
 	},
 	"extensionsUsed":[
@@ -236,7 +236,7 @@
 		{
 			"bufferView":8,
 			"componentType":5126,
-			"count":36336,
+			"count":36432,
 			"max":[
 				14,
 				7,
@@ -252,29 +252,29 @@
 		{
 			"bufferView":9,
 			"componentType":5126,
-			"count":36336,
+			"count":36432,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":10,
 			"componentType":5123,
-			"count":36336,
+			"count":36432,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":11,
 			"componentType":5123,
-			"count":115428,
+			"count":115956,
 			"type":"SCALAR"
 		},
 		{
 			"bufferView":12,
 			"componentType":5126,
-			"count":994,
+			"count":966,
 			"max":[
 				10.5,
-				5.449999809265137,
+				3.9000000953674316,
 				13.300000190734863
 			],
 			"min":[
@@ -287,20 +287,20 @@
 		{
 			"bufferView":13,
 			"componentType":5126,
-			"count":994,
+			"count":966,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":14,
 			"componentType":5123,
-			"count":994,
+			"count":966,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":15,
 			"componentType":5123,
-			"count":4464,
+			"count":4404,
 			"type":"SCALAR"
 		},
 		{
@@ -390,80 +390,80 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":436032,
+			"byteLength":437184,
 			"byteOffset":1731656,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":436032,
-			"byteOffset":2167688,
+			"byteLength":437184,
+			"byteOffset":2168840,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":290688,
-			"byteOffset":2603720,
+			"byteLength":291456,
+			"byteOffset":2606024,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":230856,
-			"byteOffset":2894408,
+			"byteLength":231912,
+			"byteOffset":2897480,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":11928,
-			"byteOffset":3125264,
+			"byteLength":11592,
+			"byteOffset":3129392,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":11928,
-			"byteOffset":3137192,
+			"byteLength":11592,
+			"byteOffset":3140984,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":7952,
-			"byteOffset":3149120,
+			"byteLength":7728,
+			"byteOffset":3152576,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":8928,
-			"byteOffset":3157072,
+			"byteLength":8808,
+			"byteOffset":3160304,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":816,
-			"byteOffset":3166000,
+			"byteOffset":3169112,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":816,
-			"byteOffset":3166816,
+			"byteOffset":3169928,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":544,
-			"byteOffset":3167632,
+			"byteOffset":3170744,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":396,
-			"byteOffset":3168176,
+			"byteOffset":3171288,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":3168572,
+			"byteLength":3171684,
 			"uri":"trader-long-haul-a.bin"
 		}
 	]

@@ -1,4 +1,5 @@
 #include "CabinButtons.h"
+#include "CabinLamps.h"
 #include "CabinText.h"
 #include "ClientGame.h"
 #include "HelmView.h"
@@ -360,8 +361,9 @@ TEST_CASE("The starter's screens each have a button for every page, under the pi
 	    Jettison::Audio::kEventSoundDirectory,
 	    Jettison::Serialise::FormatVersion{Jettison::Audio::kEventSoundVersion});
 	const Jettison::Audio::EventSounds sounds{definitions};
-	CHECK(sounds.Sounds() == 2);
-	for (const char *pSound : {"audio/cabin-button-down.wav", "audio/cabin-button-up.wav"})
+	CHECK(sounds.Sounds() == 3);
+	for (const char *pSound :
+	     {"audio/cabin-button-down.wav", "audio/cabin-button-up.wav", "audio/cabin-switch.wav"})
 		CHECK(shell.assets.Exists(pSound));
 
 	// Left, nothing of them is.
@@ -452,6 +454,92 @@ TEST_CASE("A cabin's screen is turned by a key and by a click on its button, and
 	// Pressed again it is back on automatic.
 	seat.Tap(click);
 	CHECK(seat.Kept("right") == "auto");
+	CHECK(seat.ui.Problems() == 0);
+}
+
+
+TEST_CASE(
+    "The cabin's lamps are turned by their switch, by key, pad and a click, and kept as they were put")
+{
+	Cockpit seat{-25.0};
+	const auto lit = [&seat]
+	{
+		std::size_t lamps = 0;
+		std::size_t on = 0;
+		for (const auto [entity, light] : seat.scene.view<Scene::LightComponent>().each())
+			if (light.castsShadows)
+			{
+				++lamps;
+				on += light.active;
+			}
+		CHECK(lamps == 2);
+		CHECK((on == 0 || on == lamps));
+		for (const auto [entity, mesh] : seat.scene.view<Scene::MeshComponent>().each())
+			if (mesh.material.ends_with("ship-cabin-light.material.yaml"))
+				CHECK((mesh.emissiveScale.a > 0.0f) == (on > 0));
+		return on > 0;
+	};
+	const auto kept = [&seat] { return seat.shell.settings.GetString("helm.lamps").value_or("none"); };
+	entt::entity rocker{entt::null};
+	for (const auto [entity, mesh] : seat.scene.view<Scene::MeshComponent>().each())
+		if (mesh.model == Manifest::Client::kSwitchModel)
+			rocker = entity;
+	REQUIRE(seat.scene.valid(rocker));
+	CHECK(seat.scene.all_of<Jettison::Animation::SkeletonComponent>(rocker));
+	CHECK(seat.scene.get<Scene::ClipPlayerComponent>(rocker).problem.empty());
+	const auto leans = [&] { return seat.scene.get<Scene::NodePoseComponent>(rocker).rotation.x; };
+	CHECK(lit());
+	const float on = leans();
+	CHECK(on > 0.05f);
+
+	// By key: over it goes, and the lamps follow at its contact, not before.
+	seat.shell.input.SetButton(Jettison::Input::Keys::Character('t'), true);
+	seat.Frames(1);
+	seat.shell.input.SetButton(Jettison::Input::Keys::Character('t'), false);
+	CHECK(lit());
+	CHECK(kept() == "false");
+	seat.Frames(10);
+	CHECK_FALSE(lit());
+	CHECK(leans() == doctest::Approx(-on));
+
+	// The screens still light what is about them.
+	std::size_t others = 0;
+	for (const auto [entity, light] : seat.scene.view<Scene::LightComponent>().each())
+		others += light.active && !light.castsShadows;
+	CHECK(others >= 1);
+
+	seat.Tap(Jettison::Input::Gamepad::Guide);
+	CHECK(lit());
+	CHECK(kept() == "true");
+
+	// By a click on it, where it is in the frame, with no screen's page turned.
+	const Jettison::Render::CameraView camera = Jettison::Render::ActiveCameraView(seat.scene);
+	const glm::dvec3 to = glm::conjugate(glm::dquat{camera.orientation}) *
+	                      (PlaceOf(seat.scene, rocker) - camera.position);
+	const double half = Jettison::Render::TanHalfFov(camera);
+	const double aspect = double{Cockpit::kWidth} / Cockpit::kHeight;
+	seat.ui.Context().ProcessMouseMove(
+	    static_cast<int>((0.5 + (0.5 * to.x / -to.z / half / aspect)) * Cockpit::kWidth),
+	    static_cast<int>((0.5 - (0.5 * to.y / -to.z / half)) * Cockpit::kHeight), 0);
+	seat.Frames(2);
+	const float pointed = seat.scene.get<Scene::MeshComponent>(rocker).emissiveScale.a;
+	const std::string page = seat.Kept("left");
+	seat.Tap({Jettison::Input::Device::MouseButton, 0});
+	CHECK_FALSE(lit());
+	CHECK(kept() == "false");
+	CHECK(seat.Kept("left") == page);
+	seat.ui.Context().ProcessMouseMove(1, 1, 0);
+	seat.Tap(Jettison::Input::Keys::Character('t'));
+	CHECK(lit());
+	CHECK(seat.scene.get<Scene::MeshComponent>(rocker).emissiveScale.a < pointed);
+
+	// From outside they turn as well, unheard: the switch is where it is to be at once.
+	REQUIRE(seat.game.Press("change-view"));
+	seat.Frames(1);
+	seat.shell.input.SetButton(Jettison::Input::Keys::Character('t'), true);
+	seat.Frames(1);
+	seat.shell.input.SetButton(Jettison::Input::Keys::Character('t'), false);
+	CHECK_FALSE(lit());
 	CHECK(seat.ui.Problems() == 0);
 }
 

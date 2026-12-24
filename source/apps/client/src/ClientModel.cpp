@@ -624,13 +624,26 @@ void RegisterTypes()
 		    .Field<&CabinButton::page>("page", kSaved)
 		    .Field<&CabinButton::at>("at", kSaved)
 		    .Field<&CabinButton::facing>("facing", kSaved);
+		RegisterType<CabinLamp>("Manifest.Client.CabinLamp")
+		    .Field<&CabinLamp::at>("at", kSaved)
+		    .Field<&CabinLamp::facing>("facing", kSaved)
+		    .Field<&CabinLamp::along>("along", kSaved)
+		    .Field<&CabinLamp::width>("width", kSaved)
+		    .Field<&CabinLamp::glow>("glow", kSaved)
+		    .Field<&CabinLamp::reach>("reach", kSaved);
+		RegisterType<CabinSwitch>("Manifest.Client.CabinSwitch")
+		    .Field<&CabinSwitch::at>("at", kSaved)
+		    .Field<&CabinSwitch::facing>("facing", kSaved);
 		RegisterType<ShipLook>("Manifest.Client.ShipLook")
 		    .Field<&ShipLook::model>("model", kSaved)
 		    .Field<&ShipLook::modelLength>("modelLength", kSaved)
 		    .Field<&ShipLook::grip>("grip", kSaved)
 		    .Field<&ShipLook::ports>("ports", kSaved)
 		    .Field<&ShipLook::screens>("screens", kSaved)
-		    .Field<&ShipLook::buttons>("buttons", kSaved);
+		    .Field<&ShipLook::buttons>("buttons", kSaved)
+		    .Field<&ShipLook::lamps>("lamps", kSaved)
+		    .Field<&ShipLook::lampSwitch>("lampSwitch", kSaved)
+		    .Field<&ShipLook::glows>("glows", kSaved);
 		RegisterType<FineRow>("Manifest.Client.FineRow")
 		    .Field<&FineRow::companyId>("companyId", kSaved)
 		    .Field<&FineRow::credits>("credits", kSaved);

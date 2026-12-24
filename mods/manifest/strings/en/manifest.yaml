@@ -373,6 +373,7 @@ manifest:
       screenLeft: "Left screen: next page"
       screenCentre: "Centre screen: next page"
       screenRight: "Right screen: next page"
+      lamps: "Cabin lamps on and off"
       galaxy: "Galaxy map"
       trees: "Skill trees"
       quickSave: "Quick save"

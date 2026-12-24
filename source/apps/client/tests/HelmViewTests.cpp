@@ -119,6 +119,25 @@ TEST_CASE(
 	CHECK(glm::distance(at(cabin), registry.get<Sim::Transform>(flown).position) < 0.01);
 	CHECK(otherDrawn == 1);
 
+	// Both cabins' lamps are seen lit, and light the flown one's alone: the other's are what glows.
+	std::size_t flownFittings = 0;
+	std::size_t otherFittings = 0;
+	for (const auto [entity, mesh] : scene.view<const Scene::MeshComponent>().each())
+		if (mesh.material.ends_with("ship-cabin-light.material.yaml"))
+		{
+			CHECK(mesh.emissiveScale.a > 0.0f);
+			(glm::distance(at(entity), ahead.position) < 10.0 ? otherFittings : flownFittings) += 1;
+		}
+	CHECK(flownFittings > 0);
+	CHECK(flownFittings == otherFittings);
+	std::size_t cabinLights = 0;
+	for (const auto [entity, light] : scene.view<const Scene::LightComponent>().each())
+	{
+		CHECK(glm::distance(at(entity), ahead.position) > 10.0);
+		cabinLights += light.active && light.castsShadows;
+	}
+	CHECK(cabinLights == 2);
+
 	// Docked, the box its model fills rests on the deck, a centimetre in its pad's plate.
 	const Sim::Transform &stands = registry.get<Sim::Transform>(flown);
 	const double rest = model.Fleet()

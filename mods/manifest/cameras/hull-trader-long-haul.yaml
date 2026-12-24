@@ -1,0 +1,14 @@
+version: 1
+# The long-haul trader's (models/ships/trader-long-haul-a): default.yaml's views, its comments the format, and its own
+# seat, behind the bridge's front console, as scripts/make-ship-models.py has it (TRADER_EYE).
+follow: [0, 0.4, 1.8]
+lookAhead: 3
+seat: [0, 0.08804, -0.36786]
+views:
+  - {name: landing, eye: [0, -0.0865, 0], focus: [0, -1, -0.001], cycle: true}
+  - {name: side, eye: [1.15, 0.16, -0.35], focus: [0, 0, -0.03], cycle: true}
+  - {name: orbit, eye: [0, 0.45, 1.5], panDegrees: 12, cycle: true}
+  - {name: pursuit, eye: [0.4, 0.14, 0.95], focus: [0, 0.04, -0.6]}
+  - {name: window, eye: [0.3, 0.07, -0.56], focus: [0, 0.02, -0.4]}
+  - {name: far, eye: [3.4, 0.45, -0.9], panDegrees: 2, panArc: 35}
+  - {name: bow, eye: [0.45, 0.2, -1.1], focus: [0, 0, -0.15]}

@@ -1,0 +1,8 @@
+# The switch of a cabin's lamps going over (animations/cabin-switch.clip.yaml), at the switch.
+# Heard as the screens' buttons are: in the cabin's air alone.
+version: 1
+clip: cabin.switch
+sound: audio/cabin-switch.wav
+volume: 0.6
+minDistance: 1
+maxDistance: 4

@@ -372,6 +372,7 @@ manifest:
       screenLeft: "Écran de gauche : page suivante"
       screenCentre: "Écran du centre : page suivante"
       screenRight: "Écran de droite : page suivante"
+      lamps: "Éclairage de la cabine"
       galaxy: "Carte de la galaxie"
       trees: "Arbres de compétences"
       quickSave: "Sauvegarde rapide"

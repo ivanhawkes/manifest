@@ -16,11 +16,12 @@ namespace Manifest::Client
 // throttle is held by default, a setpoint the ramp's inputs move at rampSeconds for its whole range;
 // absolute, a throttle axis sets it, inverted with invertThrottle. A stick's reading is nothing inside
 // deadZone and is raised to curve's power past it, then scaled: turns by rotationScale, strafe and
-// lift by thrustScale. Whether the HUD is laid over the view; and the page each of the cabin's screens
-// is on, kept as helm.screens.<place>, a page's name or auto.
+// lift by thrustScale. Whether the HUD is laid over the view, and whether the cabin's lamps are on; and
+// the page each of the cabin's screens is on, kept as helm.screens.<place>, a page's name or auto.
 struct HelmSettings
 {
 	bool hud{true};
+	bool lamps{true};
 	bool invertPitch{false};
 	bool absoluteThrottle{false};
 	bool invertThrottle{false};

@@ -3,7 +3,8 @@
 #   python3 scripts/make-cabin-sounds.py
 #
 # A button's two clicks (mods/manifest/animations/cabin-button.clip.yaml): the contact closing at the bottom of its
-# travel, a dull one, and its spring letting go, lighter and higher. Each is a few decaying tones over a burst of noise.
+# travel, a dull one, and its spring letting go, lighter and higher; and the snap of the lamps' switch
+# (cabin-switch.clip.yaml), between the two and longer. Each is a few decaying tones over a burst of noise.
 # The same script makes the same files.
 import math
 import os
@@ -21,6 +22,7 @@ ATTACK = 0.0004  # seconds, short enough for a click and long enough for no spik
 CLICKS = {
     'cabin-button-down': (0.16, 0.55, 0.0035, ((185, 0.9, 0.022), (940, 0.45, 0.009), (2350, 0.35, 0.005))),
     'cabin-button-up': (0.10, 0.40, 0.0025, ((420, 0.35, 0.010), (1750, 0.40, 0.006), (3900, 0.30, 0.0035))),
+    'cabin-switch': (0.20, 0.60, 0.0040, ((260, 0.8, 0.028), (1240, 0.55, 0.012), (3100, 0.40, 0.006))),
 }
 
 os.makedirs(OUT, exist_ok=True)

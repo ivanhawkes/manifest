@@ -372,6 +372,7 @@ manifest:
       screenLeft: "左の画面を次のページへ"
       screenCentre: "中央の画面を次のページへ"
       screenRight: "右の画面を次のページへ"
+      lamps: "操縦席の照明の入／切"
       galaxy: "銀河図"
       trees: "スキルツリー"
       quickSave: "クイックセーブ"

@@ -142,10 +142,17 @@ void HelmView::Build(
 
 	m_flown = MakeShip(shell, vehicle->definition, *pHull, ship);
 	const CabinButtons::Made buttons =
-	    m_buttons.Make(scene, m_flown.parts.front(), m_flown.buttons, m_length);
+	    m_buttons.Make(scene, m_flown.parts.front(), m_flown.look.buttons, m_length);
 	for (const entt::entity cap : buttons.caps)
 		Rigged(shell, scene, m_flown, cap);
 	m_flown.parts.insert(m_flown.parts.end(), buttons.sockets.begin(), buttons.sockets.end());
+	if (m_flown.model != entt::null)
+	{
+		const CabinLamps::Made lamps =
+		    m_lamps.Make(scene, m_flown.parts.front(), m_flown.look, m_flown.fittings, m_length);
+		Rigged(shell, scene, m_flown, lamps.rocker);
+		m_flown.parts.insert(m_flown.parts.end(), lamps.parts.begin(), lamps.parts.end());
+	}
 
 	m_landingLight = m_flown.parts.emplace_back(MakeNode(
 	    scene, m_flown.parts.front(), {0.0, -m_flown.rest, 0.0},
@@ -203,6 +210,7 @@ void HelmView::Forget()
 {
 	m_flown = {};
 	m_buttons.Forget();
+	m_lamps.Forget();
 	m_landingLight = entt::null;
 	m_shownStation = {};
 	m_holds.clear();
@@ -251,7 +259,7 @@ HelmView::ShownShip HelmView::MakeShip(
 	ship.sim = sim;
 	ship.rest = double{size.height} * kHalf;
 	const entt::entity proxy = ship.parts.emplace_back(MakeProxy(scene, sim));
-	ShipLook look;
+	ShipLook &look = ship.look;
 	try
 	{
 		look = ReadShipLook(shell.Assets(), hull);
@@ -268,8 +276,6 @@ HelmView::ShownShip HelmView::MakeShip(
 	if (look.grip.x > 0.0)
 		ship.grip = FitClamps(look.grip * double{size.length}, size.height);
 
-	ship.screens = !look.screens.empty();
-	ship.buttons = look.buttons;
 	Scene::MeshComponent model;
 	model.model = look.model;
 	ship.model = MakePart(
@@ -280,6 +286,8 @@ HelmView::ShownShip HelmView::MakeShip(
 		Rigged(
 		    shell, scene, ship,
 		    ship.ports.emplace_back(MakePort(scene, proxy, port, size.length)).part);
+	ship.fittings = MakeFittings(scene, proxy, look.lamps, size.length);
+	ship.parts.insert(ship.parts.end(), ship.fittings.begin(), ship.fittings.end());
 	return ship;
 }
 

@@ -450,6 +450,7 @@ TEST_CASE("The helm's settings are kept in the player's settings, a bad one its 
 	config.Set("input.helm.view", "Key.B");
 	HelmSettings changed;
 	changed.hud = false;
+	changed.lamps = false;
 	changed.invertPitch = true;
 	changed.absoluteThrottle = true;
 	changed.invertThrottle = true;
@@ -468,6 +469,7 @@ TEST_CASE("The helm's settings are kept in the player's settings, a bad one its 
 	CHECK(Manifest::Client::ReadHelmSettings(kept) == changed);
 	CHECK(kept.GetString("input.helm.view") == "Key.B");
 	CHECK(kept.GetString("helm.throttle") == "absolute");
+	CHECK(kept.GetString("helm.lamps") == "false");
 	CHECK(kept.GetString("helm.screens.left") == "auto");
 	CHECK(kept.GetString("helm.screens.centre") == "thrust");
 

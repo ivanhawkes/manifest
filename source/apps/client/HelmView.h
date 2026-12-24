@@ -18,10 +18,12 @@
 #include <manifest/client/ClientModel.h>
 #include <manifest/client/Prediction.h>
 #include <manifest/client/ShipCameras.h>
+#include <manifest/client/ShipLook.h>
 #include <manifest/travel/Travel.h>
 
 #include "BuggyView.h"
 #include "CabinButtons.h"
+#include "CabinLamps.h"
 #include "StationView.h"
 #include "Thrusters.h"
 
@@ -66,13 +68,19 @@ class HelmView
 	// The flown ship's model while its cabin has screens, null for none.
 	entt::entity CabinModel() const
 	{
-		return m_flown.screens ? m_flown.model : entt::null;
+		return m_flown.look.screens.empty() ? entt::entity{entt::null} : m_flown.model;
 	}
 
 	// The buttons in the flown ship's cabin.
 	CabinButtons &Buttons()
 	{
 		return m_buttons;
+	}
+
+	// Its lamps and their switch.
+	CabinLamps &Lamps()
+	{
+		return m_lamps;
 	}
 
 	// Where the other ships in sight are in the world shown.
@@ -132,16 +140,16 @@ class HelmView
 	};
 
 	// A ship as the scene shows it: the entities made for it, its proxy first; its model, and its
-	// ports, its cabin's buttons, as its look has them; how clamps fit it, none where its look says
-	// nothing of it, and how far over a deck its middle rests; and the simulation's entity it shows, or
-	// what the server last streamed of it.
+	// ports; its look, nothing for a box; its cabin's lamps as they are seen; how clamps fit it, none
+	// where its look says nothing of it, and how far over a deck its middle rests; and the simulation's
+	// entity it shows, or what the server last streamed of it.
 	struct ShownShip
 	{
 		std::vector<entt::entity> parts;
 		entt::entity model{entt::null};
 		std::vector<ShownPort> ports;
-		bool screens{false};
-		std::vector<CabinButton> buttons;
+		ShipLook look;
+		std::vector<entt::entity> fittings;
 		std::optional<ClampFit> grip;
 		double rest{0.0};
 		entt::entity sim{entt::null};
@@ -179,6 +187,7 @@ class HelmView
 	// nearby ships', by their IDs.
 	ShownShip m_flown;
 	CabinButtons m_buttons;
+	CabinLamps m_lamps;
 	entt::entity m_landingLight{entt::null};
 	entt::entity m_stationProxy{entt::null};
 	ShownStation m_shownStation;

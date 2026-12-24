@@ -546,7 +546,8 @@ file holds its manifest, and the journal refuses to recover a world of other con
 
 **Validate content.** `manifest-validate` takes the host's options
 ([the options](host.md#the-options)), loads the content as the host would, with no world, and
-prints the mounts, the scenario, its mode and the fingerprint:
+prints the mounts, the scenario, its mode and the fingerprint. It also reads every ship's look file as the client does, so one
+the client would refuse, such as [a cabin with no lamps](client.md#the-cabins-lamps), fails:
 
 ```bash
 manifest-validate --content build/clang-debug/mods/manifest --scenario trading \
@@ -556,7 +557,7 @@ manifest-validate --content build/clang-debug/mods/manifest --scenario trading \
 # valid: scenario trading, game mode manifest, content <16 hex digits>
 ```
 
-It exits 0 for valid content, 1 for content that would not start (with the host's report) or a
+It exits 0 for valid content, 1 for content that would not start (with the host's report), a look the client would refuse or a
 manifest it cannot write, and 2 for a bad command line. `--manifest <file>` writes the content
 manifest's bytes, which the build uses to compare a pack with its directory. With no `--content`
 it validates the pack beside the executable.

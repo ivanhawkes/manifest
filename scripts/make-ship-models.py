@@ -9,7 +9,7 @@
 # Blender's axes: the nose along +Y, starboard +X, up +Z, which the exporter makes glTF's -Z, +X and +Y. Wear is in the
 # vertex colours, which multiply the library material's base colour. The same script makes the same files.
 #
-# cabin-button is no ship: the button the game puts at each place a look file has one.
+# cabin-button and cabin-switch are no ships: the button and the lamps' switch that the game puts where a look file has them.
 import math
 import os
 import random
@@ -49,10 +49,10 @@ MATERIALS = {
         "Lit windows and lamps, for a size to be read by; they light nothing",
         (0.30, 0.27, 0.20), 0.0, 0.20, 1.0, (1.0, 0.72, 0.38, 1.5)),
     'ship-cabin-light': (
-        "The dim strips in the starter's cabin, which show its dash and posts with the sun behind",
-        (0.10, 0.08, 0.06), 0.0, 0.60, 1.0, (1.0, 0.50, 0.18, 0.10)),
+        "The lamps and strips of a cabin, each put there by the game, which gives it its colour and glow (MeshComponent's emissiveScale)",
+        (0.10, 0.09, 0.08), 0.0, 0.60, 1.0, (1.0, 1.0, 1.0, 1.0)),
 }
-PALE, OCHRE, STEEL, DARK, GLASS, LIT, GLOW = MATERIALS
+PALE, OCHRE, STEEL, DARK, GLASS, LIT, _ = MATERIALS
 
 # The starter's screens, black glass that gives the light of the document the game shows there (Jettison's
 # docs/rendering.md, "A screen in the world"), each a material ship-screen-<place>: where on the dash, how wide. A face
@@ -86,6 +86,18 @@ MATERIALS[LENS] = (
     "The lens in a button of a ship's cabin, warm as its light strips; the client scales its glow (MeshComponent's emissiveScale)",
     (0.07, 0.055, 0.04), 0.0, 0.35, 1.0, (1.0, 0.62, 0.28, 1.0))
 GLASS_TINT = (0.97, 0.98, 0.985)
+
+# The switch of a cabin's lamps: its rocker's width, height and depth, half of it standing out, the lens in its upper
+# half, and the bezel about it.
+SWITCH_ROCKER = (0.028, 0.050, 0.018)
+SWITCH_LENS = (0.016, 0.005, 0.002)
+SWITCH_BEZEL = (0.048, 0.074, 0.020)
+
+# How brightly a lamp's fitting glows, in the HDR target's linear units, and a strip that only marks an edge.
+LAMP_GLOW = 1.2
+STRIP_GLOW = 0.1
+PANEL_GLOW = 0.6  # a lit panel of the bulkhead behind the pilot
+PANELS = 5
 NOZZLE = 'nozzle'  # the steel, browned: a tint of it and no material, and so no draw, of its own
 NOZZLE_TINT = (0.91, 0.82, 0.77)
 
@@ -99,7 +111,7 @@ GLOW_THROAT = 0.67
 
 PLATE = 0.86  # a clean plate's tint, below 1 so that its worn edges can be lighter
 GROOVE = 0.22  # the tint between plates
-NO_WEAR = {GLASS, LIT, GLOW}
+NO_WEAR = {GLASS, LIT}
 WORN, BLENDED = 1, 2  # a face's edge: its paint is chipped, or its tint runs into its neighbours'
 
 
@@ -486,6 +498,9 @@ class Ship:
 		self.ports = []
 		self.screens = {}
 		self.buttons = []
+		self.lamps = []
+		self.glows = []
+		self.switch = None
 		for mat in (*materials, *(m for m in MATERIALS if m.startswith('ship-screen'))):
 			make_material(mat)
 
@@ -514,6 +529,18 @@ class Ship:
 			uv[loop.index].uv = ((0, 1), (1, 1), (1, 0), (0, 0))[loop.vertex_index]
 		mesh.materials.append(bpy.data.materials[f'ship-screen-{place}'])
 		self.screens[place] = mesh
+
+	def lamp(self, at, facing, along, width, glow, reach, always=False):
+		# A light in the cabin: along is its fitting from end to end and width across that, or 0 for none to be seen;
+		# reach is how far its light goes, or 0 for a strip that glows alone. One always lit is not the switch's.
+		(self.glows if always else self.lamps).append(
+		    {'at': at, 'facing': facing, 'along': along, 'width': width, 'glow': glow, 'reach': reach})
+
+	def lamp_switch(self, part, face, x, y):
+		# The lamps' switch on a face whose local +Z is outward and +Y up: its bezel here, its rocker the game's.
+		depth = SWITCH_BEZEL[2]
+		part.box((x, y, depth / 4), SWITCH_BEZEL, STEEL, 0.42, 0.005, face)
+		self.switch = (face @ Vector((x, y, depth * 0.75)), face.to_3x3() @ Vector((0, 0, 1)))
 
 	def port(self, kind, at, direction, radius, mirror):
 		for side in (1, -1) if mirror else (1,):
@@ -661,6 +688,15 @@ class Ship:
 				for place, page, at, facing in self.buttons:
 					f.write(f"  - {{screen: {place.capitalize()}, page: {page}, at: {engine(at, share)}, "
 					        f"facing: {engine(facing)}}}\n")
+			for name, lamps in (('lamps', self.lamps), ('glows', self.glows)):
+				if lamps:
+					f.write(f'{name}:\n')
+				for p in lamps:
+					f.write(f"  - {{at: {engine(p['at'], share)}, facing: {engine(Vector(p['facing']).normalized())}, "
+					        f"along: {engine(p['along'], share)}, width: {p['width'] * share:.5f}, glow: {p['glow']:g}, "
+					        f"reach: {p['reach'] * share:.5f}}}\n")
+			at, facing = self.switch
+			f.write(f'lampSwitch: {{at: {engine(at, share)}, facing: {engine(facing)}}}\n')
 			f.write('ports:\n')
 			for p in self.ports:
 				f.write(f"  - {{at: {engine(p['at'], share)}, exhaust: {engine(p['direction'])}, "
@@ -844,9 +880,10 @@ def jet_block(ship, part, centre, size, radius, ways):
 		ship.jet(part, Vector(centre) + d * reach, way, radius, segments=12)
 
 
-def wheelhouse(part, plan, sill, head, rake, glazed, post, pane=1.5, roof=0.5, consoles=True):
+def wheelhouse(ship, part, plan, sill, head, rake, glazed, post, pane=1.5, roof=0.5, seat=None):
 	# A bridge: plan is its walls' feet clockwise from above, a wall of glass where glazed says so, leaning by
-	# rake in to its middle, over a lit deckhead and consoles.
+	# rake in to its middle, under lamps in its deckhead. The one the ship is flown from has the pilot's eye at the
+	# seat, starboard and ahead, before consoles, the first of them, ahead, with the lamps' switch.
 	n = len(plan)
 	middle = sum((Vector(p) for p in plan), Vector((0, 0))) / n
 	foot_at = [Vector((*p, sill)) for p in plan]
@@ -865,6 +902,11 @@ def wheelhouse(part, plan, sill, head, rake, glazed, post, pane=1.5, roof=0.5, c
 				part.bar(a.lerp(b, i / count), d.lerp(c, i / count), post * 0.7, post, STEEL, out, 0.45, post * 0.1)
 		else:
 			part.prism([a, b, c, d], -out * post * 0.6, PALE, 0.82)
+			# Lit panels behind the pilot are what the windows show from outside. They light nothing.
+			for i in range(PANELS if seat else 0):
+				s = (i + 0.5) / PANELS
+				ship.lamp(a.lerp(b, s).lerp(d.lerp(c, s), 0.62) - out * (post * 0.6 + 0.003), -out, (b - a) * 0.8 / PANELS,
+				          (d - a).length * 0.4, PANEL_GLOW, 0)
 		part.bar(a, d, post * 1.4, post * 1.3, STEEL, out, 0.5, post * 0.15)
 	def spread_out(points, by, z):
 		return [Vector((*(middle + (p.xy - middle) * by), z)) for p in points]
@@ -872,13 +914,36 @@ def wheelhouse(part, plan, sill, head, rake, glazed, post, pane=1.5, roof=0.5, c
 	            spread_out(foot_at, 1.03, sill)], PALE, 0.8)
 	part.shell([spread_out(head_at, 1.03, head - post * 0.4), spread_out(head_at, 1.06, head + roof * 0.3),
 	            spread_out(head_at, 1.04, head + roof * 0.75), spread_out(head_at, 0.97, head + roof)], PALE, 0.86)
-	# The lit deckhead ends short of the glass, so that it is out of the eye's way ahead.
-	part.shell([spread_out(head_at, 0.4, head - post * 1.2), spread_out(head_at, 0.4, head)], LIT, 1.0)
-	for k in range(n):
-		if glazed[k] and consoles:
-			a, b = (Vector((*(middle + (p.xy - middle) * 0.80), sill)) for p in (foot_at[k], foot_at[(k + 1) % n]))
-			part.bar(a.lerp(b, 0.08) + Vector((0, 0, 0.1 * roof)), a.lerp(b, 0.92) + Vector((0, 0, 0.1 * roof)),
-			         (head - sill) * 0.3, (head - sill) * 0.5, PALE, (0, 0, 1), 0.12, post * 0.2)
+	# The lamps are over the pilot, or in the middle of a cab, so that they are out of the eye's way ahead.
+	height = head - sill
+	half = max(abs(p.x - middle.x) for p in foot_at) * (1 - rake)
+	deckhead = head - post * 0.4
+	for x in (-0.5, 0.0, 0.5) if seat else (0.0,):
+		at = Vector((middle.x + x * half, seat[1] + 0.1 if seat else middle.y, deckhead))
+		size = Vector((half * (0.3 if seat else 0.8), height * 0.25, height * 0.03))
+		part.box(at, size + Vector((height * 0.05, height * 0.05, 0)), STEEL, 0.5, height * 0.008)
+		ship.lamp(at - Vector((0, 0, size.z / 2 + 0.002)), (0, 0, -1), (size.x, 0, 0), size.y, LAMP_GLOW,
+		          height * (2.2 if seat else 1.1))
+	if seat:
+		# What the deck throws back of them, on the deckhead before the pilot.
+		ship.lamp((seat[0], seat[1] + height * 0.4, sill + height * 0.35), (0, 0, 1), (half, 0, 0), 0, 0, height * 0.9)
+	for k in range(n if seat else 0):
+		if not glazed[k]:
+			continue
+		a, b = (Vector((*(middle + (p.xy - middle) * 0.80), sill + 0.1 * roof)) for p in (foot_at[k], foot_at[(k + 1) % n]))
+		part.bar(a.lerp(b, 0.08), a.lerp(b, 0.92), height * 0.3, height * 0.5, PALE, (0, 0, 1), 0.12, post * 0.2)
+		# A strip of instruments along its side towards the seat, never off, and what they light of it, from over the edge.
+		# That light goes straight down, so that none of the glass, which leans in over it, mirrors it to the seat.
+		along = (b - a).normalized()
+		out = Vector((-along.y, along.x, 0))
+		if out.dot((a + b) / 2 - Vector((*middle, a.z))) > 0:
+			out = -out
+		edge = (a + b) / 2 + out * height * 0.15 + Vector((0, 0, height * 0.25))
+		up = (out + Vector((0, 0, 1))).normalized()
+		ship.lamp(edge + out * 0.004 - Vector((0, 0, height * 0.05)), out, (b - a) * 0.6, height * 0.008, STRIP_GLOW, 0, always=True)
+		ship.lamp(edge + (out + Vector((0, 0, 1))) * height * 0.35, (0, 0, -1), (b - a) * 0.6, 0, 0, height * 0.9, always=True)
+		if k == 0:
+			ship.lamp_switch(part, aim(edge + Vector((seat[0] - edge.x - 0.3, 0, 0)), up), 0, 0)
 
 
 def tank(part, p, q, r, mat, tint, segments=24, straps=0):
@@ -966,13 +1031,16 @@ def tier(part, w, fore, aft, low, high, tint=PLATE):
 			part.box((s * w, y, (low + high) / 2), (0.12, 0.14, high - low - lip), PALE, tint * 0.85, 0)
 
 
-# The pilot's eye, starboard, ahead and up in metres: mods/manifest/cameras/hull-lone-trader-starter.yaml's seat.
+# The pilots' eyes, starboard, ahead and up in metres: the seats of mods/manifest/cameras.
 STARTER_EYE = (0.0, 2.50, 0.52)
+TRADER_EYE = (0.0, 20.60, 4.93)
+FREIGHTER_EYE = (0.756, 49.596, 10.548)
+CARRIER_EYE = (0.90, 97.40, 23.26)
 
 
 def make_starter():
 	# 6.4 x 9.8 x 1.8 m: a cab, an open hold with its containers, and an engine nacelle either side.
-	ship = Ship('starter-a', 'hull-lone-trader-starter', [PALE, OCHRE, STEEL, DARK, GLASS, GLOW], side=2.93)
+	ship = Ship('starter-a', 'hull-lone-trader-starter', [PALE, OCHRE, STEEL, DARK, GLASS], side=2.93)
 	gap, lift = 0.005, 0.007
 
 	cab = [(1.2, 1.16, 0.40, -0.68), (3.0, 1.14, 0.38, -0.67), (3.9, 1.04, 0.29, -0.62),
@@ -1290,10 +1358,19 @@ def make_starter():
 	for place, x in SCREENS.items():
 		ship.screen(place, [face @ Vector((x + sx * SCREEN_WIDTH / 2, -SCREEN_DROP + sy * SCREEN_HEIGHT / 2, 0.019))
 		                    for sx, sy in ((-1, 1), (1, 1), (1, -1), (-1, -1))])
-	# The cabin's own light: dim strips under the brow, along the dash's foot and up the windscreen's posts, all on
-	# the side the eye is, so that none is mirrored in the glass ahead.
-	part.bar((-0.62, 3.541, 0.166), (0.62, 3.541, 0.166), 0.007, 0.007, GLOW, (0, -0.8, -0.6), 1.0, 0)
-	part.bar((-0.69, 3.40, -0.028), (0.69, 3.40, -0.028), 0.007, 0.007, GLOW, (0, -1, 0), 1.0, 0)
+	# The switch is in the gap between the left and the centre screens.
+	ship.lamp_switch(part, face, -SIDE_X / 2, 0)
+	# Its lamps: one each side of the pilot's head under the canopy's bar, for the dash and the consoles, short of the pad
+	# under the ship; and dim strips under the brow, along the dash's foot and up the windscreen's posts. All are on the
+	# side the eye is, so that none is mirrored in the glass ahead or in the screens.
+	for x in (-0.22, 0.22):
+		lamp, way = Vector((x, t[1].y, t[1].z - 0.032)), Vector((0, 0.25, -0.97)).normalized()
+		part.bar(lamp + Vector((-0.1, 0, 0.004)), lamp + Vector((0.1, 0, 0.004)), 0.045, 0.02, STEEL, way, 0.5, 0.004)
+		ship.lamp(lamp + way * 0.011, way, (0.17, 0, 0), 0.028, LAMP_GLOW, 1.7)
+	ship.lamp((0, 3.541, 0.166), (0, -0.8, -0.6), (1.24, 0, 0), 0.007, STRIP_GLOW, 0)
+	ship.lamp((0, 3.40, -0.028), (0, -1, 0), (1.38, 0, 0), 0.007, STRIP_GLOW, 0)
+	# What the screens light about them, from before them, where the eye finds no gleam of it in the glass.
+	ship.lamp((0, 3.05, 0.05), (0, 1, -0.1), (0.8, 0, 0), 0, 0, 0.9, always=True)
 	eye = Vector(STARTER_EYE)
 	for p, q in ((a[0], t[0]), (a[1], t[0])):
 		for side in (Vector, port_side):
@@ -1301,7 +1378,7 @@ def make_starter():
 			along = (head_at - foot_at).normalized()
 			near = eye - (foot_at + head_at) / 2
 			near = (near - along * near.dot(along)).normalized()
-			part.bar(foot_at + near * 0.028, head_at + near * 0.028, 0.005, 0.010, GLOW, near, 1.0, 0)
+			ship.lamp((foot_at + head_at) / 2 + near * 0.030, near, head_at - foot_at, 0.005, STRIP_GLOW, 0)
 	ship.add(part)
 
 	# The nose: a dark cap over the sensors, a lamp cluster in each cheek of it and a docking probe's cover.
@@ -1365,8 +1442,8 @@ def make_trader():
 	ship.add(part)
 	part = ship.part()
 	# The bridge, over the head, its glass raked all round the front.
-	wheelhouse(part, [(-2.2, 22.6), (2.2, 22.6), (3.9, 20.6), (3.9, 17.4), (-3.9, 17.4), (-3.9, 20.6)], 4.1, 5.45, 0.12,
-	           [True, True, True, False, True, True], 0.14, 1.45, 0.45)
+	wheelhouse(ship, part, [(-2.2, 22.6), (2.2, 22.6), (3.9, 20.6), (3.9, 17.4), (-3.9, 17.4), (-3.9, 20.6)], 4.1, 5.45, 0.12,
+	           [True, True, True, False, True, True], 0.14, 1.45, 0.45, TRADER_EYE)
 	plinth = [(15.3, 4.5, 3.8), (20.8, 4.5, 3.8), (22.6, 3.3, 3.8), (23.5, 2.8, 2.2)]
 
 	def plinth_corners(y):
@@ -1562,8 +1639,8 @@ def make_freighter():
 		tier(part, w, fore, aft, low, high)
 	railing(part, [(7.45, 44.0, 6.95), (7.45, 51.4, 6.95), (5.0, 54.0, 6.95), (-5.0, 54.0, 6.95), (-7.45, 51.4, 6.95),
 	               (-7.45, 44.0, 6.95)], r=0.04)
-	wheelhouse(part, [(-3.0, 51.6), (3.0, 51.6), (5.2, 49.6), (5.2, 46.2), (-5.2, 46.2), (-5.2, 49.6)], 9.7, 11.1, 0.07,
-	           [True, True, True, False, True, True], 0.16, 1.5, 0.45)
+	wheelhouse(ship, part, [(-3.0, 51.6), (3.0, 51.6), (5.2, 49.6), (5.2, 46.2), (-5.2, 46.2), (-5.2, 49.6)], 9.7, 11.1, 0.07,
+	           [True, True, True, False, True, True], 0.16, 1.5, 0.45, FREIGHTER_EYE)
 	# The bridge's wings, out over the load's edge, to see astern by.
 	part.box((0, 47.6, 9.45), (25.0, 2.6, 0.35), PALE, 0.8, 0.06)
 	for s in (-1, 1):
@@ -1878,8 +1955,8 @@ def make_carrier():
 		part.bar((31.4, crane + dy, 23.4), (-31.4, crane + dy, 23.4), 1.1, 1.5, OCHRE, tint=0.85, bevel=0.12)
 	part.box((12.0, crane, 24.6), (5.0, 7.4, 1.4), PALE, 0.8, 0.2)
 	part.box((12.0, crane, 22.2), (3.0, 3.4, 2.0), STEEL, 0.6, 0.2)
-	wheelhouse(part, [(10.7, crane + 6.2), (13.3, crane + 6.2), (13.3, crane + 4.0), (10.7, crane + 4.0)], 20.9, 22.6, 0.05,
-	           [True, True, False, True], 0.12, 1.4, 0.4, consoles=False)
+	wheelhouse(ship, part, [(10.7, crane + 6.2), (13.3, crane + 6.2), (13.3, crane + 4.0), (10.7, crane + 4.0)], 20.9, 22.6, 0.05,
+	           [True, True, False, True], 0.12, 1.4, 0.4)
 	part.cylinder((11.4, crane, 21.4), (11.4, crane, 17.4), 0.08, STEEL, 4)
 	part.cylinder((12.6, crane, 21.4), (12.6, crane, 17.4), 0.08, STEEL, 4)
 	part.box((12.0, crane, 17.2), (3.2, 1.4, 0.7), OCHRE, 0.9, 0.1)
@@ -1940,8 +2017,8 @@ def make_carrier():
 			railing(part, [(s * (w - 0.3), aft + 0.5, high + 0.1), (s * (w - 0.3), ahead - cut, high + 0.1)], 1.1, 3.0, 0.05)
 		window_row(part, (0.65 - w * 0.65, ahead + 0.02, (low + high) / 2 + 0.2), (w * 0.65 - 0.65, ahead + 0.02, (low + high) / 2 + 0.2),
 		           round(w * 0.65), (0.7, 0.9), (0, 1, 0), frame=False)
-	wheelhouse(part, [(-3.6, 100.0), (3.6, 100.0), (6.4, 97.2), (6.4, 91.0), (-6.4, 91.0), (-6.4, 97.2)], 22.2, 24.0, 0.06,
-	           [True, True, True, False, True, True], 0.2, 1.6, 0.6)
+	wheelhouse(ship, part, [(-3.6, 100.0), (3.6, 100.0), (6.4, 97.2), (6.4, 91.0), (-6.4, 91.0), (-6.4, 97.2)], 22.2, 24.0, 0.06,
+	           [True, True, True, False, True, True], 0.2, 1.6, 0.6, CARRIER_EYE)
 	part.box((0, 93.4, 21.75), (31.0, 3.2, 0.4), PALE, 0.8, 0.08)
 	for s in (-1, 1):
 		railing(part, [(s * 6.8, 94.9, 21.95), (s * 15.4, 94.9, 21.95), (s * 15.4, 91.9, 21.95), (s * 6.8, 91.9, 21.95)], 1.1, 2.0, 0.05)
@@ -1989,8 +2066,23 @@ def make_button():
 	face = aim((0, 0, 0), (0, 1, 0))
 	part.box((0, 0, 0), BUTTON_CAP, DARK, 1.0, 0.0015, face)
 	part.box((0, 0, BUTTON_CAP[2] / 2), BUTTON_LENS, LENS, 1.0, 0.0006, face)
+	write_control('cabin-button', part, materials)
+
+
+def make_switch():
+	# The rocker of the lamps' switch, faced as the button is, its lens in its upper half, which is in while they are on.
+	materials = [DARK, LENS]
+	part = Part(materials)
+	face = aim((0, 0, 0), (0, 1, 0))
+	part.box((0, 0, 0), SWITCH_ROCKER, DARK, 1.0, 0.002, face)
+	part.box((0, SWITCH_ROCKER[1] * 0.28, SWITCH_ROCKER[2] / 2), SWITCH_LENS, LENS, 1.0, 0.0006, face)
+	write_control('cabin-switch', part, materials)
+
+
+def write_control(name, part, materials):
+	# A model of a cabin's control, one part, moved and lit by the game.
 	bmesh.ops.triangulate(part.bm, faces=part.bm.faces)
-	mesh = bpy.data.meshes.new('cabin-button')
+	mesh = bpy.data.meshes.new(name)
 	part.bm.to_mesh(mesh)
 	part.bm.free()
 	for layer in ('tint', 'edge'):
@@ -2007,6 +2099,7 @@ SHIPS = {
     'freighter-medium-a': make_freighter,
     'pulse-carrier-a': make_carrier,
 }
+CONTROLS = {'cabin-button': make_button, 'cabin-switch': make_switch}
 
 def write_library():
 	# The library's files for the materials, as the game reads them.
@@ -2032,10 +2125,10 @@ def write_library():
 
 def main():
 	write_library()
-	for name in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else (*SHIPS, 'cabin-button')):
+	for name in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else (*SHIPS, *CONTROLS)):
 		bpy.ops.wm.read_factory_settings(use_empty=True)
-		if name == 'cabin-button':
-			make_button()
+		if name in CONTROLS:
+			CONTROLS[name]()
 		else:
 			SHIPS[name]().export()
 

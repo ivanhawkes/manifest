@@ -4,7 +4,7 @@ description: 'Lamps the pilot switches on and off'
 date: '2026-12-25'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-25'
     due: null
     dependencies:
         - p0-ft-l124-a-diegetic-cockpit
@@ -47,3 +47,29 @@ pointer, key and pad; off is dark but for the screens' glow; nothing outside is 
 and a switch in every ship that has a cabin.
 
 **Feature doc:** [the client](../../../client.md).
+
+## Built
+
+**Done 2026-12-25** as [the cabin's lamps](../../../client.md#the-cabins-lamps) describes. The exit criterion is met in tests
+and in captures, not yet in the owner's hands: each of the four ships' cabins is read by its lamps with no sun, at 1080p and
+1440p on lavapipe and with rays on a graphics card; the switch turns by key, pad and a click (`CockpitTests`); off is dark but
+for a faint light on the dash or console; the view of the pad under each ship is the same to the pixel with the lamps on and
+off, with rays and without; and `ShipLookTests` finds a lamp and a switch before the eye in every look.
+
+Settled on the way:
+
+- **One brightness** does for all four ships, so there is no dimmer. A light's strength follows its reach, so a cabin of any
+  size is lit alike.
+- **The inputs:** T, the gamepad's PS button and a HOTAS's button 7. Every other button of the pad was taken. A desktop or Steam
+  may keep the PS button for itself, and it can be put on another.
+- **A look with no lamp or no switch is refused.** Every ship is flown from a seat, so there is no way to say that one has no
+  cabin. `manifest-validate` did not read looks at all; now it does, a mod's too (`validate_unlit_overlay`).
+- **Two seats moved.** The long-haul trader's and the pulse carrier's were at the bridge's glass or ahead of it, with no cabin
+  in view. They are now behind the front console, each in a camera file of its own.
+- **Lit panels behind the pilot of a bridge** are what its windows show from outside; the lamps alone were a line or two of
+  light. The starter's canopy shows its lit seat, and its lamps light the hull beside the glass, through it.
+- **Other ships' lamps are always on** and light nothing: no one is told what another pilot's switch is at.
+- **The screens' light goes straight down.** Turned towards the glass, it was mirrored in a bridge's windscreen as a bright
+  spot.
+
+**Not in it:** a gamepad's tick, which the engine lacks (L124).
