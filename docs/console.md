@@ -105,6 +105,7 @@ sequenceDiagram
 | `forward sell`, `forward buy`, `forward accept`, `forward withdraw`, `forward deliver` | `Manifest.Trade.OfferForward`, `AcceptForward`, `WithdrawForward`, `DeliverForward`, a [forward contract](trading.md#forward-contracts) |
 | `auction bid` | `Manifest.Trade.BidAuction`, a bid at an [auction](trading.md#auctions) |
 | `loan ask`, `loan grant`, `loan end` | `Manifest.Trade.AskLoan`, `GrantLoan`, `EndLoan`, a [loan](trading.md#loans-against-receipts) |
+| `credit` | `Manifest.Trade.OfferCredit`, a region's [credit](economy.md#credit) |
 | `cancel` | `Manifest.Trade.Cancel` |
 | `report` | `Manifest.Trade.BuyReport`, a venue's [market report](trading.md#market-observations) bought for the principal's company (`report [principal] <venue>`) |
 | `travel` | `Manifest.Travel.Travel` |
@@ -285,6 +286,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `forward sell\|buy\|accept\|withdraw\|deliver\|list [principal] <operands>` | Queues an offer of a [forward contract](trading.md#forward-contracts) to deliver goods at a venue, or to take them, within some days for a price in credits (`sell\|buy <venue> <item> <totes> <price> <days>`), the acceptance of one as offered (`accept <contract> <totes> <price> <due step>`), one's own withdrawn before it is accepted (`withdraw <contract>`) or a warehouse receipt delivered on one (`deliver <contract> <receipt>`); `list <venue>`, with no principal, lists those offered at a venue, and `observe` shows a player's under `forward contracts:` |
 | `auction bid\|list [principal] <operands>` | Queues a bid for the goods of an [auction](trading.md#auctions) (`bid <auction> <credits>`); `list <venue>`, with no principal, lists those at a venue, and `observe` shows those a player leads or whose goods were theirs under `auctions:` |
 | `loan ask\|grant\|end\|list [principal] <operands>` | Queues a request for a [loan](trading.md#loans-against-receipts) against a warehouse receipt, at a yearly rate in basis points (`ask <receipt> <credits> <rate> <days>`), a loan of one as asked (`grant <loan> <credits> <interest> <days>`), or one's own repaid, or withdrawn before it is lent (`end <loan>`); `list <venue>`, with no principal, lists those asked for at a venue, and `observe` shows a player's under `loans:` |
+| `credit [principal] <region> <limit> <rate bps>` | Queues a company's offer of [credit](economy.md#credit) to a region, at most the limit owed in credits, at a yearly rate in basis points; a limit of 0 withdraws it. `observe` shows what each region owes, and to whom |
 | `travel [principal] <ship> <venue> [thrust%] [g]` | Queues a journey: the share of the cruise the engines thrust (100 by default) and the acceleration in tenths of g (1 by default) |
 | `service refill\|replace\|exchange [principal] <ship>` | Queues an oxygen refill or a cartridge replacement from the hold, or an oxygen tank's exchange at the station |
 | `fit [principal] <ship> <offer> <tier>` | Queues the purchase of an offer's tier for a docked ship |

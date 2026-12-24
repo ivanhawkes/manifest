@@ -35,6 +35,7 @@
 #include <manifest/remote/Protocol.h>
 #include <manifest/space/Galaxy.h>
 #include <manifest/space/StarSystem.h>
+#include <manifest/trade/Credit.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
@@ -441,6 +442,14 @@ void RegisterTypes()
 		RegisterType<FineRow>("Manifest.Client.FineRow")
 		    .Field<&FineRow::companyId>("companyId", kSaved)
 		    .Field<&FineRow::credits>("credits", kSaved);
+		RegisterType<CreditRow>("Manifest.Client.CreditRow")
+		    .Field<&CreditRow::companyId>("companyId", kSaved)
+		    .Field<&CreditRow::owed>("owed", kSaved)
+		    .Field<&CreditRow::limit>("limit", kSaved)
+		    .Field<&CreditRow::percent>("percent", kSaved)
+		    .Field<&CreditRow::judgedDay>("judgedDay", kSaved)
+		    .Field<&CreditRow::own>("own", kSaved)
+		    .Field<&CreditRow::defaulted>("defaulted", kSaved);
 		RegisterType<RegionRow>("Manifest.Client.RegionRow")
 		    .Field<&RegionRow::regionId>("regionId", kSaved)
 		    .Field<&RegionRow::governorName>("governorName", kSaved)
@@ -470,6 +479,7 @@ void RegisterTypes()
 		    .Field<&RegionRow::strikeEndsDay>("strikeEndsDay", kSaved)
 		    .Field<&RegionRow::owed>("owed", kSaved)
 		    .Field<&RegionRow::forgiven>("forgiven", kSaved)
+		    .Field<&RegionRow::credit>("credit", kSaved)
 		    .Field<&RegionRow::edited>("edited", kSaved);
 		RegisterType<FeeRow>("Manifest.Client.FeeRow")
 		    .Field<&FeeRow::padClass>("padClass", kSaved)
@@ -738,6 +748,9 @@ void RegisterTypes()
 		    .Field<&Screen::loans>("loans", kSaved)
 		    .Field<&Screen::loanMostPercent>("loanMostPercent", kSaved)
 		    .Field<&Screen::loanMostDays>("loanMostDays", kSaved)
+		    .Field<&Screen::creditRepayPercent>("creditRepayPercent", kSaved)
+		    .Field<&Screen::creditDefaultPercent>("creditDefaultPercent", kSaved)
+		    .Field<&Screen::creditGraceDays>("creditGraceDays", kSaved)
 		    .Field<&Screen::jumpPoints>("jumpPoints", kSaved)
 		    .Field<&Screen::systems>("systems", kSaved)
 		    .Field<&Screen::loose>("loose", kSaved)
@@ -991,6 +1004,9 @@ void ClientModel::MakeScreen()
 	screen.loans.clear();
 	screen.loanMostPercent = 0;
 	screen.loanMostDays = 0;
+	screen.creditRepayPercent = 0;
+	screen.creditDefaultPercent = 0;
+	screen.creditGraceDays = 0;
 	screen.jumpPoints.clear();
 	screen.systems.clear();
 	screen.loose.clear();
@@ -1127,6 +1143,21 @@ void ClientModel::MakeScreen()
 			row.owed.push_back({owed.companyId, owed.credits});
 		for (const World::Pardon &pardon : region.pardons)
 			row.forgiven.push_back({pardon.companyId, pardon.credits});
+		for (const World::CreditLine &line : region.credit)
+		{
+			CreditRow &lent = row.credit.emplace_back(
+			    line.companyId, line.owed, line.limit, line.rateBps / kPercentBps, 0,
+			    line.companyId == company.companyId, line.defaulted);
+			if (line.owed == 0 || line.defaulted || Loaded() == nullptr)
+				continue;
+
+			// The end of the period of its grace that is under way today.
+			const auto grace = static_cast<std::uint64_t>(Loaded()->tuning.credit.graceDays);
+			const std::uint64_t today = DayOf(m_snapshot.step, step);
+			lent.judgedDay = DayOf(line.since, step) + grace;
+			while (lent.judgedDay < today)
+				lent.judgedDay += grace;
+		}
 	}
 	std::ranges::stable_partition(screen.regions, &RegionRow::governed);
 	for (const World::Holding &holding : company.holdings)
@@ -1223,6 +1254,9 @@ void ClientModel::MakeScreen()
 		screen.forwardMostDays = pLoaded->tuning.market.forwardMostDays;
 		screen.loanMostPercent = pLoaded->tuning.charges.maxArrearsRateBps / kPercentBps;
 		screen.loanMostDays = pLoaded->tuning.market.loanMostDays;
+		screen.creditRepayPercent = pLoaded->tuning.credit.repayShareBps / kPercentBps;
+		screen.creditDefaultPercent = pLoaded->tuning.credit.defaultShareBps / kPercentBps;
+		screen.creditGraceDays = pLoaded->tuning.credit.graceDays;
 	}
 	for (const Query::ForwardView &view : m_snapshot.forwards)
 	{
@@ -2594,6 +2628,22 @@ void ClientModel::Accounts(std::string verb, std::string accountId, std::string 
 void ClientModel::DismissToken()
 {
 	m_screen.issuedToken.clear();
+}
+
+
+Receipt ClientModel::OfferCredit(const std::string &regionId, std::int64_t limit, int percent)
+{
+	if (percent > m_screen.loanMostPercent)
+		return Refuse(Result::RateTooHigh);
+	return Send(
+	    Trade::kOfferCredit, Trade::kVersion,
+	    Trade::OfferCredit{regionId, limit, percent * kPercentBps});
+}
+
+
+Receipt ClientModel::WithdrawCredit(const std::string &regionId)
+{
+	return Send(Trade::kOfferCredit, Trade::kVersion, Trade::OfferCredit{regionId, 0, 0});
 }
 
 

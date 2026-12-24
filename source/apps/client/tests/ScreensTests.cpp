@@ -1193,6 +1193,91 @@ TEST_CASE("The market screen borrows against a receipt and lends to another play
 }
 
 
+// The regions screen's credit (L30): the player's offered from the form, a field that is no number and
+// a rate past the limit refused, its terms in each language, what the region owes and when it is
+// judged, and its default, shown to them as to its other lenders; and withdrawn.
+TEST_CASE("The regions screen offers a region credit and shows what it owes and its default")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(world);
+	const auto redraw = [&]
+	{
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+	game.Show(ClientGame::kRegions);
+	redraw();
+	const Jettison::Ui::DocumentHandle regions = game.Document(ClientGame::kRegions);
+	const Manifest::Client::RegionRow &region = game.Model()->View().regions.at(0);
+	CHECK(ui.ElementText(regions, "crediting").find("25%") != std::string::npos);
+
+	// The form with nothing in it names its first number, and a rate past the limit is refused.
+	REQUIRE(game.Press("offer-credit-0"));
+	redraw();
+	CHECK(ui.ElementText(regions, "status").find("The most to lend") != std::string::npos);
+	CHECK(
+	    game.Model()->OfferCredit(region.regionId, 5'000, 36).status !=
+	    Manifest::Command::Receipt::Status::Queued);
+	REQUIRE(
+	    game.Model()->OfferCredit(region.regionId, 5'000, 12).status ==
+	    Manifest::Command::Receipt::Status::Queued);
+	redraw();
+	REQUIRE(region.credit.size() == 1);
+	CHECK(
+	    region.credit.front() ==
+	    Manifest::Client::CreditRow{game.Model()->View().companyId, 0, 5'000, 12, 0, true, false});
+
+	// Drawn on, it is judged as its month ends, and in default says so.
+	Manifest::World::CreditLine &line =
+	    world.Registry()
+	        .get<Manifest::World::Borrowing>(Manifest::Host::HostedServices(*session).identities.Find(
+	            Manifest::World::Kind::Region, region.regionId))
+	        .lines.front();
+	line.owed = 1'234;
+	line.since = 1;
+	redraw();
+	CHECK(region.credit.front().judgedDay == 31);
+	CHECK(ui.ElementText(regions, "credit-state-0-0").find("day 31") != std::string::npos);
+	for (const auto &[language, terms] :
+	     {std::pair<std::string_view, std::string_view>{"fr", "crédits au plus"},
+	      {"de", "Credits geschuldet"},
+	      {"ja", "クレジット"},
+	      {"en", "owed 1,234 of up to 5,000 credits, at 12% a year"}})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		game.Show(ClientGame::kRegions);
+		ui.Update(0.0);
+		CHECK(ui.ElementText(regions, "credit-terms-0-0").find(terms) != std::string::npos);
+		CHECK(ui.Problems() == 0);
+	}
+	line.defaulted = true;
+	redraw();
+	CHECK(region.credit.front().defaulted);
+	CHECK(region.credit.front().judgedDay == 0);
+	CHECK(ui.ElementText(regions, "credit-state-0-0").find("In default") != std::string::npos);
+
+	// Withdrawn, what is owed stays owed.
+	REQUIRE(game.Press("withdraw-credit-0-0"));
+	redraw();
+	CHECK(ui.ElementText(regions, "status") == "Done.");
+	REQUIRE(region.credit.size() == 1);
+	CHECK(region.credit.front().limit == 0);
+	CHECK(region.credit.front().owed == 1'234);
+}
+
+
 // The market screen's auctions (L24): none shown until goods are seized there, then another's bid on at
 // the least it takes, its terms in each language, and won by receipt.
 TEST_CASE("The market screen bids for goods seized from another player")

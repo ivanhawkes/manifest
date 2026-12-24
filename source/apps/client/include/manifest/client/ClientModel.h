@@ -295,6 +295,22 @@ struct FineRow
 	bool operator==(const FineRow &) const = default;
 };
 
+// What a company lends a region (L30), in whole credits, its rate in percent a year; the day its debt
+// is next judged by, in default if no smaller, 0 while nothing is owed; and whether it is the player's
+// company's, and in default.
+struct CreditRow
+{
+	std::string companyId;
+	std::int64_t owed{0};
+	std::int64_t limit{0};
+	std::int64_t percent{0};
+	std::uint64_t judgedDay{0};
+	bool own{false};
+	bool defaulted{false};
+
+	bool operator==(const CreditRow &) const = default;
+};
+
 // A region as the regions screen shows it: its health and happiness in whole points, its corruption
 // band, and its basic
 // income in credits a person a day. Run by the AI, it has its price to the player (D-147). Governed by
@@ -346,6 +362,9 @@ struct RegionRow
 	std::uint64_t strikeEndsDay{0};
 	std::vector<FineRow> owed;
 	std::vector<FineRow> forgiven;
+
+	// What companies lend it, the player's own among them.
+	std::vector<CreditRow> credit;
 	bool edited{false};
 
 	bool operator==(const RegionRow &) const = default;
@@ -700,6 +719,12 @@ struct Screen
 	std::vector<LoanRow> loans;
 	std::int64_t loanMostPercent{0};
 	std::uint32_t loanMostDays{0};
+
+	// How a region repays its creditors (Content::CreditTuning): the percent of its wage tax, and in
+	// default, and the days its debt is judged over.
+	std::int64_t creditRepayPercent{0};
+	std::int64_t creditDefaultPercent{0};
+	std::int64_t creditGraceDays{0};
 	std::vector<std::string> jumpPoints;
 	std::vector<SystemRow> systems;
 
@@ -1073,6 +1098,11 @@ class ClientModel
 	// shows (Company::Buy, D-147), refused with no money paid if it has risen past that since;
 	// UnknownTarget for a region not for sale.
 	Command::Receipt BuyRegion(const std::string &regionId);
+
+	// The company's credit offered to a region, at most the limit owed at a percent a year, and
+	// withdrawn, what is owed staying owed (Trade::OfferCredit, L30).
+	Command::Receipt OfferCredit(const std::string &regionId, std::int64_t limit, int percent);
+	Command::Receipt WithdrawCredit(const std::string &regionId);
 
 	// The wage tax of a region the player governs moved by steps of a percent, kept with its basic
 	// income until ApplyRegion (Trade::SetWageTax).

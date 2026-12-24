@@ -80,6 +80,9 @@ holds the queued Codex module reviews.
 - **Done 2026-12-23 (lane B, `l23-raids-and-insurance`):** [L23](kanban/03-done/economy/p4-ft-l23-cargo-insurance.md), raiders and cargo
   insurance ([D-195](decision-ledger.md#d-195), its numbers best guesses for the user's review); and before it
   [L111](kanban/03-done/graphical-client/p3-ft-l111-market-tabs-and-routes.md), the market's tabs and the travel screen's routes.
+- **Done 2026-12-24 (lane D, `l30-regional-debt`):** [L30](kanban/03-done/economy/p5-ft-l30-regional-debt-and-banking.md), regions
+  fed on companies' credit ([D-204](decision-ledger.md#d-204), its rules the user's and its numbers best guesses for their
+  review), repaid from the wage tax or in default. Five pins moved, bytes alone.
 - **Done 2026-12-23 (lane D, `l22-loans`):** [L22](kanban/03-done/economy/p4-ft-l22-loans-against-stored-goods.md), loans against
   warehouse receipts ([D-194](decision-ledger.md#d-194), best guesses for the user's review): asked for at up to the usury
   limit, lent by any company, repaid or the receipt the lender's.
@@ -136,7 +139,7 @@ holds the queued Codex module reviews.
   freight seen and played (D-179): the snapshot's open and own contracts, the console's `freight` verbs and the client's
   freight screen. No world state or pin changed.
 - **Done 2026-12-13 (lane D, `tests-sharded`, not yet merged):** the slow suites run their cases side by side:
-  `company` (12 shards), `company_expeditions` (22) and `company_stargates_ports` (3) are CTest tests `<suite>/<i>`
+  `company` (12 shards), `company_expeditions` (34) and `company_stargates_ports` (3) are CTest tests `<suite>/<i>`
   ([sharded suites](build-and-gates.md#sharded-suites)). A whole Debug `ctest -j 24` 956 s to 224 to 267 s (the same
   assertions run); the gate's four passes drop from ~830 s to ~250 s each. Where an expedition case's time goes (case 14,
   75 s alone in Debug): 99% in the test's `PassTo` stepping the stargates world day by day (`Scheduler::Run` 87%,

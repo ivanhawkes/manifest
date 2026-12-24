@@ -401,8 +401,8 @@ over governments and media on the scale of Earth's largest ([D-010](decision-led
   government the AI runs, paying its treasury, to drive its people at a quota for a term
   ([D-173](decision-ledger.md#d-173), best guesses, accepted by the user on 2026-12-13 to tune later). Still open: NPC companies
   lobbying, a client screen for it, and the other channels, dominant supply contracts, owning or
-  financing media, patronage, investigations and scandals. Regional debt is planned separately
-  ([L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md), [economy plan](economy-and-development-plan.md)).
+  financing media, patronage, investigations and scandals. Regional debt is built
+  ([L30](kanban/03-done/economy/p5-ft-l30-regional-debt-and-banking.md), [credit](economy.md#credit)).
 
 ## Room for players who join later
 

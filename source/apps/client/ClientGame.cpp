@@ -102,12 +102,13 @@ std::map<std::string, std::string, std::less<>> BlankForm()
 	    {"company", std::string{kDefaultCompany}},
 	    {"ship", std::string{kDefaultShip}}};
 	for (const char *pField :
-	     {"accountId",      "accountEmail",    "colonyName",     "jumpPoint",
-	      "targetSystem",   "targetJumpPoint", "freightItem",    "freightDestination",
-	      "freightTotes",   "freightFee",      "freightBidDays", "freightDeliveryDays",
-	      "forwardItem",    "forwardTotes",    "forwardPrice",   "forwardDays",
-	      "loanPrincipal",  "loanPercent",     "loanDays",       "serverName",
-	      "serverEndpoint", "serverKey",       "serverToken"})
+	     {"accountId",     "accountEmail",    "colonyName",     "jumpPoint",
+	      "targetSystem",  "targetJumpPoint", "freightItem",    "freightDestination",
+	      "freightTotes",  "freightFee",      "freightBidDays", "freightDeliveryDays",
+	      "forwardItem",   "forwardTotes",    "forwardPrice",   "forwardDays",
+	      "loanPrincipal", "loanPercent",     "loanDays",       "creditLimit",
+	      "creditPercent", "serverName",      "serverEndpoint", "serverKey",
+	      "serverToken"})
 		form.emplace(pField, std::string{});
 	return form;
 }
@@ -507,6 +508,18 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    });
 	act("apply",
 	    [](ClientModel &model, Arguments arguments) { model.ApplyAutopilot(Text(arguments)); });
+	act("offerCredit",
+	    [this, number](ClientModel &model, Arguments arguments)
+	    {
+		    std::int64_t limit = 0;
+		    int percent = 0;
+		    number("creditLimit", "manifest.regions.creditLimit", limit);
+		    number("creditPercent", "manifest.regions.creditPercent", percent);
+		    if (m_badField.empty())
+			    model.OfferCredit(Text(arguments), limit, percent);
+	    });
+	act("withdrawCredit",
+	    [](ClientModel &model, Arguments arguments) { model.WithdrawCredit(Text(arguments)); });
 	act("buyRegion", [](ClientModel &model, Arguments arguments) { model.BuyRegion(Text(arguments)); });
 	act("account",
 	    [](ClientModel &model, Arguments arguments)

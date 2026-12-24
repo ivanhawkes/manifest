@@ -102,7 +102,9 @@ A region the AI runs is for sale ([D-147](decision-ledger.md#d-147)). `Manifest.
 - less up to `mostUnhappyDiscount` of that as its people's happiness falls from 100 to nothing, so
   a region run down is cheap;
 - times `portfolioGrowth` for each region the buyer governs already, so a portfolio grows dearer and
-  a newcomer's first stays cheap.
+  a newcomer's first stays cheap;
+- less what the region owes the buyer's company in default, as far as the price goes, that much of the debt then paid
+  ([credit](economy.md#credit)).
 
 At the first guesses, a colony of 50,000 people at rank 1 costs 250,000 credits, and a developed
 port of 125,000 at rank 4 costs 2,500,000. The command checks everything before it writes anything,
@@ -407,12 +409,13 @@ still needed and has no live tender, at the first venue serving the region. The 
 still needed. The budget is `Trade::Budget` of the tender price (`Trade::Pricer`) with the project's
 `priorityPremium` ([prices for tenders](pricing.md#prices-for-tenders)). A project with
 `lotCredits` is tendered in lots of about that budget, as many at once as it needs, so several small
-ships can fill it. The windows are the tuning's `aiBidDays` and `aiDeliveryDays`. A tender the treasury cannot fund, or that would pass a
-bound, is not issued, and it is tried again next time. So what closes unawarded or in default is
+ships can fill it. The windows are the tuning's `aiBidDays` and `aiDeliveryDays`. A tender the treasury cannot fund from what it holds past
+its [debts](economy.md#credit), or that would pass a bound, is not issued, and it is tried again next time. So what closes unawarded or in default is
 tendered again at once.
 
 On a turn's last step it also issues the relief tenders `Trade::Pricer`'s `reliefs` calls for, for AI-run
-regions with no relief tender open for that need ([the regional economy](economy.md)).
+regions with no relief tender open for that need ([the regional economy](economy.md)), on [credit](economy.md#credit) where
+the treasury falls short.
 
 ### Unattended development
 
@@ -452,7 +455,7 @@ The query's `Snapshot` (`Query::Observe`) carries `regions`, one `Query::RegionV
 by ID, and `tenders`, the player's own and every one at the venue they watch
 ([what each actor sees](world.md#how-it-works)). Every player sees a region's planet,
 its governor's ID and name, whether a player directs it, its population, health and happiness, and
-its wage-tax rate;
+its wage-tax rate, and what companies lend it;
 a region with no governor is open to founding, and one the AI runs shows its price to that player. The principal directing its governor, and the
 Administrator, also see its treasury, its queue (each project's phase, work and stock, in queue
 order, done and cancelled ones included) and its development policy with its reason. A company sees
@@ -558,7 +561,7 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
   the [planetary plan](planetary-development-plan.md)).
 - Generating regions as players join ([D-076](decision-ledger.md#d-076)) and abandoned regions are
   unresolved server policy ([kanban](kanban/README.md)).
-- Regional debt: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md) ([economy plans](economy-and-development-plan.md)).
+- A region's creditors have no say in what its governor does ([credit](economy.md#credit)).
 
 ## Decisions
 

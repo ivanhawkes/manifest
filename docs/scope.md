@@ -142,7 +142,7 @@ How: [the regional economy](economy.md).
 | [Households](glossary.md#household), needs, [condition](glossary.md#condition), production, [payroll](glossary.md#payroll) and [wage tax](glossary.md#wage-tax) | In | A region's people buy what they need and work what they can |
 | The physical chain: extraction, warehouses and transport jobs | Planned | [Economy plans](economy-and-development-plan.md); a frontier's extraction project, its haul abstracted, is built ([L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)) |
 | Tax rates set by a region's governor | In | A player governor sets the wage tax, an AI one steers it to its budget ([a region's wage tax](economy.md#a-regions-wage-tax)) |
-| Regional debt, merchant and banking classes | Planned, [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md) | |
+| Regional debt, lent by players' and NPCs' companies | In | A region feeds its people on [credit](economy.md#credit), and a debt it cannot repay gives its lender a hold on it ([D-204](decision-ledger.md#d-204)) |
 | The power grid, compute and the AI economy | Built, [L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md) | |
 | Regions by kind of world; a richer, less developed outer map | Built, [L33](kanban/03-done/economy/p5-ft-l33-regions-by-kind-of-world.md) | Inner worlds start advanced with depleted reserves, outer ones rich and raw: a resource gold rush ([D-018](decision-ledger.md#d-018)). A generated world is undeveloped, ruined or a resource world ([kinds of world](economy.md#kinds-of-world)) |
 

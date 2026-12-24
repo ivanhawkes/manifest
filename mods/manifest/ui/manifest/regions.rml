@@ -5,8 +5,8 @@
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
 <!-- The regions screen (docs/client.md, "Screens"): how each region's people fare and the basic income its
-     treasury pays them, which the player sets for a region they govern, and the price of each the AI runs,
-     with Buy. -->
+     treasury pays them, which the player sets for a region they govern, the price of each the AI runs,
+     with Buy, and what companies lend it, the player's offered from a form. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
 		<div id="nav">
@@ -26,6 +26,11 @@
 		</div>
 		<h1>[[manifest.regions.title]]</h1>
 		<p>[[manifest.regions.intro]]</p>
+		<p id="crediting">[[manifest.regions.crediting]]</p>
+		<p>[[manifest.regions.creditLimit]]</p>
+		<input id="credit-limit" type="text" data-attr-value="form_creditLimit" data-event-change="type('creditLimit', ev.value)"/>
+		<p>[[manifest.regions.creditPercent]]</p>
+		<input id="credit-percent" type="text" data-attr-value="form_creditPercent" data-event-change="type('creditPercent', ev.value)"/>
 		<div data-for="region, i : screen.regions">
 			<h2 data-attr-id="'region-' + i">{{region.regionId}}</h2>
 			<p data-if="region.governorName != ''">[[manifest.regions.governor]] {{region.governorName}}</p>
@@ -36,6 +41,15 @@
 			<p>[[manifest.regions.corruption]] <span data-attr-id="'corruption-' + i"><span data-if="region.corruption == 'Clean'">[[manifest.regions.band.clean]]</span><span data-if="region.corruption == 'Low'">[[manifest.regions.band.low]]</span><span data-if="region.corruption == 'Moderate'">[[manifest.regions.band.moderate]]</span><span data-if="region.corruption == 'High'">[[manifest.regions.band.high]]</span><span data-if="region.corruption == 'Rampant'">[[manifest.regions.band.rampant]]</span></span></p>
 			<p data-if="region.governed">[[manifest.regions.treasury]] {{region.treasury | thousands}}</p>
 			<p data-if="region.forSale">[[manifest.regions.price]] <span data-attr-id="'price-' + i">{{region.price | thousands}}</span> <button data-attr-id="'buy-' + i" data-event-click="buyRegion(region.regionId)">[[manifest.regions.buy]]</button></p>
+			<table data-if="region.credit.size > 0">
+				<tr data-for="line, j : region.credit">
+					<td data-attr-id="'credit-' + i + '-' + j">{{line.companyId}}</td>
+					<td data-attr-id="'credit-terms-' + i + '-' + j">[[manifest.regions.creditTerms]]</td>
+					<td data-attr-id="'credit-state-' + i + '-' + j"><span data-if="line.defaulted" class="warning">[[manifest.regions.creditDefaulted]]</span><span data-if="!line.defaulted && line.judgedDay != 0">[[manifest.regions.creditJudged]]</span></td>
+					<td class="actions"><button data-attr-id="'withdraw-credit-' + i + '-' + j" data-if="line.own && line.limit > 0" data-event-click="withdrawCredit(region.regionId)">[[manifest.regions.withdrawCredit]]</button></td>
+				</tr>
+			</table>
+			<p><button data-attr-id="'offer-credit-' + i" data-event-click="offerCredit(region.regionId)">[[manifest.regions.offerCredit]]</button></p>
 			<table>
 				<tr>
 					<td class="setting">[[manifest.regions.basicIncome]]</td>

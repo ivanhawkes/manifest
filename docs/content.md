@@ -362,6 +362,7 @@ are whole credits.
 | --- | --- | --- |
 | (root) | `gameMode`, `starterHull`, `starterVenue`, `items: [{itemId}]` | The mode resolves. The items are the mode's, once each. The starter hull exists and has a `mass`. |
 | `systems` | `systemId`, `displayName`, `position` | A `Space.StarSystem` record of its name that resolves ([space](space.md)). No two share a frame ID. The position is in light years. |
+| `lending` | | Whether its NPC companies lend its regions [credit](economy.md#credit); off if absent. |
 | `brokerTreasury` | | What each venue's broker starts with, in whole credits; optional, else `brokers.treasury`. |
 | `lanes`, `tollPerLightYear`, `moongateSecondsPerAu`, `moongateTollPerAu` | `laneId`, `fromPlanetId`, `fromGate`, `toPlanetId`, `toGate`, `transitSeconds` | A pair of gates. Each is a jump point of that name over its planet, in one lane only, and no two gates share a name. Stargates join planets of different systems, at a toll of the light years between the systems' `position`s at `tollPerLightYear`. Moongates join two planets of one system and leave out `transitSeconds`: their time and toll are the astronomical units between them as a ship enters, at the two moongate rates. |
 | `starterVenues` | `venueId` | Where else a new player may start ([companies](companies.md)), each fit to be the starter venue. |

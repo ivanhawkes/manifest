@@ -45,7 +45,7 @@ if(TARGET manifest_company_tests)
 	target_link_libraries(manifest_company_tests PRIVATE manifest_host manifest_query Jettison::Vfs)
 	target_compile_definitions(manifest_company_tests PRIVATE MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}")
 	add_dependencies(manifest_company_tests manifest_pack)
-	manifest_add_sharded_tests(company_expeditions manifest_company_tests 22
+	manifest_add_sharded_tests(company_expeditions manifest_company_tests 34
 		"--source-file=${MANIFEST_COMPANY_EXPEDITIONS}")
 	manifest_add_sharded_tests(company_stargates_ports manifest_company_tests 3
 		"--test-case=${MANIFEST_COMPANY_STARGATES_PORTS}")

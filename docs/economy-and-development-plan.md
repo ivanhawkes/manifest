@@ -299,25 +299,14 @@ expiry. Queue: [L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md).
 ## L30 Regional debt and the merchant and banking classes
 
 A region whose funds fall short can still feed its people by buying on credit, and whoever holds
-that debt gains power over the region. Queue: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md).
+that debt gains power over the region. Done: [L30](kanban/03-done/economy/p5-ft-l30-regional-debt-and-banking.md).
 
-**Selected** ([D-099](decision-ledger.md#d-099))
-
-- A region's households and treasury may buy their essentials beyond their funds, at their venue's
-  market. The unpaid part is a debt to the seller or a lender.
-- The creditor charges interest daily at its own rate, up to the usury limit
-  (`charges.maxArrearsRateBps`, [D-098](decision-ledger.md#d-098)). A government can carry its
-  people through bad times, and can also spiral into debt it cannot pay.
-- A merchant class of trading companies, players' and NPCs', sells to regions on credit; a banking
-  class lends to regions and companies. Both control regions indirectly through debt.
-
-**Open**
-
-- What debt gives its holder: priority of repayment, collateral, concessions, influence over the
-  governor.
-- What default does.
-- The evidence: a region fed through a shortage on credit, and one spiralling into debt it cannot
-  pay.
+- **Built (2026-12-24, [D-099](decision-ledger.md#d-099), [D-204](decision-ledger.md#d-204)):** companies, players' and
+  NPCs', lend regions their essentials at up to the usury limit, repaid from the wage tax; a debt that does not shrink
+  defaults; and a creditor may count it towards the region's price or claim its concession. See
+  [economy: credit](economy.md#credit).
+- **Open:** goods sold on credit by their seller, lending to companies past [loans on receipts](#l22-loans-against-stored-goods),
+  and influence over a governor through debt.
 
 ## L31 The power grid, compute and the AI economy
 

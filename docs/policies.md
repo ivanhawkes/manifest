@@ -311,12 +311,13 @@ fees once its [arrears](glossary.md#arrears) have stood `charges.seizureGraceDay
 each day's last step through the owner's commands, as the job does, and seized totes leave the
 job's lot. The rule belongs to [stations](stations.md), with [seizure](glossary.md#seizure).
 
-### NPC companies buying regions
+### NPC companies buying and lending to regions
 
 The module holds `manifest.purchases` too, after the seizure: on each day's last step an NPC
 company that governs no region buys the cheapest region the AI runs once it holds
 `company.npcReserveTimes` its price, through `Company::Buy` sent as its principal. The rule
 belongs to [governance](governance.md#buying-a-region) ([D-147](decision-ledger.md#d-147)).
+In a scenario with `lending` it then offers one region credit ([economy: credit](economy.md#credit)).
 
 ### What the owner sees
 

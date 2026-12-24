@@ -243,6 +243,11 @@ The game's currency, held as whole credits in 64-bit [accounts](#account). Credi
 between authorised accounts; goods do not (see [title and custody](#title-and-custody)). Prices are
 finer, in [decimal prices](#decimal-price). See [prices](pricing.md).
 
+### Credit line
+
+What a company offers to lend a region for its essentials, a limit at a yearly rate, and what the region owes it
+(`World::CreditLine`, in the region's `World::Borrowing`). See [economy: credit](economy.md#credit).
+
 ### Cross-review
 
 An adversarial review of a stage's commits by Codex, after the [gate](#gate-ci), only when the user

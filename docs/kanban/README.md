@@ -171,8 +171,8 @@ auctions of seized goods ([L24](03-done/economy/p4-ft-l24-auctions-of-seized-goo
 insurance ([L23](03-done/economy/p4-ft-l23-cargo-insurance.md), done) stand beside them, with options and futures as a stretch goal
 ([L17](01-to-do/economy/p5-ft-l17-options-and-futures.md)).
 
-Regions' governors set their wage tax ([L29](03-done/economy/p2-ft-l29-tax-rates-set-by-a-governor.md), done); regions gain debt and lenders
-([L30](01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md)), a power grid and an AI economy ([L31](00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md)),
+Regions' governors set their wage tax ([L29](03-done/economy/p2-ft-l29-tax-rates-set-by-a-governor.md), done) and borrow from lenders
+([L30](03-done/economy/p5-ft-l30-regional-debt-and-banking.md), done); they gain a power grid and an AI economy ([L31](00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md)),
 and staple balances by kind of world ([L33](03-done/economy/p5-ft-l33-regions-by-kind-of-world.md), done); gold and gems move in cases
 ([L32](03-done/economy/p5-ft-l32-cases-for-high-value-goods.md), done). The hosted prices reach 27.3 times their base at most, the
 scarcity cap, a venue's want, the curve's ceiling and the spread multiplied

@@ -209,7 +209,8 @@ Then each region's households take each need in turn (`Households` in `Trade.cpp
 2. **Buying.** If what they hold of the need's goods, opened and whole, is short of the requirement,
    they buy whole totes enough for the shortfall, within their funds and their warehouse's room. They
    take the asks resting on the book now, a broker's or a company's, the cheapest among all the need's
-   goods first and then the oldest, as the matcher does; an empty broker posts none. Their limit is `a × (1 + 3p)`: `a` is the ask the
+   goods first and then the oldest, as the matcher does; an empty broker posts none. Out of funds, they
+   buy on [credit](#credit) where a company lends it. Their limit is `a × (1 + 3p)`: `a` is the ask the
    broker posts at its [target stock](glossary.md#target-stock), `p` the need's pressure. A fed
    region pays the going ask, a starving one up to four times it. No household bid rests.
 3. **Consuming.** They consume exactly the requirement, from opened totes first and then by opening
@@ -509,6 +510,67 @@ the [reserve its wage tax steers to](#a-regions-wage-tax) could pay for 30 days 
 down was something money cannot buy, variety or public works, it ran at the most until the treasury was spent. The regions screen of the [client](client.md) shows every region's, and the player
 sets their own there or with the console's `income` command.
 
+### Credit
+
+A region short of funds is fed on credit ([L30](kanban/03-done/economy/p5-ft-l30-regional-debt-and-banking.md),
+[D-204](decision-ledger.md#d-204)). Every loan moves a lender's credits, so none is minted.
+
+**Lending.** A company offers a region credit with `Manifest.Trade.OfferCredit`
+(`Trade::OfferCredit{regionId, limit, rateBps}`): the most it may be owed and a yearly rate up to the usury limit,
+`charges.maxArrearsRateBps`. Sent again it changes the offer, though not to a higher rate while anything is owed, and a
+limit of 0 withdraws it, what is owed staying owed. The region cannot refuse, whoever governs it. Each offer is a line of
+its `World::Borrowing`, at most 16, public to all.
+
+| Refusal | When |
+| --- | --- |
+| `UnknownTarget` | There is no such region, or none of the company's credit there to withdraw. |
+| `NotAuthorised` | The sender directs no company. |
+| `InvalidQuantity` | The limit or the rate is below 0. |
+| `RateTooHigh` | The rate is past the usury limit. |
+| `Closed` | The rate is above the one at which the company is owed already. |
+| `LimitReached` | The region has 16 lines. |
+
+**Borrowing.** Two things draw on the lines, the cheapest rate first and then the oldest offer, each as far as its limit and
+its lender's account go: a need's tote the households cannot pay for, which they then buy as any other
+([households](#households)), and a relief tender for food or water the treasury cannot fund
+([the AI issuer](governance.md#the-ai-issuer)). Optional goods, projects and basic income never do. What the lines cannot
+cover whole is not lent, and the region goes short.
+
+**Repaying.** After each payroll `credit.repayShareBps` of the wage tax just withheld goes to the creditors, the oldest debt
+first, but nothing while a need went short in the people's last interval: food and water come first. A project's works
+come after: its tenders spend only what the treasury holds past its debts. Extraction's wage tax is not shared.
+
+**Default.** As each day ends every debt gains a day's interest, compounding. A debt is judged every `credit.graceDays` from
+the day it began. Smaller than at some day's end within them, it starts another period. No smaller, it is paid in full if
+the people are fed and the treasury holds it and a day of their essentials besides, and is otherwise in default. So a region
+that keeps up never defaults, and one that spirals does in its first month. While any debt is in default no company lends
+the region more, and `credit.defaultShareBps` of its wage tax repays. The default ends when the debt is paid in full;
+nothing is forgiven.
+
+**What a debt gives.** What a region owes a company in default comes off [its price](governance.md#buying-a-region) to that
+company, and buying it pays that much of the debt. A region a player governs is never sold. Once a region owes
+`credit.claimPerPerson` for each of its people in all, its largest creditor (of equals the longest owed, then by ID) has
+first claim on its [concession](#the-concession), unless that company's own player governs it:
+
+- one not yet granted goes to that creditor as the port is built, not to the port's builder, but only if the debt
+  began before the port was started;
+- one granted passes to that creditor as the day ends, for the rest of its term, only if the company that holds it is
+  the governor's own. No one else ever loses a concession to a region's debts.
+
+The debt is not reduced by either.
+
+**NPC lenders.** In a scenario with `lending: true` (the trading one), each NPC company keeps one line on offer as each day
+ends, to the region it lends already or else the one of those with people and no NPC's line whose households hold the
+least a head: `credit.npcShareBps` of its account past what it is owed, at `charges.arrearsRateBps`. No shipped scenario
+authors [NPC traders](policies.md#npc-traders), so for now only a deleted player's company lends.
+
+| Tuning (`balance.yaml`, `credit`; best guesses) | Value |
+| --- | --- |
+| `repayShareBps`, `defaultShareBps` | 25% and 50% of the wage tax |
+| `graceDays` | 30 |
+| `claimPerPerson` | 5 credits, some 12 days of a person's essentials |
+| `npcShareBps` | 10% |
+
 ### Fast-forward
 
 Between turns the economy only adds the same work to each batch every step, so it declares those
@@ -522,14 +584,14 @@ finishing, a batch that can start, or a finished batch with room. Its `skip` add
 ### State and saves
 
 The economy's state is saved world state: `Region` (population, health, happiness, wage-tax rate, minimum wage), the employer's
-`Production` and `Stock`, the household's `Pantry` and `Stock`, the three accounts, a powered region's `Grid` and one with a data centre's `Compute`. All but
-the last two are made from the scenario's regions as the world is created (`source/game/world/src/World.cpp`). A
+`Production` and `Stock`, the household's `Pantry` and `Stock`, the three accounts, a powered region's `Grid`, one with a data centre's `Compute` and one's `Borrowing` that is offered credit. All but
+the last three are made from the scenario's regions as the world is created (`source/game/world/src/World.cpp`). A
 world is refused for a batch past its duration or paid past its wages, batches out of order, a tax
 carry of a whole withheld credit or more, a wage-tax rate outside 0 to 10,000 basis points, a wage below the normal one, or a
 pantry value out of range (`World::Broken`;
 [saves](persistence.md)).
 
-Players see every region's population, health, happiness and wage-tax rate in their snapshot
+Players see every region's population, health, happiness, wage-tax rate and [credit](#credit) in their snapshot
 (`Query::RegionView`), and the treasury only of a region they govern. The pantry and its shortages
 are not in the snapshot.
 
@@ -683,7 +745,8 @@ When `manifest.ports` builds a port on a frontier region that has none, it grant
 `World::Concession` on the region's entity: its ID (`Concession<n>`, issued with no entity of its own), the
 planet and region, the company, its scope (the reserves' items), the term, the running clock at the grant,
 the term left and a revision, which each change raises. The right is the company's, whoever later operates
-the port; a region is granted once, and nothing renews or extends it. The diagram is the plan's: a site
+the port, but for a region's debts: its largest creditor may take the grant, or take over the governor's own
+([credit](#credit)). A region is granted once, and nothing renews or extends it. The diagram is the plan's: a site
 reserved or open grants nothing; `Exclusive` while any term is left; reopened, for good, once it is spent.
 
 | While | Who may start an extraction project there |
@@ -691,6 +754,9 @@ reserved or open grants nothing; `Exclusive` while any term is left; reopened, f
 | No port built | No one (`Closed`): exploitation needs infrastructure |
 | Exclusive | Its company alone; another is refused `NotAuthorised` |
 | Spent | Any company |
+
+A company whose concession a creditor took over still receives what its project had extracted. The project then stands
+still, at no cost, until the term ends, and refuses deliveries (`NotAuthorised`).
 
 ### Extraction
 
@@ -841,7 +907,7 @@ there. A generated frontier's regions have none ([L12](kanban/03-done/space/p2-f
 `Query::Snapshot` has the running clock (`running`), every region with deposits and its concession
 (`deposits`), with its kind of world, so before anyone claims it, every extraction project (`extractions`) and every colony (`colonies`), to every player. The
 console's `concession state|start|deliver|colony|supply` shows and queues them ([console](console.md)); the
-activity log adds `concession-granted`, `concession-expired`, the projects' and the colonies' lines
+activity log adds `concession-granted`, `concession-expired`, `concession-lost`, `concession-claimed`, the projects' and the colonies' lines
 ([saves](persistence.md#the-activity-log)).
 The graphical client's `frontier` screen shows them and starts and equips an extraction project and a colony
 ([the graphical client](client.md#screens)).
@@ -869,7 +935,8 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 - Wages are a share of the goods' base price whatever they fetch, the employer keeping the rest, and a region whose
   goods no one but its own people buys cannot live on them
   ([L91](kanban/03-done/economy/p1-ft-l91-a-poor-regions-income.md)).
-- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md).
+- A region's debt is neither forgiven nor sold on, and its governor cannot refuse credit or repay early by hand
+  ([credit](#credit)).
 - A colony on a resource world cannot climb the ranks: its market prices none of their goods.
 
 ## Decisions
@@ -892,8 +959,9 @@ and the households' buying ([D-092](decision-ledger.md#d-092)); drinking water a
 | --- | --- |
 | The rules: `WorkRate`, `Severity`, `Updated`, `Withhold`, `Earned`, `Added` | `source/game/trade/include/manifest/trade/Economy.h`, `source/game/trade/src/Economy.cpp` |
 | The system: production, payroll, sales, households, the AI governors' wage tax, fast-forward; `SetWageTax`; `Reliefs` | `source/game/trade/src/Trade.cpp` ("The regional economy"), `Trade.h` |
-| State: `Region`, `Batch`, `Production`, `Unmet`, `Pantry` | `source/game/world/include/manifest/world/State.h` |
+| [Credit](#credit): `OfferCredit`, `Borrow`, `RepayCredit`, `SettleCredit`; `Claimant`, `DebtCounted` | `source/game/trade/src/Credit.cpp`, `source/game/trade/include/manifest/trade/Credit.h`; `source/game/world/src/World.cpp` |
+| State: `Region`, `Batch`, `Production`, `Unmet`, `Pantry`, `Borrowing` | `source/game/world/include/manifest/world/State.h` |
 | Tuning records: `EconomyTuning`, `NeedDefinition`, `DemandBucket`, `ConditionTuning`, `ProductionTuning`, `RegionDefinition` | `source/game/content/include/manifest/content/Definitions.h` |
 | Data | `data/tuning/balance.yaml`, `data/scenarios/trading.yaml`, `data/scenarios/governance.yaml` |
 | Frontier concessions, extraction and colonies: `RegisterConcessions`, `GrantConcession`; `RunningTime` | `source/game/company/src/Concessions.cpp`, `source/game/host/src/RunningTime.cpp` |
-| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays), `fixture_prices` and `fixture_climb` (a region's climb from its first rank to its last with no player, on the test overlay `source/test/overlays/climb`), and `fixture_power` (a region that outgrows its [power](#power), one that electrifies, one that builds a [chip fab](#industry), one whose way into the AI Age waits on its [compute](#compute), and one that ranks its [industry's skills](#industrys-skills)) (`source/test/FixtureTests.cpp`) |
+| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases; `CreditTests.cpp`, 9); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays), `fixture_prices` and `fixture_climb` (a region's climb from its first rank to its last with no player, on the test overlay `source/test/overlays/climb`), and `fixture_power` (a region that outgrows its [power](#power), one that electrifies, one that builds a [chip fab](#industry), one whose way into the AI Age waits on its [compute](#compute), and one that ranks its [industry's skills](#industrys-skills)) (`source/test/FixtureTests.cpp`) |
