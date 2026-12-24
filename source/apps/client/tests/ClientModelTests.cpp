@@ -374,14 +374,25 @@ TEST_CASE(
 	CHECK(venue.venueId == kNorth);
 	CHECK(venue.bookable);
 	CHECK(venue.priorityPercent == 0);
+	CHECK(
+	    venue.share ==
+	    Manifest::Client::ShareRow{2'000, 150, 300, "SkillShipCargoHolds", 27'000, 5'400});
 	REQUIRE_FALSE(venue.fees.empty());
 	const std::string padClass = venue.fees.front().padClass;
 	const std::int64_t docking = venue.fees.front().docking;
 	ada.AdjustVenue(std::string{kNorth}, "docking-" + padClass, 1);
 	ada.AdjustVenue(std::string{kNorth}, "priority", 3);
+	ada.SetShare(std::string{kNorth}, 0);
+	ada.Refresh();
+	ada.AdjustVenue(std::string{kNorth}, "share", -1);
+	ada.Refresh();
+	CHECK(ada.View().venues.front().share.bps == 500);
+	ada.AdjustVenue(std::string{kNorth}, "share", 1);
 	ada.Deny(std::string{kNorth}, "Company2", true);
 	ada.Refresh();
 	CHECK(ada.View().venues.front().edited);
+	CHECK(ada.View().venues.front().share.price == 22'977);
+	CHECK(ada.View().venues.front().share.share == 1'377);
 	CHECK(
 	    ada.View().venues.front().fees.front().docking ==
 	    docking + std::max<std::int64_t>(1, docking / 10));
@@ -390,6 +401,7 @@ TEST_CASE(
 	CHECK(
 	    Manifest::World::Find(registry.get<Manifest::World::Fees>(market), padClass)->docking ==
 	    docking + std::max<std::int64_t>(1, docking / 10));
+	CHECK(registry.get<Manifest::World::Fees>(market).upgradeShareBps == 510);
 	CHECK(registry.get<Manifest::World::Terms>(market).priorityBps == 3'000);
 	CHECK(registry.get<Manifest::World::Terms>(market).denied == std::vector<std::string>{"Company2"});
 	CHECK_FALSE(ada.View().venues.front().edited);

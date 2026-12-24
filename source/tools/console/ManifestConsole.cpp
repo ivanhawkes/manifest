@@ -294,8 +294,9 @@ std::string Describe(const World::Fees &fees)
 		text +=
 		    std::format(" {} {} to dock and {} an hour,", fee.padClass, fee.docking, fee.berthPerHour);
 	return text + std::format(
-	                  " {} an hour for each connected occupant, arrears at {} bps a year",
-	                  fees.berthPerOccupantHour, fees.arrearsRateBps);
+	                  " {} an hour for each connected occupant, arrears at {} bps a year, {} bps of a "
+	                  "ship's upgrade",
+	                  fees.berthPerOccupantHour, fees.arrearsRateBps, fees.upgradeShareBps);
 }
 
 
@@ -992,8 +993,8 @@ void ManifestConsole::RegisterCommands()
 	RegisterCommand(
 	    "fit",
 	    "fit [principal] <ship> <offer> <tier>: queues a player's purchase of an offer's tier for "
-	    "their "
-	    "docked ship with their company's credits; the principal only when not connected",
+	    "their docked ship with their company's credits, at the station's price as it stands; the "
+	    "principal only when not connected",
 	    3, 4, [this](Arguments arguments) { return CommandFit(arguments); });
 	RegisterCommand(
 	    "policy",
@@ -1018,10 +1019,11 @@ void ManifestConsole::RegisterCommands()
 	    2, 3, [this](Arguments arguments) { return CommandInsure(arguments); });
 	RegisterCommand(
 	    "fees",
-	    "fees [principal] <venue> <occupant fee> <arrears rate bps> <class> <docking> <berth> "
-	    "[<class> <docking> <berth>]...: queues a venue operator's whole fees, every pad class of "
-	    "the venue in name order, in whole credits; the principal only when not connected",
-	    6, std::numeric_limits<std::size_t>::max(),
+	    "fees [principal] <venue> <occupant fee> <arrears rate bps> <upgrade share bps> <class> "
+	    "<docking> <berth> [<class> <docking> <berth>]...: queues a venue operator's whole fees, every "
+	    "pad class of the venue in name order, in whole credits, and their share of a ship's upgrade "
+	    "bought there; the principal only when not connected",
+	    7, std::numeric_limits<std::size_t>::max(),
 	    [this](Arguments arguments) { return CommandFees(arguments); });
 	RegisterCommand(
 	    "found",
@@ -1800,6 +1802,34 @@ std::string ManifestConsole::CommandService(Arguments arguments)
 }
 
 
+std::int64_t ManifestConsole::UpgradeQuote(
+    const std::string &principalId, const std::string &shipId, const std::string &offerId)
+{
+	const auto seen = SnapshotFor(principalId);
+	if (!seen)
+		return 0;
+	const auto &[snapshot, pContent] = *seen;
+	const auto offer = std::ranges::find(pContent->offers, offerId, &Content::OfferDefinition::offerId);
+	for (const Query::CompanyView &company : snapshot.companies)
+	{
+		const auto ship = std::ranges::find(company.ships, shipId, &Query::ShipView::shipId);
+		if (ship == company.ships.end() || offer == pContent->offers.end())
+			continue;
+		const auto market = std::ranges::find(
+		    snapshot.markets, ship->dockedAt,
+		    [](const Query::MarketView &each) { return each.report.venueId; });
+		if (market == snapshot.markets.end())
+			continue;
+		const auto station =
+		    std::ranges::find(snapshot.stations, ship->dockedAt, &Query::StationView::venueId);
+		const std::vector<World::Fitting> upgrades =
+		    station != snapshot.stations.end() ? station->upgrades : std::vector<World::Fitting>{};
+		return Company::UpgradePrice(*pContent, *offer, upgrades, market->fees.upgradeShareBps).price;
+	}
+	return 0;
+}
+
+
 std::string ManifestConsole::CommandFit(Arguments arguments)
 {
 	const Arguments operands = Operands(
@@ -1809,7 +1839,8 @@ std::string ManifestConsole::CommandFit(Arguments arguments)
 	const std::vector<std::byte> payload = BinaryArchive::Write(
 	    Company::Upgrade{
 	        operands[0], operands[1],
-	        ParseCount(operands, 2, 0, 1, std::numeric_limits<unsigned>::max())},
+	        ParseCount(operands, 2, 0, 1, std::numeric_limits<unsigned>::max()),
+	        UpgradeQuote(m_pRemote ? std::string{} : arguments[0], operands[0], operands[1])},
 	    Jettison::Serialise::FormatVersion{Company::kVersion});
 	return Queue(arguments, 0, Company::kUpgrade, Company::kVersion, payload);
 }
@@ -1876,7 +1907,8 @@ std::string ManifestConsole::CommandInsure(Arguments arguments)
 
 std::string ManifestConsole::CommandFees(Arguments arguments)
 {
-	constexpr std::array<std::string_view, 3> kHead{"venue", "occupant fee", "arrears rate bps"};
+	constexpr std::array<std::string_view, 4> kHead{
+	    "venue", "occupant fee", "arrears rate bps", "upgrade share bps"};
 	constexpr std::array<std::string_view, 3> kClass{"class", "docking", "berth"};
 	const std::size_t given = arguments.size() - (m_pRemote ? 0 : 1);
 	const std::size_t classes = given > kHead.size() ? (given - kHead.size()) / kClass.size() : 0;
@@ -1888,8 +1920,13 @@ std::string ManifestConsole::CommandFees(Arguments arguments)
 	const Arguments operands = Operands(arguments, 0, "fees", names, 0);
 	World::Fees fees;
 	fees.berthPerOccupantHour = ParseCredits(operands[1]);
-	fees.arrearsRateBps = static_cast<int>(
-	    ParseCount(operands, 2, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())));
+	const auto bps = [&operands](std::size_t at)
+	{
+		return static_cast<int>(
+		    ParseCount(operands, at, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())));
+	};
+	fees.arrearsRateBps = bps(2);
+	fees.upgradeShareBps = bps(3);
 	for (std::size_t at = kHead.size(); at < operands.size(); at += kClass.size())
 		fees.classes.push_back(
 		    {operands[at], ParseCredits(operands[at + 1]), ParseCredits(operands[at + 2])});

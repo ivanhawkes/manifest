@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include <manifest/company/Company.h>
 #include <manifest/content/Content.h>
 #include <manifest/query/Query.h>
 
@@ -153,6 +154,13 @@ struct TreeDetail
 	double next{0.0};
 	std::int64_t cost{0};
 	std::int64_t shortOf{0};
+
+	// Of the cost at a station that sells it (Company::UpgradePrice): the operator's share, and its
+	// rate in basis points of the list price; and what it would cost there without the refit docks, 0
+	// at one that has none.
+	std::int64_t share{0};
+	int shareBps{0};
+	std::int64_t undiscounted{0};
 	std::vector<std::string> refusals;
 	bool buyable{false};
 
@@ -258,14 +266,43 @@ ShipTree MakeShipTree(const Content::ContentSet &content);
 // The offer of the skill a company's ship buys its tiers by, null for one none sells.
 const Content::OfferDefinition *OfferOf(const Content::ContentSet &content, std::string_view skillId);
 
-// The tier of the skill the ship has, 0 for none.
-int TierOf(const Query::ShipView &ship, std::string_view skillId);
+// The tier of the skill among those fitted, 0 for none.
+int TierOf(std::span<const World::Fitting> fitted, std::string_view skillId);
+
+// The upgrades of the venue's station, none for one the snapshot shows none of.
+std::span<const World::Fitting> UpgradesOf(const Query::Snapshot &snapshot, std::string_view venueId);
+
+// What a tier of a ship's offer costs at the venue, by the upgrades and the fees the snapshot shows of
+// it: what Company::Upgrade is to be sent. A venue it shows no fees of sells at the offer's cost.
+Company::UpgradeCharge ChargeAt(
+    const Query::Snapshot &snapshot, const Content::ContentSet &content, std::string_view venueId,
+    const Content::OfferDefinition &offer);
+
+// The control that posts a station's share of ships' upgrades (World::Fees::upgradeShareBps): the share
+// shown in basis points, and in steps of the tuning's above the least, of so many to the most; and for
+// one upgrade, the first of the game mode's skills sold for a ship, what its buyer would pay and the
+// operator get.
+struct ShareRow
+{
+	int bps{0};
+	int step{0};
+	int steps{0};
+	std::string upgradeId;
+	std::int64_t price{0};
+	std::int64_t share{0};
+
+	bool operator==(const ShareRow &) const = default;
+};
+
+ShareRow MakeShare(
+    const Content::ContentSet &content, std::span<const World::Fitting> upgrades, int shareBps);
 
 // The tree of the company's ship on the screen, the node of the ID in detail: the first that can be
-// bought, or is sold, for an ID it has not. A tier is refused here as Company::Upgrade would refuse it.
+// bought, or is sold, for an ID it has not. A tier is priced and refused here as Company::Upgrade
+// would, at the station the ship is docked at.
 void ShowShipTree(
     TreeScreen &screen, const ShipTree &tree, const Content::ContentSet &content,
-    const Query::CompanyView &company, const Query::ShipView &ship, std::string_view nodeId);
+    const Query::Snapshot &snapshot, const Query::ShipView &ship, std::string_view nodeId);
 
 // What the tuning's projects give a region, each item once, placed: a skill, by its projects a rank; a
 // facility, its ID Facility and its kind; or what else a project gives, by the project's ID.

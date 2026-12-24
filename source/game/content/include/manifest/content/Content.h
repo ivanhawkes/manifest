@@ -187,6 +187,9 @@ bool Repeats(const TuningDefinition &tuning, const ProjectDefinition &project);
 // venue starts with, a station buys (Company::UpgradeStation) and a save holds are all held to.
 bool StationFits(const Core::Skills &skills, std::span<const SkillRank> upgrades);
 
+// Whether a station's operator may post the share of upgrades: within the tuning's bounds, on its step.
+bool ShareAllowed(const StationTuning &tuning, int shareBps);
+
 // The hull by its ID, or null for none.
 const ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId);
 

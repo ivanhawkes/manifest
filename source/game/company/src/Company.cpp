@@ -1303,19 +1303,19 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 	const std::optional<std::uint64_t> hold = Hold(rules, ship, &systems);
 	if (!hold || *hold * Core::kLitresPerTote < rules.identities.Laden(registry, shipEntity))
 		return Result::CapacityExceeded;
+	const auto [price, share] = UpgradePrice(
+	    rules.content, terms, station,
+	    registry.get<World::Fees>(rules.identities.Find(Kind::Market, ship.dockedAt)).upgradeShareBps);
+	if (upgrade.price != price)
+		return Result::InvalidPrice;
 	World::Account &account =
 	    registry.get<World::Account>(rules.identities.Find(Kind::CompanyAccount, ship.companyId));
-	const std::int64_t price = UpgradePrice(rules.content, terms, station);
 	if (account.balance < price)
 		return Result::InsufficientFunds;
 
 	account.balance -= price;
 	std::int64_t &till =
 	    registry.get<World::Account>(rules.identities.Find(Kind::VenueAccount, ship.dockedAt)).balance;
-	const std::int64_t share = Jettison::Math::MulDiv(
-	                               price, rules.content.tuning.stations.operatorShareBps,
-	                               Core::kWholeBps, Jettison::Math::Round::HalfUp)
-	                               .value();
 	till += std::min(share, Core::kMaxCredits - till);
 
 	// The tanks its Life Support adds arrive empty.
@@ -1534,7 +1534,8 @@ Result FeesSet(SimWorld &world, const Rules &rules, const Actor &actor, const Se
 	    std::ranges::any_of(
 	        fees.classes,
 	        [](const World::ClassFees &each) { return each.docking < 0 || each.berthPerHour < 0; }) ||
-	    fees.berthPerOccupantHour < 0 || fees.arrearsRateBps < 0)
+	    fees.berthPerOccupantHour < 0 || fees.arrearsRateBps < 0 ||
+	    !Content::ShareAllowed(rules.content.tuning.stations, fees.upgradeShareBps))
 		return Result::InvalidQuantity;
 	if (fees.arrearsRateBps > rules.content.tuning.charges.maxArrearsRateBps)
 		return Result::RateTooHigh;
@@ -1778,9 +1779,9 @@ std::uint64_t BerthNext(const SimWorld &world, const Rules &rules)
 
 
 // What a save says of companies that the content would not have: a market without the fees of every pad
-// class or past the highest arrears rate or with upgrades no station may hold, a claim of a grant the
-// scenario has not, or tanks and cartridges a ship's hull has not or more in them; none for a save it
-// bears out.
+// class or past the highest arrears rate or with a share of upgrades past its bounds or upgrades no
+// station may hold, a claim of a grant the scenario has not, or tanks and cartridges a ship's hull has
+// not or more in them; none for a save it bears out.
 std::optional<std::string> Unauthored(const Rules &rules, const entt::registry &loaded)
 {
 	const Content::ChargesTuning &charges = rules.content.tuning.charges;
@@ -1795,8 +1796,11 @@ std::optional<std::string> Unauthored(const Rules &rules, const entt::registry &
 		if (!std::ranges::is_permutation(
 		        pFees->classes, charges.padClasses, {}, &World::ClassFees::padClass,
 		        &Content::ClassChargesTuning::padClass) ||
-		    pFees->arrearsRateBps > charges.maxArrearsRateBps)
-			return "a venue's fees are not of every pad class, or past the highest arrears rate";
+		    pFees->arrearsRateBps > charges.maxArrearsRateBps ||
+		    !Content::ShareAllowed(rules.content.tuning.stations, pFees->upgradeShareBps))
+			return "a venue's fees are not of every pad class, or past the highest arrears rate, or "
+			       "take a "
+			       "share of upgrades the content does not allow";
 		if (const auto *pUpgrades = loaded.try_get<const World::Systems>(entity);
 		    pUpgrades != nullptr && !StationFits(rules, *pUpgrades))
 			return std::format("the station '{}' has upgrades it may not hold", identity.id);
@@ -1840,16 +1844,19 @@ std::uint64_t PelletTotes(
 }
 
 
-std::int64_t UpgradePrice(
+UpgradeCharge UpgradePrice(
     const Content::ContentSet &content, const Content::OfferDefinition &offer,
-    std::span<const World::Fitting> station)
+    std::span<const World::Fitting> station, int shareBps)
 {
-	if (World::Added(content, station, Core::EffectStat::YardRefitSlots) <= 0.0)
-		return offer.cost;
-	return offer.cost - Jettison::Math::MulDiv(
-	                        offer.cost, content.tuning.stations.refitDiscountBps, Core::kWholeBps,
-	                        Jettison::Math::Round::Down)
-	                        .value();
+	using Jettison::Math::Round;
+	const Content::StationTuning &tuning = content.tuning.stations;
+	const auto part = [](std::int64_t of, int bps, Round round)
+	{ return Jettison::Math::MulDiv(of, bps, Core::kWholeBps, round).value(); };
+	std::int64_t list = offer.cost;
+	if (World::Added(content, station, Core::EffectStat::YardRefitSlots) > 0.0)
+		list -= part(offer.cost, tuning.refitDiscountBps, Round::Down);
+	const std::int64_t share = part(list, shareBps, Round::HalfUp);
+	return {list - part(list, tuning.operatorShareBps, Round::HalfUp) + share, share};
 }
 
 
@@ -1923,7 +1930,8 @@ void RegisterTypes()
 		RegisterType<Upgrade>("Manifest.Company.Upgrade")
 		    .Field<&Upgrade::shipId>("shipId", kSaved)
 		    .Field<&Upgrade::offerId>("offerId", kSaved)
-		    .Field<&Upgrade::tier>("tier", kSaved);
+		    .Field<&Upgrade::tier>("tier", kSaved)
+		    .Field<&Upgrade::price>("price", kSaved);
 		RegisterType<UpgradeStation>("Manifest.Company.UpgradeStation")
 		    .Field<&UpgradeStation::venueId>("venueId", kSaved)
 		    .Field<&UpgradeStation::offerId>("offerId", kSaved)

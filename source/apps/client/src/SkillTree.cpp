@@ -361,9 +361,18 @@ std::vector<World::Fitting> WithNext(std::vector<World::Fitting> systems, const 
 }
 
 
+// The fees the snapshot shows of the venue, null for none.
+const World::Fees *FeesAt(const Query::Snapshot &snapshot, std::string_view venueId)
+{
+	const auto market = std::ranges::find(
+	    snapshot.markets, venueId, [](const Query::MarketView &each) { return each.report.venueId; });
+	return market == snapshot.markets.end() ? nullptr : &market->fees;
+}
+
+
 // The ship's node in full.
 TreeDetail Describe(
-    const Core::SkillNode &skill, const Content::ContentSet &content, const Query::CompanyView &company,
+    const Core::SkillNode &skill, const Content::ContentSet &content, const Query::Snapshot &snapshot,
     const Query::ShipView &ship)
 {
 	const Content::OfferDefinition *pOffer = OfferOf(content, skill.skillId);
@@ -372,7 +381,7 @@ TreeDetail Describe(
 	detail.id = skill.skillId;
 	detail.name = skill.displayName;
 	detail.about = skill.description;
-	detail.rank = TierOf(ship, skill.skillId);
+	detail.rank = TierOf(ship.systems, skill.skillId);
 	detail.ranks = pOffer != nullptr ? pOffer->maxTier : skill.maxTiers;
 	detail.offered = pOffer != nullptr;
 	const bool complete = detail.rank >= detail.ranks;
@@ -380,7 +389,7 @@ TreeDetail Describe(
 	for (const Core::Prerequisite &need : skill.requiredSkills)
 	{
 		const Core::SkillNode *pNeeded = Content::FindSkill(content, need.nodeId);
-		const bool met = TierOf(ship, need.nodeId) >= need.requiredTier;
+		const bool met = TierOf(ship.systems, need.nodeId) >= need.requiredTier;
 		detail.needs.push_back(
 		    {need.nodeId, pNeeded != nullptr ? pNeeded->displayName : need.nodeId, need.requiredTier,
 		     met});
@@ -395,8 +404,20 @@ TreeDetail Describe(
 	}
 	if (pOffer != nullptr && !complete)
 	{
-		detail.cost = pOffer->cost;
-		detail.shortOf = std::max<std::int64_t>(pOffer->cost - company.credits, 0);
+		const std::span<const World::Fitting> station = UpgradesOf(snapshot, ship.dockedAt);
+		const World::Fees *pFees = FeesAt(snapshot, ship.dockedAt);
+		const bool lines = World::Added(content, station, Core::EffectStat::YardFitSlots) > 0.0;
+		const Company::UpgradeCharge charge = ChargeAt(snapshot, content, ship.dockedAt, *pOffer);
+		detail.cost = lines ? charge.price : pOffer->cost;
+		if (lines && pFees != nullptr)
+		{
+			detail.share = charge.share;
+			detail.shareBps = pFees->upgradeShareBps;
+			const std::int64_t full =
+			    Company::UpgradePrice(content, *pOffer, {}, detail.shareBps).price;
+			detail.undiscounted = full > detail.cost ? full : 0;
+		}
+		detail.shortOf = std::max<std::int64_t>(detail.cost - snapshot.companies.front().credits, 0);
 
 		// In the order the command checks them (docs/companies.md, "Upgrades"), but all of them.
 		const auto refuse = [&detail](bool refused, const char *pReason)
@@ -406,6 +427,7 @@ TreeDetail Describe(
 		};
 		refuse(ship.dockedAt.empty(), "notDocked");
 		refuse(!ship.dockedAt.empty() && ship.journey && !ship.journey->Ended(), "settingOut");
+		refuse(!ship.dockedAt.empty() && !lines, "noLines");
 		refuse(
 		    pHull == nullptr || std::ranges::find(pHull->fitableEffects, skill.targetEffectID) ==
 		                            pHull->fitableEffects.end(),
@@ -720,21 +742,65 @@ const Content::OfferDefinition *OfferOf(const Content::ContentSet &content, std:
 }
 
 
-int TierOf(const Query::ShipView &ship, std::string_view skillId)
+int TierOf(std::span<const World::Fitting> fitted, std::string_view skillId)
 {
-	const auto fitted = std::ranges::find(ship.systems, skillId, &World::Fitting::skillId);
-	return fitted == ship.systems.end() ? 0 : fitted->tier;
+	const auto found = std::ranges::find(fitted, skillId, &World::Fitting::skillId);
+	return found == fitted.end() ? 0 : found->tier;
+}
+
+
+std::span<const World::Fitting> UpgradesOf(const Query::Snapshot &snapshot, std::string_view venueId)
+{
+	const auto station = std::ranges::find(snapshot.stations, venueId, &Query::StationView::venueId);
+	return station == snapshot.stations.end() ? std::span<const World::Fitting>{} : station->upgrades;
+}
+
+
+Company::UpgradeCharge ChargeAt(
+    const Query::Snapshot &snapshot, const Content::ContentSet &content, std::string_view venueId,
+    const Content::OfferDefinition &offer)
+{
+	const World::Fees *pFees = FeesAt(snapshot, venueId);
+	return Company::UpgradePrice(
+	    content, offer, UpgradesOf(snapshot, venueId),
+	    pFees != nullptr ? pFees->upgradeShareBps : content.tuning.stations.operatorShareBps);
+}
+
+
+ShareRow MakeShare(
+    const Content::ContentSet &content, std::span<const World::Fitting> upgrades, int shareBps)
+{
+	const Content::StationTuning &tuning = content.tuning.stations;
+	ShareRow row;
+	row.bps = shareBps;
+	row.step = (shareBps - tuning.leastShareBps) / tuning.shareStepBps;
+	row.steps = (tuning.mostShareBps - tuning.leastShareBps) / tuning.shareStepBps;
+	const Content::OfferDefinition *pOffer = nullptr;
+	const auto skill = std::ranges::find_if(
+	    content.gameMode.skills,
+	    [&](const Core::SkillNode &each)
+	    {
+		    pOffer = OfferOf(content, each.skillId);
+		    return pOffer != nullptr && pOffer->target == Content::OfferTarget::Ship;
+	    });
+	if (skill == content.gameMode.skills.end())
+		return row;
+	row.upgradeId = skill->skillId;
+	const Company::UpgradeCharge charge = Company::UpgradePrice(content, *pOffer, upgrades, shareBps);
+	row.price = charge.price;
+	row.share = charge.share;
+	return row;
 }
 
 
 void ShowShipTree(
     TreeScreen &screen, const ShipTree &tree, const Content::ContentSet &content,
-    const Query::CompanyView &company, const Query::ShipView &ship, std::string_view nodeId)
+    const Query::Snapshot &snapshot, const Query::ShipView &ship, std::string_view nodeId)
 {
 	std::vector<TreeDetail> details;
 	for (const Core::SkillNode *pSkill : tree.skills)
 	{
-		const TreeDetail &detail = details.emplace_back(Describe(*pSkill, content, company, ship));
+		const TreeDetail &detail = details.emplace_back(Describe(*pSkill, content, snapshot, ship));
 		TreeNode &node = screen.nodes.emplace_back();
 		node.id = detail.id;
 		node.name = detail.name;

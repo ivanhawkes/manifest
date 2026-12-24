@@ -571,7 +571,7 @@ void FromCruise(Hosted &hosted)
 	CHECK(cancelled.credits == sold.credits + escrow);
 
 	// The holds, bought with what the run earned, their capacity the ship's.
-	const Company::Upgrade holds{"Ship1", "OfferCargoHolds", 1};
+	const Company::Upgrade holds{"Ship1", "OfferCargoHolds", 1, kHoldsCost};
 	const std::uint64_t sequence = hosted.services.requests.NextSequence(kAda);
 	hosted.sunk += kHoldsSunk;
 	REQUIRE(hosted.Run(kAda, Company::kUpgrade, Company::kVersion, holds) == Result::Succeeded);

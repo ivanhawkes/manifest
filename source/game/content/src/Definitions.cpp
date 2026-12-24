@@ -569,6 +569,9 @@ void RegisterTypes()
 		    .Field<&PortTuning::operation>("operation", kDefined);
 		RegisterType<StationTuning>("Manifest.StationTuning")
 		    .Field<&StationTuning::operatorShareBps>("operatorShareBps", kDefined)
+		    .Field<&StationTuning::leastShareBps>("leastShareBps", kDefined)
+		    .Field<&StationTuning::mostShareBps>("mostShareBps", kDefined)
+		    .Field<&StationTuning::shareStepBps>("shareStepBps", kDefined)
 		    .Field<&StationTuning::refitDiscountBps>("refitDiscountBps", kDefined);
 		RegisterType<GateFareTuning>("Manifest.GateFareTuning")
 		    .Field<&GateFareTuning::minBps>("minBps", kDefined)

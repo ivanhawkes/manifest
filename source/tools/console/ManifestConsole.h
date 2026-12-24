@@ -179,6 +179,11 @@ class ManifestConsole
 
 	std::string CommandFit(Arguments arguments);
 
+	// What the offer's tier costs at the station the ship is docked at, from the principal's snapshot
+	// (SnapshotFor); 0 where it shows none, for the command to say why.
+	std::int64_t UpgradeQuote(
+	    const std::string &principalId, const std::string &shipId, const std::string &offerId);
+
 	std::string CommandPolicy(Arguments arguments);
 
 	std::string CommandRefuel(Arguments arguments);

@@ -79,6 +79,8 @@
 				<p data-if="trees.detail.stat == 'recycler' &amp;&amp; trees.detail.cost &gt; 0">[[manifest.trees.next.recycler]]</p>
 			</div>
 			<p id="tree-cost" data-if="trees.detail.cost &gt; 0">[[manifest.trees.cost]]</p>
+			<p id="tree-share" class="muted" data-if="trees.kind == 'ships' &amp;&amp; trees.detail.shareBps &gt; 0">[[manifest.trees.share]]</p>
+			<p id="tree-discount" class="muted" data-if="trees.detail.undiscounted &gt; 0">[[manifest.trees.discount]]</p>
 			<p id="tree-buy-row" data-if="trees.kind == 'ships' &amp;&amp; trees.detail.buyable"><button id="tree-buy" class="act" data-event-click="fitSystem(trees.detail.id)">[[manifest.trees.buy]]</button></p>
 			<p id="tree-refused" class="warning" data-if="trees.detail.refusals.size &gt; 0"><span class="reason" data-for="refusal : trees.detail.refusals">{{refusal}}</span></p>
 			<p id="tree-short" class="warning" data-if="trees.detail.shortOf &gt; 0">[[manifest.trees.shortOf]]</p>

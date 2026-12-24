@@ -1099,7 +1099,7 @@ TEST_CASE("A company's credits buy its ship a tier of fuel bunkers, and its tank
 {
 	Hosted hosted;
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
-	const Upgrade bunkers{"Ship1", "OfferFuelBunkers", 1};
+	const Upgrade bunkers{"Ship1", "OfferFuelBunkers", 1, 30'000};
 	CHECK(hosted.Run(kAda, kUpgrade, bunkers) == Result::InsufficientFunds);
 	Credits(hosted, "Company1").balance = 30000;
 	CHECK(hosted.Run(kAda, kUpgrade, bunkers) == Result::Succeeded);
@@ -1129,34 +1129,52 @@ TEST_CASE("A company's credits buy its ship a tier of fuel bunkers, and its tank
 }
 
 
-TEST_CASE(
-    "A station's operator takes a share of an upgrade's price, a tenth lower where it has refit docks")
+TEST_CASE("A station's operator takes its share of an upgrade's list price, and the rest is the same")
 {
-	for (const auto &[refit, price, share] :
-	     {std::tuple{false, 27'000, 5'400}, std::tuple{true, 24'300, 4'860}})
+	struct Sale
+	{
+		bool refit;
+		int shareBps;
+		std::int64_t price;
+		std::int64_t share;
+	};
+	for (const auto &[refit, shareBps, price, share] :
+	     {Sale{false, 2000, 27'000, 5'400}, Sale{false, 500, 22'950, 1'350},
+	      Sale{false, 3500, 31'050, 9'450}, Sale{true, 2000, 24'300, 4'860},
+	      Sale{true, 500, 20'655, 1'215}})
 	{
 		CAPTURE(refit);
+		CAPTURE(shareBps);
 		Hosted hosted;
 		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+		entt::registry &registry = hosted.world.Registry();
+		const entt::entity market = hosted.Find(Kind::Market, "VenueKaupangr");
 		if (refit)
-			hosted.world.Registry()
-			    .get<World::Systems>(hosted.Find(Kind::Market, "VenueKaupangr"))
-			    .fitted.push_back({"SkillYardRefitDocks", 1});
+			registry.get<World::Systems>(market).fitted.push_back({"SkillYardRefitDocks", 1});
+		registry.get<World::Fees>(market).upgradeShareBps = shareBps;
 		const std::int64_t &till =
-		    hosted.world.Registry()
-		        .get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueKaupangr"))
-		        .balance;
+		    registry.get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueKaupangr")).balance;
 		const std::int64_t before = till;
 
-		// A credit short of the price, neither pays.
+		// A credit short of the price, or quoted another, neither pays.
+		const Upgrade holds{"Ship1", "OfferCargoHolds", 1, price};
 		Credits(hosted, "Company1").balance = price - 1;
-		CHECK(
-		    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) ==
-		    Result::InsufficientFunds);
+		CHECK(hosted.Run(kAda, kUpgrade, holds) == Result::InsufficientFunds);
 		CHECK(Credits(hosted, "Company1").balance == price - 1);
-		CHECK(till == before);
 		Credits(hosted, "Company1").balance = price;
-		CHECK(hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) == Result::Succeeded);
+		for (const std::int64_t quoted : {price - 1, price + 1})
+			CHECK(
+			    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1, quoted}) ==
+			    Result::InvalidPrice);
+
+		// Moved between the quote and the purchase, and back.
+		registry.get<World::Fees>(market).upgradeShareBps = shareBps == 500 ? 510 : shareBps - 10;
+		CHECK(hosted.Run(kAda, kUpgrade, holds) == Result::InvalidPrice);
+		CHECK(Credits(hosted, "Company1").balance == price);
+		CHECK_FALSE(registry.all_of<World::Systems>(hosted.Find(Kind::Ship, "Ship1")));
+		CHECK(till == before);
+		registry.get<World::Fees>(market).upgradeShareBps = shareBps;
+		CHECK(hosted.Run(kAda, kUpgrade, holds) == Result::Succeeded);
 		CHECK(Credits(hosted, "Company1").balance == 0);
 		CHECK(till == before + share);
 	}
@@ -1167,7 +1185,7 @@ TEST_CASE("A company's credits buy its ship a tier of cargo holds, once, and its
 {
 	Hosted hosted;
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
-	const Upgrade holds{"Ship1", "OfferCargoHolds", 1};
+	const Upgrade holds{"Ship1", "OfferCargoHolds", 1, 27'000};
 
 	// A new company's 25,000 credits are short of the offer's 27,000 (D-096).
 	const CompanyView start = hosted.Seen(kAda);
@@ -1230,18 +1248,20 @@ TEST_CASE("Life Support lengthens a ship's oxygen bank and an algae recycler dra
 	Hosted hosted;
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	Credits(hosted, "Company1").balance = 100'000;
-	const Upgrade recycler{"Ship1", "OfferAlgaeRecycler", 1};
+	const Upgrade recycler{"Ship1", "OfferAlgaeRecycler", 1, 12'000};
 	CHECK(hosted.Run(kAda, kUpgrade, recycler) == Result::NotFittable);
 
 	// 15 days more for one occupant: two cylinders more, empty until filled.
-	REQUIRE(hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferLifeSupport", 1}) == Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferLifeSupport", 1, 9'000}) ==
+	    Result::Succeeded);
 	CHECK(hosted.Support("Ship1").tanks == std::vector<double>{10.0, 10.0, 10.0, 0.0, 0.0});
 	hosted.Hold("Ship1").lots = {{"ItemOxygen", 1}};
 	REQUIRE(hosted.Service(kAda, kRefill, "Ship1") == Result::Succeeded);
 	CHECK(hosted.Support("Ship1").tanks == std::vector<double>{10.0, 10.0, 10.0, 10.0, 10.0});
 	for (std::uint32_t tier = 1; tier <= share.tier; ++tier)
 		REQUIRE(
-		    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferAlgaeRecycler", tier}) ==
+		    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferAlgaeRecycler", tier, 12'000}) ==
 		    Result::Succeeded);
 	CHECK(Credits(hosted, "Company1").balance == 91'000 - 12'000 * std::int64_t{share.tier});
 
@@ -1303,12 +1323,16 @@ TEST_CASE("A refused upgrade pays nothing and fits nothing")
 	const entt::entity market = hosted.Find(Kind::Market, "VenueKaupangr");
 	const World::Systems upgrades = hosted.world.Registry().get<World::Systems>(market);
 	hosted.world.Registry().remove<World::Systems>(market);
-	CHECK(hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) == Result::WrongVenue);
+	CHECK(
+	    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1, 27'000}) ==
+	    Result::WrongVenue);
 	CHECK(hosted.Seen(kAda) == before);
 	hosted.world.Registry().emplace<World::Systems>(market, upgrades);
 	World::Ship &ship = hosted.Record("Ship1");
 	ship.dockedAt.clear();
-	CHECK(hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) == Result::NotDocked);
+	CHECK(
+	    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1, 27'000}) ==
+	    Result::NotDocked);
 	CHECK(hosted.Seen(kAda).credits == before.credits);
 	CHECK_FALSE(hosted.world.Registry().all_of<World::Systems>(hosted.Find(Kind::Ship, "Ship1")));
 
@@ -1340,7 +1364,9 @@ TEST_CASE("A refused upgrade pays nothing and fits nothing")
 		Hosted other{twin};
 		REQUIRE(other.Provision("Ada") == Result::Succeeded);
 		Credits(other, "Company1").balance = 100000;
-		REQUIRE(other.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) == Result::Succeeded);
+		REQUIRE(
+		    other.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1, 27'000}) ==
+		    Result::Succeeded);
 		CHECK(other.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferTwin", 1}) == Result::NotFittable);
 		CHECK(other.Seen(kAda).credits == 73000);
 		CHECK(other.Seen(kAda).ships[0].hold == 2560);
@@ -1356,7 +1382,7 @@ TEST_CASE("A refused upgrade pays nothing and fits nothing")
 		Hosted other{*set};
 		REQUIRE(other.Provision("Ada") == Result::Succeeded);
 		Credits(other, "Company1").balance = 100000;
-		CHECK(other.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) == expected);
+		CHECK(other.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1, 27'000}) == expected);
 		CHECK(other.Seen(kAda).credits == 100000);
 		CHECK(other.Seen(kAda).ships[0].systems.empty());
 	}
@@ -1369,7 +1395,9 @@ TEST_CASE(
 	Hosted hosted;
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	Credits(hosted, "Company1").balance = 27000;
-	REQUIRE(hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) == Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1, 27'000}) ==
+	    Result::Succeeded);
 	hosted.Hold("Ship1").lots = {{"ItemCopper", 2560}};
 	Hosted loaded;
 	loaded.world.Load(hosted.world.Save());
@@ -1441,7 +1469,9 @@ TEST_CASE("Two systems of one exclusive group are neither bought nor loaded toge
 	Hosted hosted{rivals};
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	Credits(hosted, "Company1").balance = 100000;
-	REQUIRE(hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1}) == Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferCargoHolds", 1, 27'000}) ==
+	    Result::Succeeded);
 	CHECK(
 	    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferStealthCoating", 1}) == Result::NotFittable);
 	CHECK(hosted.Seen(kAda).credits == 73000);
@@ -1459,7 +1489,7 @@ TEST_CASE("Two systems of one exclusive group are neither bought nor loaded toge
 
 TEST_CASE("An upgrade saved pending, retried after the load and replayed from the start, pays once")
 {
-	const Upgrade holds{"Ship1", "OfferCargoHolds", 1};
+	const Upgrade holds{"Ship1", "OfferCargoHolds", 1, 27'000};
 	Hosted hosted;
 	const std::vector<std::byte> start = hosted.world.Save();
 	hosted.world.SetRecording(true);
@@ -1651,7 +1681,7 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves only
 	// with what a save holds or the engine's save format, and a change that moves it says so.
-	CHECK(hosted.world.StateHash() == 0x0e0f2afd24455948ULL);
+	CHECK(hosted.world.StateHash() == 0xe041dc32dadc4795ULL);
 }
 
 
@@ -1884,6 +1914,12 @@ TEST_CASE("The principal directing a venue's operator sets its fees, charged fro
 	owedNegative.berthPerOccupantHour = -1;
 	World::Fees usurious = raised;
 	usurious.arrearsRateBps = 3501;
+	const auto sharing = [&raised](int bps)
+	{
+		World::Fees fees = raised;
+		fees.upgradeShareBps = bps;
+		return fees;
+	};
 	const struct
 	{
 		Actor actor;
@@ -1898,6 +1934,10 @@ TEST_CASE("The principal directing a venue's operator sets its fees, charged fro
 	    {kBea, "VenueKaupangr", negative, Result::InvalidQuantity},
 	    {kBea, "VenueKaupangr", owedNegative, Result::InvalidQuantity},
 	    {kBea, "VenueKaupangr", usurious, Result::RateTooHigh},
+	    {kAda, "VenueKaupangr", sharing(500), Result::NotAuthorised},
+	    {kBea, "VenueKaupangr", sharing(490), Result::InvalidQuantity},
+	    {kBea, "VenueKaupangr", sharing(3510), Result::InvalidQuantity},
+	    {kBea, "VenueKaupangr", sharing(2005), Result::InvalidQuantity},
 	};
 	for (const auto &[actor, venueId, fees, expected] : refused)
 	{
@@ -1905,6 +1945,14 @@ TEST_CASE("The principal directing a venue's operator sets its fees, charged fro
 		CHECK(set(actor, venueId, fees) == expected);
 		CHECK(posted == defaults);
 	}
+
+	// The share of upgrades at its least and its most, and a step from the default's.
+	for (const int bps : {500, 3500, 2010})
+	{
+		CHECK(set(kBea, "VenueKaupangr", sharing(bps)) == Result::Succeeded);
+		CHECK(posted.upgradeShareBps == bps);
+	}
+	REQUIRE(set(kBea, "VenueKaupangr", defaults) == Result::Succeeded);
 
 	// An hour charged at the defaults, 20 and 2 for the occupant, stays charged; set as the next hour
 	// runs, the new fees are its fee: 50 and 3.
@@ -1935,10 +1983,23 @@ TEST_CASE("Saved fees and arrears load, and broken ones do not")
 	entt::registry &registry = hosted.world.Registry();
 	const entt::entity ship = hosted.Find(Kind::Ship, "Ship1");
 	registry.emplace<World::Arrears>(ship, 5, 7, 42);
+	World::Fees &posted = registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueKaupangr"));
+	posted.upgradeShareBps = 500;
 	Hosted loaded;
 	loaded.world.Load(hosted.world.Save());
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 	CHECK(loaded.world.Registry().get<World::Arrears>(ship) == World::Arrears{5, 7, 42});
+	CHECK(
+	    loaded.world.Registry()
+	        .get<World::Fees>(loaded.Find(Kind::Market, "VenueKaupangr"))
+	        .upgradeShareBps == 500);
+	for (const int bps : {490, 3510, 2005})
+	{
+		posted.upgradeShareBps = bps;
+		Hosted refused;
+		CHECK_THROWS(refused.world.Load(hosted.world.Save()));
+	}
+	posted.upgradeShareBps = 2000;
 
 	for (const World::Arrears broken : {World::Arrears{0, 0}, World::Arrears{5, World::kRateYear}})
 	{
@@ -2062,6 +2123,8 @@ TEST_CASE("An AI operator's fees follow its station's occupancy each day, within
 	    World::ClassFees{"cruiser", 59'400, 11'880});
 	CHECK(posted(stepped, phestos).berthPerOccupantHour == 2);
 	CHECK(posted(stepped, phestos).arrearsRateBps == 1000);
+	CHECK(posted(stepped, phestos).upgradeShareBps == 2000);
+	CHECK(posted(stepped, briseis).upgradeShareBps == 2000);
 	CHECK(skiff(stepped, briseis) == World::ClassFees{"skiff", 90, 18});
 	CHECK(posted(stepped, briseis).berthPerOccupantHour == 2);
 

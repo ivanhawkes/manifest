@@ -1205,6 +1205,10 @@ struct Fees
 	// the tuning's usury limit as it is charged.
 	int arrearsRateBps{0};
 
+	// The operator's share of a ship's upgrade bought there, of its list price, in basis points, one
+	// the tuning allows (Content::ShareAllowed): the less it is, the less the upgrade costs (D-206).
+	int upgradeShareBps{0};
+
 	bool operator==(const Fees &) const = default;
 };
 

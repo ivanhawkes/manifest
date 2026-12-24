@@ -88,22 +88,24 @@ struct Service
 
 // The players' command that buys a tier of an offer (Content::OfferDefinition) for their company's
 // ship with the company's credits, while the ship is docked at a station with outfitting lines (D-096,
-// D-206). It pays UpgradePrice, stations.operatorShareBps of it, to the nearest credit, into the
-// station's account and the rest to no one. The ship's Systems take the offer's skill at the tier, and
-// its hold is then its hull's CargoVolume with every system's effect at its tier, as the effects engine
-// computes a hull's stats. The tier is the one bought, one above the ship's, so a request repeated for
-// a tier the ship has pays nothing and is refused AlreadyFitted. It checks before it writes: the ship
-// (UnknownTarget), that the sender's company owns it (NotAuthorised), the offer, of a skill of the game
-// mode (UnknownTarget), that the ship is docked (NotDocked), at a station with the lines (WrongVenue),
-// a tier above 0 (InvalidQuantity), not fitted already (AlreadyFitted), the next tier, at most the
-// offer's, on a hull with a slot for the skill's effect and every prerequisite fitted to the ship at
-// its tier (NotFittable), a hold of a whole number of totes up to kMaxHoldTotes (CapacityExceeded), and
-// the price in the company's account (InsufficientFunds).
+// D-206). It pays UpgradePrice, the operator's share of it into the station's account and the rest to
+// no one. Its price is the buyer's quote, refused when the station's has moved from it. The ship's
+// Systems take the offer's skill at the tier, and its hold is then its hull's CargoVolume with every
+// system's effect at its tier, as the effects engine computes a hull's stats. The tier is the one
+// bought, one above the ship's, so a request repeated for a tier the ship has pays nothing and is
+// refused AlreadyFitted. It checks before it writes: the ship (UnknownTarget), that the sender's
+// company owns it (NotAuthorised), the offer, of a skill of the game mode (UnknownTarget), that the
+// ship is docked (NotDocked), at a station with the lines (WrongVenue), a tier above 0
+// (InvalidQuantity), not fitted already (AlreadyFitted), the next tier, at most the offer's, on a hull
+// with a slot for the skill's effect and every prerequisite fitted to the ship at its tier
+// (NotFittable), a hold of a whole number of totes up to kMaxHoldTotes (CapacityExceeded), the price
+// quoted (InvalidPrice), and it in the company's account (InsufficientFunds).
 struct Upgrade
 {
 	std::string shipId;
 	std::string offerId;
 	std::uint32_t tier{0};
+	std::int64_t price{0};
 };
 
 // The command by which the principal directing a venue's operator organisation, as SetFees tests it,
@@ -126,8 +128,8 @@ struct UpgradeStation
 // next charge: a docking fee paid and an hour charged stay as they were. It checks before it writes:
 // the venue (UnknownTarget), a sender who directs its operator, which no one does for an AI-run one
 // (NotAuthorised), each pad class of the venue's posted fees named once in their order and every fee
-// and rate at least 0 (InvalidQuantity), and an arrears rate at most the tuning's usury limit
-// (RateTooHigh).
+// and rate at least 0 and a share of upgrades the tuning allows (InvalidQuantity), and an arrears rate
+// at most the tuning's usury limit (RateTooHigh).
 struct SetFees
 {
 	std::string venueId;
@@ -545,12 +547,24 @@ std::uint64_t PelletTotes(
     const Content::FuelTuning &tuning, double capacity, double held, double aboard,
     double kilogramsPerTote);
 
-// What a tier of a ship's offer costs at a station with the upgrades (D-206): the offer's cost, less
-// stations.refitDiscountBps of it, rounded down, at one with refit docks. What Upgrade charges, and
-// what a readout is to show.
-std::int64_t UpgradePrice(
+// What a ship's upgrade costs its buyer, and the part of it that goes to the station's operator.
+struct UpgradeCharge
+{
+	std::int64_t price{0};
+	std::int64_t share{0};
+
+	bool operator==(const UpgradeCharge &) const = default;
+};
+
+// What a tier of a ship's offer costs at a station with the upgrades, its operator taking the share
+// (World::Fees::upgradeShareBps, D-206). Its list price is the offer's cost, less
+// stations.refitDiscountBps of it, rounded down, at a station with refit docks. The share is of the
+// list price, to the nearest credit, a half up, and what is left of the list price at the tuning's
+// default share is added to it whatever the share: at the default the price is the list price. What
+// Upgrade charges, and what a readout is to show.
+UpgradeCharge UpgradePrice(
     const Content::ContentSet &content, const Content::OfferDefinition &offer,
-    std::span<const World::Fitting> station);
+    std::span<const World::Fitting> station, int shareBps);
 
 inline constexpr std::string_view kClaim = "Manifest.Company.Claim";
 inline constexpr std::string_view kProvision = "Manifest.Company.Provision";

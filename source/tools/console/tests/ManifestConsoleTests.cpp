@@ -669,7 +669,7 @@ TEST_CASE(
 	MANIFEST_CHECK_CONTAINS(spawned, "\n    fees: battlecruiser 77000 to dock and 15400 an hour,");
 	MANIFEST_CHECK_CONTAINS(
 	    spawned, ", titan 495000 to dock and 99000 an hour, 2 an hour for each connected occupant, "
-	             "arrears at 1000 bps a year\n    ItemCopper: ");
+	             "arrears at 1000 bps a year, 2000 bps of a ship's upgrade\n    ItemCopper: ");
 	MANIFEST_CHECK_CONTAINS(
 	    spawned, "VenueBreidablik: stale published report, observed 0.0 simulation minutes ago");
 	CHECK(Execute(session, "observe").text.find("markets") == std::string::npos);
@@ -1514,22 +1514,23 @@ TEST_CASE(
 	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
 	HostGovernance(session);
 	for (const std::string command :
-	     {"fees", "fees Ada VenueJorvik 2 100", "fees Ada VenueJorvik 2 100 shuttle 60",
-	      "fees Ada VenueJorvik 2 100 shuttle 60 12 titan", "fees Ada VenueJorvik x 100 shuttle 60 12",
-	      "fees Ada VenueJorvik 2 100 shuttle 60 -12",
-	      "fees Ada VenueJorvik 2 3000000000 shuttle 60 12"})
+	     {"fees", "fees Ada VenueJorvik 2 100 2000", "fees Ada VenueJorvik 2 100 2000 shuttle 60",
+	      "fees Ada VenueJorvik 2 100 2000 shuttle 60 12 titan",
+	      "fees Ada VenueJorvik x 100 2000 shuttle 60 12",
+	      "fees Ada VenueJorvik 2 100 2000 shuttle 60 -12",
+	      "fees Ada VenueJorvik 2 3000000000 2000 shuttle 60 12"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
 	}
 	MANIFEST_CHECK_CONTAINS(
-	    Execute(session, "fees Ada VenueJorvik 2 100 shuttle 60").text,
-	    "usage: fees <principal> <venue> <occupant fee> <arrears rate bps> <class> <docking> "
-	    "<berth>");
+	    Execute(session, "fees Ada VenueJorvik 2 100 2000 shuttle 60").text,
+	    "usage: fees <principal> <venue> <occupant fee> <arrears rate bps> <upgrade share "
+	    "bps> <class> <docking> <berth>");
 
 	// The AI runs the venue's operator, so no principal's fees are authorised.
 	MANIFEST_CHECK_CONTAINS(
-	    Execute(session, "fees Ada VenueJorvik 2 100 shuttle 60 12 titan 495000 99000").text,
+	    Execute(session, "fees Ada VenueJorvik 2 100 2000 shuttle 60 12 titan 495000 99000").text,
 	    "Ada's request 1");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.SetFees: NotAuthorised");
 }

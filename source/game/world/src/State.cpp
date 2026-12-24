@@ -326,7 +326,7 @@ std::optional<std::string> Broken(const BoughtReports &bought)
 
 std::optional<std::string> Broken(const Fees &fees)
 {
-	if (fees.berthPerOccupantHour < 0 || fees.arrearsRateBps < 0)
+	if (fees.berthPerOccupantHour < 0 || fees.arrearsRateBps < 0 || fees.upgradeShareBps < 0)
 		return "a venue's fee is below 0";
 	for (auto each = fees.classes.begin(); each != fees.classes.end(); ++each)
 	{
@@ -1352,7 +1352,8 @@ void RegisterTypes()
 		RegisterType<Fees>("Manifest.World.Fees")
 		    .Field<&Fees::classes>("classes", kSaved)
 		    .Field<&Fees::berthPerOccupantHour>("berthPerOccupantHour", kSaved)
-		    .Field<&Fees::arrearsRateBps>("arrearsRateBps", kSaved);
+		    .Field<&Fees::arrearsRateBps>("arrearsRateBps", kSaved)
+		    .Field<&Fees::upgradeShareBps>("upgradeShareBps", kSaved);
 		RegisterType<Pricing>("Manifest.World.Pricing").Field<&Pricing::levelBps>("levelBps", kSaved);
 		RegisterType<Arrears>("Manifest.World.Arrears")
 		    .Field<&Arrears::owed>("owed", kSaved)

@@ -502,11 +502,19 @@ void RegisterTypes()
 		    .Field<&FeeRow::padClass>("padClass", kSaved)
 		    .Field<&FeeRow::docking>("docking", kSaved)
 		    .Field<&FeeRow::berthPerHour>("berthPerHour", kSaved);
+		RegisterType<ShareRow>("Manifest.Client.ShareRow")
+		    .Field<&ShareRow::bps>("bps", kSaved)
+		    .Field<&ShareRow::step>("step", kSaved)
+		    .Field<&ShareRow::steps>("steps", kSaved)
+		    .Field<&ShareRow::upgradeId>("upgradeId", kSaved)
+		    .Field<&ShareRow::price>("price", kSaved)
+		    .Field<&ShareRow::share>("share", kSaved);
 		RegisterType<VenueRow>("Manifest.Client.VenueRow")
 		    .Field<&VenueRow::venueId>("venueId", kSaved)
 		    .Field<&VenueRow::fees>("fees", kSaved)
 		    .Field<&VenueRow::berthPerOccupantHour>("berthPerOccupantHour", kSaved)
 		    .Field<&VenueRow::arrearsPercent>("arrearsPercent", kSaved)
+		    .Field<&VenueRow::share>("share", kSaved)
 		    .Field<&VenueRow::bookable>("bookable", kSaved)
 		    .Field<&VenueRow::priorityPercent>("priorityPercent", kSaved)
 		    .Field<&VenueRow::denied>("denied", kSaved)
@@ -853,6 +861,9 @@ void RegisterTypes()
 		    .Field<&TreeDetail::next>("next", kSaved)
 		    .Field<&TreeDetail::cost>("cost", kSaved)
 		    .Field<&TreeDetail::shortOf>("shortOf", kSaved)
+		    .Field<&TreeDetail::share>("share", kSaved)
+		    .Field<&TreeDetail::shareBps>("shareBps", kSaved)
+		    .Field<&TreeDetail::undiscounted>("undiscounted", kSaved)
 		    .Field<&TreeDetail::refusals>("refusals", kSaved)
 		    .Field<&TreeDetail::buyable>("buyable", kSaved)
 		    .Field<&TreeDetail::projectId>("projectId", kSaved)
@@ -1054,7 +1065,7 @@ void ClientModel::MakeShipTrees(const Content::ContentSet &content)
 		m_trees.subjects.push_back({ship.shipId, ship.displayName, &ship == pShip});
 	if (!m_shipTree)
 		m_shipTree = MakeShipTree(content);
-	ShowShipTree(m_trees, *m_shipTree, content, company, *pShip, m_treeNode);
+	ShowShipTree(m_trees, *m_shipTree, content, m_snapshot, *pShip, m_treeNode);
 }
 
 
@@ -1142,7 +1153,9 @@ Receipt ClientModel::FitSystem(std::string_view skillId)
 	return Send(
 	    Company::kUpgrade, Company::kVersion,
 	    Company::Upgrade{
-	        pShip->shipId, pOffer->offerId, static_cast<std::uint32_t>(TierOf(*pShip, skillId)) + 1});
+	        pShip->shipId, pOffer->offerId,
+	        static_cast<std::uint32_t>(TierOf(pShip->systems, skillId)) + 1,
+	        ChargeAt(m_snapshot, *pContent, pShip->dockedAt, *pOffer).price});
 }
 
 
@@ -1716,6 +1729,9 @@ void ClientModel::MakeOwned(double step)
 				row.fees.push_back({fees.padClass, fees.docking, fees.berthPerHour});
 			row.berthPerOccupantHour = shown.first.berthPerOccupantHour;
 			row.arrearsPercent = shown.first.arrearsRateBps / kPercentBps;
+			if (pContent != nullptr)
+				row.share =
+				    MakeShare(*pContent, UpgradesOf(m_snapshot, venueId), shown.first.upgradeShareBps);
 			row.bookable = bookable;
 			row.priorityPercent = shown.second.priorityBps / kPercentBps;
 			row.denied = shown.second.denied;
@@ -3065,6 +3081,24 @@ void ClientModel::AdjustVenue(const std::string &venueId, std::string_view setti
 		rate(fees.arrearsRateBps, kArrearsStepBps);
 	else if (setting == "priority")
 		rate(terms.priorityBps, kPremiumStepBps);
+	else if (setting == "share")
+		if (const auto row = std::ranges::find(m_screen.venues, venueId, &VenueRow::venueId);
+		    row != m_screen.venues.end())
+			SetShare(venueId, row->share.step + steps);
+}
+
+
+void ClientModel::SetShare(const std::string &venueId, std::int64_t step)
+{
+	const Content::ContentSet *pContent = Loaded();
+	std::pair<World::Fees, World::Terms> *pDraft = pContent != nullptr ? VenueDraft(venueId) : nullptr;
+	if (pDraft == nullptr)
+		return;
+	const Content::StationTuning &tuning = pContent->tuning.stations;
+	const std::int64_t most = (tuning.mostShareBps - tuning.leastShareBps) / tuning.shareStepBps;
+	pDraft->first.upgradeShareBps =
+	    tuning.leastShareBps +
+	    static_cast<int>(std::clamp<std::int64_t>(step, 0, most)) * tuning.shareStepBps;
 }
 
 

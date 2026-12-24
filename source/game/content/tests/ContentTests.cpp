@@ -507,11 +507,17 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    balance, "version: 1\nports: {operation: {bidDays: 30, termDays: 30, security: 1}}\n",
 	    "ports.operation needs 0 < bidDays < termDays <= 36500 and a security of 0 or above");
 	CheckRefused(
-	    balance, "version: 1\nstations: {operatorShareBps: 10001}\n",
-	    "stations needs operatorShareBps in [0, 10000] and refitDiscountBps in [0, 10000)");
-	CheckRefused(
 	    balance, "version: 1\nstations: {refitDiscountBps: 10000}\n",
-	    "stations needs operatorShareBps in [0, 10000] and refitDiscountBps in [0, 10000)");
+	    "stations needs refitDiscountBps in [0, 10000)");
+	for (const std::string_view shares :
+	     {"operatorShareBps: 490", "operatorShareBps: 3510", "operatorShareBps: 2005",
+	      "leastShareBps: -10", "mostShareBps: 10010", "mostShareBps: 3505", "shareStepBps: 0"})
+	{
+		CAPTURE(shares);
+		CheckRefused(
+		    balance, std::format("version: 1\nstations: {{{}}}\n", shares),
+		    "stations needs 0 <= leastShareBps <= operatorShareBps <= mostShareBps <= 10000");
+	}
 	CheckRefused(
 	    balance, std::format("version: 1\nprojects: [{}, teachesSkill: SkillNone}}]\n", guild),
 	    "'ProjectSmeltersGuild' teaches 'SkillNone' at rank 1, which names no skill and rank");

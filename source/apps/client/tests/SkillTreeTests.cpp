@@ -212,6 +212,32 @@ TEST_CASE("The ships' tree shows what a ship can be fitted with, why not, and bu
 	CHECK(model.FitSystem("SkillShipTraderAI").status == Receipt::Status::Refused);
 	CHECK(model.LastResult() == Result::UnknownTarget);
 
+	// Priced by the station's share and its refit docks, the quote sent the one shown; and not sold at
+	// one without outfitting lines.
+	const entt::entity market =
+	    services.identities.Require(Manifest::World::Kind::Market, model.View().ships.front().dockedAt);
+	auto &posted = registry.get<Manifest::World::Fees>(market);
+	auto &upgrades = registry.get<Manifest::World::Systems>(market);
+	CHECK(price == 27'000);
+	CHECK(choose(kHolds).share == 5'400);
+	CHECK(choose(kHolds).undiscounted == 0);
+	posted.upgradeShareBps = 500;
+	CHECK(answer(model.FitSystem(kHolds)) == Result::InvalidPrice);
+	CHECK(choose(kHolds).cost == 22'950);
+	CHECK(choose(kHolds).share == 1'350);
+	CHECK(choose(kHolds).shareBps == 500);
+	const Manifest::World::Systems lines = upgrades;
+	upgrades.fitted.push_back({"SkillYardRefitDocks", 1});
+	CHECK(choose(kHolds).cost == 20'655);
+	CHECK(choose(kHolds).undiscounted == 22'950);
+	upgrades.fitted.clear();
+	refused(kHolds, {"noLines"});
+	CHECK(choose(kHolds).cost == price);
+	CHECK(choose(kHolds).shareBps == 0);
+	CHECK(answer(model.FitSystem(kHolds)) == Result::WrongVenue);
+	upgrades = lines;
+	posted.upgradeShareBps = 2000;
+
 	// The hold in totes, bought and complete at the one tier sold.
 	refused(kHolds, {});
 	CHECK(NodeOf(model, kHolds).state == "open");

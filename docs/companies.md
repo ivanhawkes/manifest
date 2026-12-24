@@ -251,12 +251,23 @@ ship must be docked, at a station with [Outfitting Lines](stations.md#station-up
    (`NotFittable`).
 4. The hold it would give is a whole number of totes up to the largest and still holds what is
    aboard (`CapacityExceeded`).
-5. The price is in the company's account (`InsufficientFunds`).
+5. The price is the one `Upgrade` quotes (`InvalidPrice`): it has moved since the buyer saw it.
+6. It is in the company's account (`InsufficientFunds`).
 
-It then pays the price and fits the tier. The price is `Company::UpgradePrice`: the offer's cost, less a tenth
-(`stations.refitDiscountBps`) where the station has Refit Docks. A fifth of it (`stations.operatorShareBps`) goes
-into the station's account, its operator's takings, and the rest is paid to no one and leaves the economy
-([D-206](decision-ledger.md#d-206)). The graphical client buys from
+It then pays the price and fits the tier ([D-206](decision-ledger.md#d-206)). The *list price* is the offer's cost, less
+a tenth (`stations.refitDiscountBps`) where the station has Refit Docks. The station's operator posts their share of it,
+`upgradeShareBps` among the station's [fees](stations.md#setting-fees-the-operators-command), a fifth until they post another, which goes into the
+station's account. The rest of the list price at a fifth, 80%, is the same whatever the share, is paid to no one
+and leaves the economy, so a lower share is a lower price. `Company::UpgradePrice` gives both, for a tier of cargo
+holds at a station without Refit Docks:
+
+| Share | Price | The operator's |
+| --- | --- | --- |
+| 5% | 22,950 | 1,350 |
+| 20% | 27,000 | 5,400 |
+| 35% | 31,050 | 9,450 |
+
+The graphical client buys from
 [the ship's skill tree](client.md#the-skill-trees).
 
 What a ship may carry is one rule, `Fits` in `Company.cpp`, which the purchase and the save check

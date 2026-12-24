@@ -412,12 +412,16 @@ ports:
   # it cannot pay its share. First guesses.
   operation: {bidDays: 2, termDays: 30, security: 50000}
 
-# A ship's upgrade bought at a station with outfitting lines (L115, D-206), best guesses: a fifth of its price goes
-# to the station's operator, 5,400 credits of a tier of cargo holds, so its lines pay for themselves in some ten
-# of them while most of the price still leaves the economy; a station with refit docks sells it a tenth cheaper,
-# worth a detour and not a long one.
+# A ship's upgrade bought at a station with outfitting lines (L115, D-206): the share of its list price that goes to
+# the station's operator until they post another, a fifth, and the bounds and step they may post it in, the user's
+# (2026-12-24). At a fifth it is 5,400 credits of a tier of cargo holds, so the lines pay for themselves in some ten
+# of them; the other four fifths leave the economy whatever the share, so a lower one is a lower price. A station
+# with refit docks sells it a tenth cheaper, worth a detour and not a long one, a best guess.
 stations:
   operatorShareBps: 2000
+  leastShareBps: 500
+  mostShareBps: 3500
+  shareStepBps: 10
   refitDiscountBps: 1000
 
 # What a gate's operator may scale its fare to (D-132), in basis points of the lane's toll; every gate starts at

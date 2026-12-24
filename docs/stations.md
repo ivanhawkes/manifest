@@ -182,8 +182,13 @@ docking fee already paid stay as they were. It checks before it writes:
 | --- | --- |
 | `UnknownTarget` | No such venue. |
 | `NotAuthorised` | The sender does not direct the operator, or no one does (the operator is AI-run). |
-| `InvalidQuantity` | The pad classes are not exactly the venue's, each once and in name order, or a fee or rate is below 0. |
+| `InvalidQuantity` | The pad classes are not exactly the venue's, each once and in name order, a fee or rate is below 0, or the share of upgrades is outside its bounds or off its step. |
 | `RateTooHigh` | The arrears rate is above the game's usury limit, `charges.maxArrearsRateBps`. |
+
+One of them is the operator's share of [ships' upgrades](companies.md#upgrades) bought there, `upgradeShareBps`: from
+`stations.leastShareBps` (5%) to `mostShareBps` (35%) in steps of `shareStepBps` (0.1%), `operatorShareBps` (20%) at
+every venue until its operator posts another ([D-206](decision-ledger.md#d-206)). Like the other fees it stays with the
+venue when its operator changes.
 
 ### The AI operator's pricing level
 
@@ -194,6 +199,8 @@ A venue whose operator no principal directs sets its own fees by rule. On each d
   defaults);
 - below `lowerBelowBps` (1/4) taken, it falls by the same;
 - it stays within `minLevelBps` to `maxLevelBps` (half to twice the defaults).
+
+It leaves the arrears rate and the share of upgrades as they were authored.
 
 Every class fee and the occupant fee is then the default at that level, to the nearest credit,
 a half rounded up. The arrears rate stays the default's. A venue a player directs keeps the fees
@@ -437,9 +444,9 @@ its own. Every player sees every station's upgrades (`Snapshot::stations`); a st
 What they do:
 
 - **Outfitting Lines** sell [ships' upgrades](companies.md#upgrades): `Manifest.Company.Upgrade` is refused `WrongVenue`
-  at a station without them. `stations.operatorShareBps` of each price, a fifth, goes into the station's account, which
-  is its operator's company's as the day ends, or a public port's contractor's as its other takings are; 5,400 credits of
-  a tier of cargo holds.
+  at a station without them. The operator's [posted share](#setting-fees-the-operators-command) of each, a fifth unless
+  they post another, goes into the station's account, which is its operator's company's as the day ends, or a public
+  port's contractor's as its other takings are; 5,400 credits of a tier of cargo holds.
 - **Refit Docks** sell them `stations.refitDiscountBps`, a tenth, cheaper; the operator's share is of the lower price.
 - **Dry Dock** does nothing yet: selling whole ships is
   [L48](kanban/01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)'s.
@@ -553,9 +560,8 @@ owner's to see (`Snapshot::bookings`). The graphical client's owners' screens ar
 - **Tuning** (`data/tuning/balance.yaml`) authors `lifeSupport`, `charges`, `bookings` (windows
   above 0 and at most a year, `priorityBps` at most `maxPriorityBps`, at most 1,000,000), `ports` (a
   cost above 0, `mobilisationBps` up to 10,000, `workDays` above 0 and below `deadlineDays`, at most 36,500,
-  and its goods) and `stations` (`operatorShareBps` from 0 to 10,000, `refitDiscountBps` from 0 and below
-  10,000). Content refuses
-  rates not above 0, a life-support item of no such ID or in another unit, a pad class unknown,
+  and its goods) and `stations` (`operatorShareBps` within `leastShareBps` and `mostShareBps`, from 0 to 10,000, in whole steps of
+  `shareStepBps`; `refitDiscountBps` from 0 and below 10,000). Content refuses rates not above 0, a life-support item of no such ID or in another unit, a pad class unknown,
   charged twice or left out, a fee below 0, an arrears rate above the usury limit, a usury limit
   outside 0 to 1,000,000 and a grace outside 0 to 36,500 days.
 

@@ -398,15 +398,17 @@ struct BookingRow
 };
 
 // A venue the player's organisation operates, as the stations screen shows it: its posted fees, the
-// interest on arrears in percent a year, and, at a private one (bookable), its booking terms (L04): the
-// priority premium in percent and the companies it denies; the owner's changes not yet applied among
-// them when edited. The open bookings there are of every company, the owner's to see.
+// interest on arrears in percent a year and the share of ships' upgrades, and, at a private one
+// (bookable), its booking terms (L04): the priority premium in percent and the companies it denies; the
+// owner's changes not yet applied among them when edited. The open bookings there are of every company,
+// the owner's to see.
 struct VenueRow
 {
 	std::string venueId;
 	std::vector<FeeRow> fees;
 	std::int64_t berthPerOccupantHour{0};
 	std::int64_t arrearsPercent{0};
+	ShareRow share{};
 	bool bookable{false};
 	std::int64_t priorityPercent{0};
 	std::vector<std::string> denied;
@@ -1185,10 +1187,15 @@ class ClientModel
 
 	// A setting of a venue the player's organisation operates changed on the screen alone, by steps:
 	// `docking-<pad class>` and `berth-<pad class>` by a tenth of the fee, at least a credit,
-	// `occupant` by a credit, `arrears` and `priority` by a percent and ten; and a company denied or
+	// `occupant` by a credit, `arrears` and `priority` by a percent and ten, `share` by the tuning's
+	// step of a station's share of ships' upgrades; and a company denied or
 	// allowed again. ApplyVenue sends what changed, its fees (Company::SetFees) and its terms
 	// (Travel::SetTerms), each kept as AdjustAutopilot's changes are; UnknownTarget when nothing has.
 	void AdjustVenue(const std::string &venueId, std::string_view setting, std::int64_t steps);
+
+	// Its share of ships' upgrades likewise, so many of the tuning's steps above the least, within its
+	// bounds.
+	void SetShare(const std::string &venueId, std::int64_t step);
 
 	void Deny(const std::string &venueId, const std::string &companyId, bool denied);
 

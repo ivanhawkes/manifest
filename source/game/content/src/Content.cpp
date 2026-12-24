@@ -1064,9 +1064,16 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		CheckTotes(checker, registry, ports.inputs, "ports.inputs");
 		const StationTuning &stations = tuning.stations;
 		checker.Require(
-		    stations.operatorShareBps >= 0 && stations.operatorShareBps <= Core::kWholeBps &&
-		        stations.refitDiscountBps >= 0 && stations.refitDiscountBps < Core::kWholeBps,
-		    "stations", "needs operatorShareBps in [0, 10000] and refitDiscountBps in [0, 10000)");
+		    stations.leastShareBps >= 0 && stations.mostShareBps <= Core::kWholeBps &&
+		        stations.shareStepBps > 0 && ShareAllowed(stations, stations.operatorShareBps) &&
+		        ShareAllowed(stations, stations.mostShareBps),
+		    "stations",
+		    "needs 0 <= leastShareBps <= operatorShareBps <= mostShareBps <= 10000, each a whole "
+		    "number "
+		    "of shareStepBps above the first");
+		checker.Require(
+		    stations.refitDiscountBps >= 0 && stations.refitDiscountBps < Core::kWholeBps, "stations",
+		    "needs refitDiscountBps in [0, 10000)");
 		const PortOperationTuning &operation = ports.operation;
 		checker.Require(
 		    operation.bidDays > 0 && operation.bidDays < operation.termDays &&
@@ -2649,6 +2656,13 @@ bool Repeats(const TuningDefinition &tuning, const ProjectDefinition &project)
 	return project.builds == FacilityKind::ServerFarm ||
 	       std::ranges::find(tuning.power.plants, project.builds, &PowerPlant::kind) !=
 	           tuning.power.plants.end();
+}
+
+
+bool ShareAllowed(const StationTuning &tuning, int shareBps)
+{
+	return shareBps >= tuning.leastShareBps && shareBps <= tuning.mostShareBps &&
+	       (shareBps - tuning.leastShareBps) % tuning.shareStepBps == 0;
 }
 
 

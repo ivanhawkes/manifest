@@ -1101,11 +1101,15 @@ struct PortTuning
 	PortOperationTuning operation;
 };
 
-// A ship's upgrade bought at a station (L115, D-206): operatorShareBps of its price goes to the
-// station's account, and one with refit docks sells it refitDiscountBps cheaper.
+// A ship's upgrade bought at a station (L115, D-206): one with refit docks sells it refitDiscountBps
+// cheaper, and its operator's share (World::Fees::upgradeShareBps) is of what is left, operatorShareBps
+// until they post another: from leastShareBps to mostShareBps, in steps of shareStepBps.
 struct StationTuning
 {
 	int operatorShareBps{0};
+	int leastShareBps{0};
+	int mostShareBps{0};
+	int shareStepBps{0};
 	int refitDiscountBps{0};
 };
 

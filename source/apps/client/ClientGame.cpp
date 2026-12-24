@@ -637,6 +637,15 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 		    if (arguments.size() == kOperands)
 			    model.AdjustWage(Text(arguments), Number(arguments.subspan(1)).value_or(0));
 	    });
+	act("setShare",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() != kOperands)
+			    return;
+		    if (const std::optional<std::int64_t> step = Number(arguments.subspan(1)))
+			    model.SetShare(Text(arguments), *step);
+	    });
 	act("adjustVenue",
 	    [](ClientModel &model, Arguments arguments)
 	    {
