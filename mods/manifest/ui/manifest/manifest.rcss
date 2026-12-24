@@ -425,6 +425,7 @@ td.due {
 /* Where passengers aboard want to go. */
 .riders {
 	color: #89b4fa; /* Primary, blue */
+	white-space: nowrap;
 }
 
 .better {

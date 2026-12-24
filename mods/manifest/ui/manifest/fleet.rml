@@ -61,7 +61,7 @@
 			<button id="fleet-helm" class="stop" data-if="!helm.held" data-event-click="takeHelm()">[[manifest.travel.takeHelm]]</button>
 			<h3>[[manifest.fleet.cargo]]</h3>
 			<div data-for="ship : screen.ships"><div data-if="ship.chosen">
-				<p class="muted" data-if="ship.cargo.size == 0">[[manifest.fleet.empty]]</p>
+				<p class="muted" data-if="ship.cargo.size == 0 &amp;&amp; ship.passengers.size == 0">[[manifest.fleet.empty]]</p>
 				<div class="fact" data-for="lot : ship.cargo"><span class="figure">{{lot.totes | thousands}} [[manifest.totes]]</span>{{lot.itemId | name}}</div>
 			</div></div>
 			<p id="fleet-lets-go" class="warning" data-if="helm.held &amp;&amp; fleet.ships.size > 1">[[manifest.fleet.letsGo]]</p>
