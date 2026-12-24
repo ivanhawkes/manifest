@@ -13,7 +13,7 @@
      ship back from them. -->
 <body data-model="manifest">
 	<div id="helm" class="panel" data-class-cabin="hud.cabin">
-		<h2>[[manifest.helm.title]]</h2>
+		<h2 data-if="!hud.cabin">[[manifest.helm.title]]</h2>
 		<div data-if="!hud.on && !hud.cabin">
 			<p>[[manifest.helm.speed]] <span id="helm-speed">{{helm.speed | decimal(1)}}</span> m/s</p>
 			<p>[[manifest.helm.throttle]] <span id="helm-throttle">{{helm.throttle}}</span>%</p>

@@ -1,4 +1,5 @@
 #include "CabinButtons.h"
+#include "CabinText.h"
 #include "ClientGame.h"
 #include "HelmView.h"
 #include "TestShell.h"
@@ -6,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdlib>
 #include <format>
 #include <memory>
 #include <optional>
@@ -14,8 +16,10 @@
 #include <vector>
 
 #include <RmlUi/Core/Context.h>
+#include <RmlUi/Core/Element.h>
 #include <doctest/doctest.h>
 #include <entt/entt.hpp>
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
@@ -44,6 +48,7 @@
 #include <manifest/client/ShipCameras.h>
 #include <manifest/client/ShipLook.h>
 #include <manifest/host/Start.h>
+#include <manifest/world/State.h>
 
 namespace Scene = Jettison::Scene;
 namespace Sim = Jettison::Sim;
@@ -123,6 +128,109 @@ class ClientShell final : public Manifest::Test::TestShell
 	Jettison::Input::InputSystem input;
 	Jettison::Core::Config settings;
 	int saves{0};
+};
+
+
+// The client played from the starter's seat: a company founded and the helm taken, docked, the camera
+// at the pilot's eye, looking that many degrees over level.
+struct Cockpit
+{
+	explicit Cockpit(double looks) : pitch{looks}
+	{
+		files.AddMount({"engine", MANIFEST_ENGINE_ASSETS});
+		files.AddMount({"base", MANIFEST_MOD_DIRECTORY});
+		(void)Jettison::App::LoadShellFonts(ui);
+		Jettison::Input::DefineShellActions(shell.input);
+		shell.input.PushContext("shell");
+		game.Register(shell);
+		ui.SetLanguage("en");
+		game.OpenUi(ui, shell);
+		Frames(1);
+		REQUIRE(game.Press("provision"));
+		Frames(1);
+		game.Show(ClientGame::kTravel);
+		ui.Update(0.0);
+		REQUIRE(game.Press("take-helm"));
+		Frames(1);
+		REQUIRE(game.Press("change-view"));
+		Frames(3);
+		shell.input.PushContext(Manifest::Client::PilotInput::kContext);
+		Frames(1);
+		for (const auto [entity, screens] : scene.view<Scene::ScreensComponent>().each())
+			cabin = entity;
+		REQUIRE(scene.valid(cabin));
+	}
+
+
+	void Frames(int count)
+	{
+		for (int each = 0; each < count; ++each)
+		{
+			shell.input.Poll();
+			game.PollInput(shell.input, shell);
+			world.Step();
+			(void)shell.Frame(kFrame);
+			for (const auto [ship, screens, at] :
+			     scene.view<Scene::ScreensComponent, Scene::WorldTransformComponent>().each())
+				scene.emplace_or_replace<Scene::CameraPoseComponent>(
+				    shell.camera, EyeIn(scene, ship),
+				    glm::normalize(glm::quat_cast(glm::dmat3{at.matrix})) *
+				        glm::angleAxis(glm::radians(pitch), glm::dvec3{1.0, 0.0, 0.0}));
+			game.UpdateUi(shell);
+			ui.Update(0.0);
+		}
+	}
+
+
+	// The input pressed for a frame, and time enough for a button to come down.
+	void Tap(const Jettison::Input::InputCode &code)
+	{
+		shell.input.SetButton(code, true);
+		Frames(1);
+		shell.input.SetButton(code, false);
+		Frames(10);
+	}
+
+
+	// Let go of its pad, and lifted clear by the docks.
+	void Undock()
+	{
+		REQUIRE(game.Press("undock"));
+		const auto held = [this]
+		{ return world.Registry().all_of<Jettison::Dock::Docking>(game.Model()->ShipEntity()); };
+		for (int step = 0; step < 600 && held(); ++step)
+			Frames(1);
+		REQUIRE_FALSE(held());
+	}
+
+
+	// The page kept for the screen in the player's settings, "none" before any is.
+	std::string Kept(std::string_view place)
+	{
+		return shell.settings.GetString(std::format("helm.screens.{}", place)).value_or("none");
+	}
+
+
+	// The element of the panels and the HUD over the view, null for one not seen.
+	Rml::Element *Over(const std::string &id)
+	{
+		Rml::Element *pElement = ui.Context().GetRootElement()->GetElementById(id);
+		return pElement != nullptr && pElement->IsVisible(true) ? pElement : nullptr;
+	}
+
+	static constexpr int kWidth = 1920;
+	static constexpr int kHeight = 1080;
+
+	std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Sim::SimWorld &world = session->World();
+	ClientShell shell{world};
+	entt::registry &scene = shell.scene.Registry();
+	Jettison::Vfs::FileSystem files;
+	Jettison::Ui::UiSystem ui{files, kWidth, kHeight};
+	ClientGame game{session->GetGame()};
+	double pitch;
+	entt::entity cabin{entt::null};
 };
 } // namespace
 
@@ -259,99 +367,35 @@ TEST_CASE("The starter's screens each have a button for every page, under the pi
 TEST_CASE("A cabin's screen is turned by a key and by a click on its button, and the ship flies on")
 {
 	using Jettison::Input::Keys::Character;
-	const std::unique_ptr<Jettison::Host::Session> session =
-	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
-	Sim::SimWorld &world = session->World();
-	ClientShell shell{world};
-	Jettison::Vfs::FileSystem files;
-	files.AddMount({"engine", MANIFEST_ENGINE_ASSETS});
-	files.AddMount({"base", MANIFEST_MOD_DIRECTORY});
-	constexpr int kWidth = 1920;
-	constexpr int kHeight = 1080;
-	Jettison::Ui::UiSystem ui{files, kWidth, kHeight};
-	(void)Jettison::App::LoadShellFonts(ui);
-	Jettison::Input::DefineShellActions(shell.input);
-	shell.input.PushContext("shell");
-	ClientGame game{session->GetGame()};
-	game.Register(shell);
-	ui.SetLanguage("en");
-	game.OpenUi(ui, shell);
-	entt::registry &scene = shell.scene.Registry();
-	const auto frame = [&]
-	{
-		shell.input.Poll();
-		game.PollInput(shell.input, shell);
-		world.Step();
-		(void)shell.Frame(kFrame);
-
-		// The pilot's eye goes with the ship, in the seat, looking down at the dash.
-		for (const auto [cabin, screens, at] :
-		     scene.view<Scene::ScreensComponent, Scene::WorldTransformComponent>().each())
-			scene.emplace_or_replace<Scene::CameraPoseComponent>(
-			    shell.camera, EyeIn(scene, cabin),
-			    glm::normalize(glm::quat_cast(glm::dmat3{at.matrix})) *
-			        glm::angleAxis(glm::radians(-25.0), glm::dvec3{1.0, 0.0, 0.0}));
-		game.UpdateUi(shell);
-		ui.Update(0.0);
-	};
-	const auto frames = [&](int count)
-	{
-		for (int each = 0; each < count; ++each)
-			frame();
-	};
-	const auto kept = [&](std::string_view place)
-	{ return shell.settings.GetString(std::format("helm.screens.{}", place)).value_or("none"); };
-	frame();
-	REQUIRE(game.Press("provision"));
-	frame();
-	game.Show(ClientGame::kTravel);
-	ui.Update(0.0);
-	REQUIRE(game.Press("take-helm"));
-	frame();
-	REQUIRE(game.Press("change-view"));
-	frames(3);
-	shell.input.PushContext(Manifest::Client::PilotInput::kContext);
-	frame();
+	Cockpit seat{-25.0};
 
 	// By the key: the button of the next page is pressed, and the screen turns once it is down.
-	shell.input.SetButton(Character('1'), true);
-	frame();
-	CHECK(kept("left") == "none");
-	shell.input.SetButton(Character('1'), false);
-	frames(10);
-	CHECK(kept("left") == "docking");
+	seat.shell.input.SetButton(Character('1'), true);
+	seat.Frames(1);
+	CHECK(seat.Kept("left") == "none");
+	seat.shell.input.SetButton(Character('1'), false);
+	seat.Frames(10);
+	CHECK(seat.Kept("left") == "docking");
 
 	// Two quick presses are two pages on.
 	for (int press = 0; press < 2; ++press)
 	{
-		shell.input.SetButton(Character('1'), true);
-		frame();
-		shell.input.SetButton(Character('1'), false);
-		frame();
+		seat.shell.input.SetButton(Character('1'), true);
+		seat.Frames(1);
+		seat.shell.input.SetButton(Character('1'), false);
+		seat.Frames(1);
 	}
-	frames(10);
-	CHECK(kept("left") == "stores");
+	seat.Frames(10);
+	CHECK(seat.Kept("left") == "stores");
 
 	// Off its berth with the throttle held at a quarter, as a pilot has it who reaches for a button.
-	REQUIRE(game.Press("undock"));
-	const auto held = [&]
-	{ return world.Registry().all_of<Jettison::Dock::Docking>(game.Model()->ShipEntity()); };
-	for (int step = 0; step < 600 && held(); ++step)
-		frame();
-	REQUIRE_FALSE(held());
-	shell.input.SetButton(Jettison::Input::Gamepad::DpadUp, true);
-	frame();
-	shell.input.SetButton(Jettison::Input::Gamepad::DpadUp, false);
-	frame();
-	const auto throttle = [&]
-	{ return ui.ElementText(game.Document(ClientGame::kHelm), "helm-throttle"); };
+	seat.Undock();
+	seat.Tap(Jettison::Input::Gamepad::DpadUp);
+	const auto throttle = [&seat]
+	{ return seat.ui.ElementText(seat.game.Document(ClientGame::kHelm), "helm-throttle"); };
 	REQUIRE(throttle() == "25");
 
 	// Where a button is in the frame.
-	entt::entity cabin = entt::null;
-	for (const auto [entity, screens] : scene.view<Scene::ScreensComponent>().each())
-		cabin = entity;
-	REQUIRE(scene.valid(cabin));
 	Jettison::Vfs::FileSystem looks;
 	looks.AddMount({"base", MANIFEST_MOD_DIRECTORY});
 	const auto look = Manifest::Client::ReadShipLook(looks, kHull);
@@ -361,48 +405,146 @@ TEST_CASE("A cabin's screen is turned by a key and by a click on its button, and
 	REQUIRE(button != look.buttons.end());
 	const auto point = [&]
 	{
-		const Jettison::Render::CameraView camera = Jettison::Render::ActiveCameraView(scene);
+		const Jettison::Render::CameraView camera = Jettison::Render::ActiveCameraView(seat.scene);
 		const glm::dvec3 at = glm::conjugate(glm::dquat{camera.orientation}) *
 		                      (glm::dvec3{
-		                           scene.get<Scene::WorldTransformComponent>(cabin).matrix *
+		                           seat.scene.get<Scene::WorldTransformComponent>(seat.cabin).matrix *
 		                           glm::dvec4{button->at * kLength, 1.0}} -
 		                       camera.position);
 		const double half = Jettison::Render::TanHalfFov(camera);
-		const double aspect = double{kWidth} / kHeight;
-		ui.Context().ProcessMouseMove(
-		    static_cast<int>((0.5 + (0.5 * at.x / -at.z / half / aspect)) * kWidth),
-		    static_cast<int>((0.5 - (0.5 * at.y / -at.z / half)) * kHeight), 0);
+		const double aspect = double{Cockpit::kWidth} / Cockpit::kHeight;
+		seat.ui.Context().ProcessMouseMove(
+		    static_cast<int>((0.5 + (0.5 * at.x / -at.z / half / aspect)) * Cockpit::kWidth),
+		    static_cast<int>((0.5 - (0.5 * at.y / -at.z / half)) * Cockpit::kHeight), 0);
 	};
 
 	point();
-	frames(2);
-	const auto lit = [&]
+	seat.Frames(2);
+	const auto lit = [&seat]
 	{
 		int count = 0;
 		for (const auto [entity, press, mesh] :
-		     scene.view<Scene::ClipPlayerComponent, Scene::MeshComponent>().each())
+		     seat.scene.view<Scene::ClipPlayerComponent, Scene::MeshComponent>().each())
 			count += mesh.emissiveScale.a > 0.39f && mesh.emissiveScale.a < 0.41f;
 		return count;
 	};
 	CHECK(lit() == 1);
-	CHECK(kept("right") == "auto");
+	CHECK(seat.Kept("right") == "auto");
 	const Jettison::Input::InputCode click{Jettison::Input::Device::MouseButton, 0};
-	shell.input.SetButton(click, true);
-	frame();
-	shell.input.SetButton(click, false);
-	frames(10);
-	CHECK(kept("right") == "thrust");
-	CHECK(kept("left") == "stores");
-	CHECK(shell.saves > 0);
+	seat.Tap(click);
+	CHECK(seat.Kept("right") == "thrust");
+	CHECK(seat.Kept("left") == "stores");
+	CHECK(seat.shell.saves > 0);
 	CHECK(throttle() == "25");
-	CHECK(game.Model()->Readout().assist);
-	CHECK(game.Model()->AtHelm());
+	CHECK(seat.game.Model()->Readout().assist);
+	CHECK(seat.game.Model()->AtHelm());
 
 	// Pressed again it is back on automatic.
-	shell.input.SetButton(click, true);
-	frame();
-	shell.input.SetButton(click, false);
-	frames(10);
-	CHECK(kept("right") == "auto");
-	CHECK(ui.Problems() == 0);
+	seat.Tap(click);
+	CHECK(seat.Kept("right") == "auto");
+	CHECK(seat.ui.Problems() == 0);
+}
+
+
+// L124's exit criterion, with the screens' own flight to the clamps (CabinScreensTests.cpp): the pilot
+// has the marks, the warnings and the screens, and nothing else over the view.
+TEST_CASE("A pilot in the starter's cockpit follows the waypoint by the marks, the windscreen bare")
+{
+	namespace Pad = Jettison::Input::Gamepad;
+	Cockpit seat{-2.5};
+	const auto bare = [&seat]
+	{
+		for (const char *pPanel :
+		     {"hud-frame", "hud-stores", "hud-flight", "hud-landing", "hud-alerts", "helm-speed",
+		      "helm-berth"})
+		{
+			CAPTURE(pPanel);
+			CHECK(seat.Over(pPanel) == nullptr);
+		}
+	};
+	bare();
+	CHECK(seat.Over("hud-nose") != nullptr);
+	CHECK(seat.Over("hud-waypoint") == nullptr);
+	CHECK(seat.Over("glass-hard") == nullptr);
+	CHECK(seat.Over("undock") != nullptr);
+
+	// The engines' heat, by the pad: the centre screen flipped to the thrust page.
+	for (int press = 0; press < 3; ++press)
+		seat.Tap(Pad::DpadRight);
+	CHECK(seat.Kept("centre") == "thrust");
+	CHECK(Manifest::Test::Read("thrust", "heat-figure") == "0");
+
+	// Off its berth, the station it flies by is the waypoint, at the edge or in sight, and never over
+	// the dash. Its place in the frame, and how far off it says it is.
+	seat.Undock();
+	const auto mark = [&seat](const char *pId)
+	{
+		const Rml::Element *pElement = seat.Over(pId);
+		REQUIRE(pElement != nullptr);
+		const Rml::Element *pMark = pElement;
+		while (!pMark->IsClassSet("mark"))
+			pMark = pMark->GetParentNode();
+		const Rml::Vector2f at =
+		    const_cast<Rml::Element *>(pMark)->GetAbsoluteOffset(Rml::BoxArea::Border) +
+		    const_cast<Rml::Element *>(pMark)->GetBox().GetSize(Rml::BoxArea::Border) / 2.0f;
+		return glm::dvec2{at.x, at.y};
+	};
+	const auto distance = [&seat]
+	{
+		const Rml::Element *pText = seat.Over("hud-waypoint-distance");
+		REQUIRE(pText != nullptr);
+		return std::strtod(
+		    seat.ui.ElementText(seat.game.Document(ClientGame::kHud), "hud-waypoint-distance").c_str(),
+		    nullptr);
+	};
+	for (int step = 0; step < 600 && seat.Over("hud-waypoint-distance") == nullptr; ++step)
+		seat.Frames(1);
+	const double from = distance();
+	CHECK(from > 100.0);
+	bare();
+
+	// Turned to it by where its mark is, or its arrow's way, till the nose is on it.
+	bool ahead = false;
+	for (int step = 0; step < 60 * 60 && !ahead; ++step)
+	{
+		const bool seen = seat.Over("hud-waypoint") != nullptr;
+		const glm::dvec2 nose = mark("hud-nose");
+		const glm::dvec2 off = mark(seen ? "hud-waypoint" : "hud-waypoint-edge") - nose;
+		CHECK(off.y + nose.y < 0.62 * Cockpit::kHeight);
+		constexpr double kFullTurn = 500.0;
+		const glm::dvec2 turn = glm::clamp(off / kFullTurn, -1.0, 1.0);
+		seat.shell.input.SetAxis(Pad::RightX, static_cast<float>(turn.x));
+		seat.shell.input.SetAxis(Pad::LeftY, static_cast<float>(-turn.y));
+		seat.Frames(1);
+		ahead = seen && glm::length(off) < 60.0;
+	}
+	seat.shell.input.SetAxis(Pad::RightX, 0.0f);
+	seat.shell.input.SetAxis(Pad::LeftY, 0.0f);
+	REQUIRE(ahead);
+
+	// And flown to: the distance beside the mark goes down, the drift's mark comes, the engines warm.
+	seat.Tap(Pad::DpadUp);
+	for (int step = 0; step < 60 * 30 && distance() > from - 40.0; ++step)
+		seat.Frames(1);
+	CHECK(distance() <= from - 40.0);
+	CHECK(seat.Over("hud-drift") != nullptr);
+	CHECK(Manifest::Test::Figure("thrust", "throttle-figure") == 25.0);
+	bare();
+
+	// A contact too hard is said on the glass, as a line, and on every screen whatever page it is on.
+	const entt::entity ship = seat.game.Model()->ShipEntity();
+	seat.world.Registry().emplace_or_replace<Manifest::World::HardContact>(
+	    ship, seat.world.Clock().Step(), 6.0, 16'000);
+	seat.Frames(1);
+	CHECK(seat.Over("glass-contact") != nullptr);
+	for (int screen = 0; screen < 3; ++screen)
+		CHECK(Manifest::Test::Seen("edge", "warning", screen) != nullptr);
+	bare();
+
+	// The HUD's key takes the marks away, and no panel comes in their place.
+	seat.Tap(Jettison::Input::Keys::Character('h'));
+	CHECK(seat.Over("hud-nose") == nullptr);
+	CHECK(seat.Over("hud-waypoint-distance") == nullptr);
+	bare();
+	CHECK(seat.ui.Problems() == 0);
 }

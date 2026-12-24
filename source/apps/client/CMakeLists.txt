@@ -102,7 +102,7 @@ add_dependencies(manifest_client jettison_assets manifest_mod)
 
 if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	# The screens check: every document loaded over a started world, with no problem counted.
-	add_executable(manifest_client_screens_tests tests/BuggyViewTests.cpp tests/CabinButtonsTests.cpp tests/CabinScreensTests.cpp tests/HelmViewTests.cpp tests/NamesTests.cpp tests/ScreensTests.cpp tests/ShipFacesTests.cpp
+	add_executable(manifest_client_screens_tests tests/BuggyViewTests.cpp tests/CockpitTests.cpp tests/CabinScreensTests.cpp tests/HelmViewTests.cpp tests/NamesTests.cpp tests/ScreensTests.cpp tests/ShipFacesTests.cpp
 		tests/StationViewTests.cpp tests/ThrustersTests.cpp)
 	target_link_libraries(manifest_client_screens_tests PRIVATE
 		manifest_client_game Manifest::Host Jettison::Geometry Jettison::Vfs fastgltf manifest_test_helpers doctest::doctest_with_main

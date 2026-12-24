@@ -5,6 +5,7 @@ follow: [0, 0.4, 1.8]
 lookAhead: 3
 seat: [0, 0.0531, -0.2551]
 seatPitch: -2.5
+sillPitch: -8.5
 views:
   - {name: landing, eye: [0, -0.077, 0], focus: [0, -1, -0.001], cycle: true}
   - {name: side, eye: [1.15, 0.16, -0.35], focus: [0, 0, -0.03], cycle: true}

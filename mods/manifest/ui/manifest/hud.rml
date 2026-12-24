@@ -7,7 +7,9 @@
 <!-- The HUD (docs/client.md, "The HUD"), over the view while the player holds a helm and has it on: the
      marks in the view, the warnings at its head, the ship's motion and thrust at its left foot, what is
      below it and the berth's limits at the middle of its foot, and its stores and debts at its left
-     head. What is at rest is dim; a colour is never the only sign of a thing. -->
+     head. What is at rest is dim; a colour is never the only sign of a thing. In a cabin whose screens
+     have the readings, the windscreen has the marks alone, with where the nose points, and the two
+     warnings that cannot wait, as small lines with no panel. -->
 <body data-model="manifest">
 	<div class="mark" data-if="hud.drift.shown" data-style-left="hud.drift.x + 'px'" data-style-top="hud.drift.y + 'px'">
 		<div class="middle">
@@ -22,7 +24,21 @@
 		</div>
 		<div class="distance"><span id="hud-berth-distance">{{helm.distance | decimal(0)}}</span> m</div>
 	</div>
-	<div id="hud-frame">
+	<div class="mark" data-if="hud.waypoint.shown" data-style-left="hud.waypoint.x + 'px'" data-style-top="hud.waypoint.y + 'px'">
+		<div class="middle">
+		<div id="hud-waypoint" class="waypoint" data-if="!hud.waypoint.edge"/>
+		<div id="hud-waypoint-edge" class="turned" data-if="hud.waypoint.edge" data-style-transform="'rotate(' + hud.waypoint.angle + 'deg)'"><div class="arrow stationward"/></div>
+		</div>
+		<div class="distance stationward"><span id="hud-waypoint-distance" data-if="helm.stationDistance < 1000">{{helm.stationDistance | decimal(0)}} m</span><span data-if="helm.stationDistance >= 1000">{{helm.stationDistance / 1000 | decimal(1)}} km</span></div>
+	</div>
+	<div class="mark" data-if="hud.nose.shown && !hud.nose.edge" data-style-left="hud.nose.x + 'px'" data-style-top="hud.nose.y + 'px'">
+		<div class="middle"><div id="hud-nose" class="nose"><div class="port"/><div class="starboard"/></div></div>
+	</div>
+	<div id="hud-glass" data-if="hud.cabin">
+		<p id="glass-hard" class="danger" data-if="helm.hard">[[manifest.hull.hard]]</p>
+		<p id="glass-contact" class="alert" data-if="helm.contact">[[manifest.hull.contact]]</p>
+	</div>
+	<div id="hud-frame" data-if="!hud.cabin">
 		<div id="hud-stores" class="readings">
 			<p data-class-alert="helm.massLow">[[manifest.hud.reactionMass]] <span id="hud-mass">{{helm.reactionMass | thousands}}</span> kg <span data-if="helm.massLow">[[manifest.hud.low]]</span></p>
 			<p data-class-alert="helm.pelletsLow">[[manifest.hud.pellets]] <span id="hud-pellets">{{helm.pellets | thousands}}</span> kg <span data-if="helm.pelletsLow">[[manifest.hud.low]]</span></p>

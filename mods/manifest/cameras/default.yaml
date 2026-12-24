@@ -6,6 +6,8 @@ version: 1
 #   follow, lookAhead  The follow camera, and how far ahead of the ship it looks.
 #   seat, seatPitch    The pilot's eye in the cockpit, and the pitch in degrees it looks at when centred, negative
 #                      down (0 by default).
+#   sillPitch          The pitch from the seat of the windscreen's sill, where the dash begins: the HUD's marks
+#                      stay over it (-90, no sill, by default).
 #   views              The fixed views outside: the camera's place (eye), what it looks at and pans about
 #                      (focus), the pan in degrees a second, over panArc degrees to each side or, with none,
 #                      all the way round. cycle puts one in the view button's turn, after follow and cockpit;

@@ -3,6 +3,8 @@
 #include <cmath>
 #include <limits>
 
+#include <glm/gtc/quaternion.hpp>
+#include <glm/trigonometric.hpp>
 #include <glm/vec3.hpp>
 
 #include <manifest/client/HelmReadout.h>
@@ -65,6 +67,36 @@ TEST_CASE("A mark out of sight is an arrow at the edge, turned the way to look, 
 	CHECK(
 	    std::pow((before.x - 640.0) / 600.0, 2.0) + std::pow((before.y - 360.0) / 210.0, 2.0) ==
 	    doctest::Approx(1.0).epsilon(0.01));
+}
+
+
+TEST_CASE("No mark stands over a dash, over which its arrow rides, wherever the pilot looks")
+{
+	using Manifest::Client::DashUnder;
+	const auto looking = [](double pitch, double yaw)
+	{
+		return glm::angleAxis(glm::radians(yaw), glm::dvec3{0.0, 1.0, 0.0}) *
+		       glm::angleAxis(glm::radians(pitch), glm::dvec3{1.0, 0.0, 0.0});
+	};
+
+	// Looking level, a sill 26.565 degrees down is half way from the middle to the foot, to either
+	// side.
+	constexpr double kHalfDown = -26.565051;
+	CHECK(DashUnder(kHalfDown, looking(0.0, 0.0), kFrame) == doctest::Approx(180.0));
+	CHECK(DashUnder(kHalfDown, looking(0.0, 90.0), kFrame) == doctest::Approx(180.0));
+
+	// More of it the further down the look, to half the frame; none looking up or with no sill.
+	CHECK(DashUnder(kHalfDown, looking(-10.0, 30.0), kFrame) > 200.0);
+	CHECK(DashUnder(kHalfDown, looking(-60.0, 0.0), kFrame) == 360.0);
+	CHECK(DashUnder(kHalfDown, looking(30.0, 0.0), kFrame) == 0.0);
+	CHECK(DashUnder(-90.0, looking(-2.5, 0.0), kFrame) == 0.0);
+
+	HudFrame cockpit = kFrame;
+	cockpit.dash = 180.0;
+	cockpit.bottom = 40.0;
+	CHECK(PlaceMark({0.0, -4.0, -10.0}, cockpit, {}) == HudMark{true, false, 640.0, 504.0, 0.0});
+	CHECK(PlaceMark({0.0, -5.0, -10.0}, cockpit, {}) == HudMark{true, true, 640.0, 500.0, 180.0});
+	CHECK(PlaceMark({0.0, 5.0, -10.0}, cockpit, {}) == HudMark{true, false, 640.0, 180.0, 0.0});
 }
 
 

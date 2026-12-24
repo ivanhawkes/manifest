@@ -184,6 +184,11 @@ constexpr double kArrowSide = 48.0;
 constexpr double kArrowTop = 130.0;
 constexpr double kArrowBottom = 150.0;
 
+// The same from top and foot on a cabin's windscreen, which has no readings: under the warnings, and
+// over the sill.
+constexpr double kGlassTop = 72.0;
+constexpr double kGlassBottom = 40.0;
+
 // How much further in the drift's arrow rides than the berth's, so one is not drawn over the other.
 constexpr double kArrowApart = 28.0;
 
@@ -1709,6 +1714,19 @@ void ClientGame::PlaceMarks(Jettison::App::Shell &shell)
 		    .top = kArrowTop * dp,
 		    .bottom = kArrowBottom * dp};
 		const glm::dquat toCamera = glm::conjugate(pose->orientation);
+		if (m_hud.cabin)
+		{
+			// The ship as it is shown: its nose, and its dash, which no mark is drawn over.
+			const auto &ship =
+			    scene.get<Jettison::Scene::WorldTransformComponent>(m_helmView.CabinModel()).matrix;
+			const glm::dquat turned = glm::normalize(glm::quat_cast(glm::dmat3{ship}));
+			frame.top = kGlassTop * dp;
+			frame.bottom = kGlassBottom * dp;
+			frame.dash = DashUnder(
+			    m_helmView.Cameras().sillPitch, glm::conjugate(turned) * pose->orientation, frame);
+			placed.nose =
+			    PlaceMark(toCamera * (turned * glm::dvec3{0.0, 0.0, -1.0}), frame, m_hud.nose);
+		}
 
 		// The berth where the station is shown, between its steps.
 		const auto *station =
@@ -1720,6 +1738,9 @@ void ClientGame::PlaceMarks(Jettison::App::Shell &shell)
 			    toCamera *
 			        (glm::dvec3{station->matrix * glm::dvec4{m_helm.berthAt, 1.0}} - pose->position),
 			    frame, m_hud.berth);
+		else if (m_helm.station && m_helm.flown && station != nullptr)
+			placed.waypoint = PlaceMark(
+			    toCamera * (glm::dvec3{station->matrix[3]} - pose->position), frame, m_hud.waypoint);
 
 		frame.side += kArrowApart * dp;
 		frame.top += kArrowApart * dp;

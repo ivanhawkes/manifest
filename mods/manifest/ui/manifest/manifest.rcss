@@ -62,9 +62,63 @@ scrollbarvertical sliderbar {
 	border-radius: 4dp;
 }
 
-/* Clear of the cabin's right screen. */
+/* In a cabin with screens, the journey and the helm's buttons are small and on no ground of their own, clear
+   of its right screen: the view is the pilot's. */
+#helm.cabin, #flight.cabin {
+	right: 12dp;
+	width: 270dp;
+	padding: 0;
+	border-width: 0;
+	background-color: transparent;
+	font-size: 11dp;
+	text-align: right;
+}
+
 #helm.cabin {
-	width: 330dp;
+	bottom: 12dp;
+}
+
+#flight.cabin {
+	top: 12dp;
+	color: #cdd6f4;
+	font-effect: outline(1dp #11111b);
+}
+
+#helm.cabin p, #flight.cabin p {
+	margin-bottom: 2dp;
+}
+
+#helm.cabin button, #flight.cabin button {
+	font-size: 11dp;
+	padding: 2dp 6dp;
+	margin: 0 0 2dp 2dp;
+	background-color: #11111b99;
+	color: #a6adc8;
+}
+
+#helm.cabin button:hover, #flight.cabin button:hover {
+	background-color: #45475a;
+	color: #cdd6f4;
+}
+
+/* The warnings on a windscreen: small lines at its head. */
+#hud-glass {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 20dp;
+	text-align: center;
+	font-size: 15dp;
+	font-weight: bold;
+	font-effect: outline(1dp #11111b);
+}
+
+#hud-glass .danger {
+	color: #ff6b6b;
+}
+
+#hud-glass .alert {
+	color: #f9e2af;
 }
 
 /* The HUD, over the view: its readings within the frame's middle 16:9, so a wider one does not part them,
@@ -342,6 +396,35 @@ scrollbarvertical sliderbar {
 	transform: rotate(45deg);
 }
 
+/* Where the station is that the ship flies by: a ring in its own colour. */
+.waypoint {
+	position: absolute;
+	left: -10dp;
+	top: -10dp;
+	width: 16dp;
+	height: 16dp;
+	border-width: 2dp;
+	border-radius: 10dp;
+	border-color: #89b4fa;
+}
+
+/* Where the ship's nose points: two dashes about a gap, faint. */
+.nose div {
+	position: absolute;
+	top: -1dp;
+	width: 7dp;
+	height: 2dp;
+	background-color: #cdd6f4b0;
+}
+
+.nose .port {
+	left: -12dp;
+}
+
+.nose .starboard {
+	left: 5dp;
+}
+
 .mark .distance {
 	position: absolute;
 	left: 0;
@@ -374,6 +457,14 @@ scrollbarvertical sliderbar {
 
 .arrow.berthward {
 	border-color: #fab387;
+}
+
+.arrow.stationward {
+	border-color: #89b4fa;
+}
+
+.mark .distance.stationward {
+	color: #89b4fa;
 }
 
 .tail {

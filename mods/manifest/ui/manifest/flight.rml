@@ -6,10 +6,11 @@
 </head>
 <!-- The flight panel (docs/client.md, "Screens"), beside the screens while a journey is under way: the
      ship by its name, its destination and leg, the fuel left, and whether the client passes over its
-     quiet steps, a server's world stepping itself. -->
+     quiet steps, a server's world stepping itself. In a cabin with screens it is a few small lines on the
+     glass. -->
 <body data-model="manifest">
-	<div id="flight" class="panel">
-		<h2>[[manifest.flight.title]]</h2>
+	<div id="flight" class="panel" data-class-cabin="hud.cabin">
+		<h2 data-if="!hud.cabin">[[manifest.flight.title]]</h2>
 		<div data-for="ship, i : screen.ships"><div data-if="ship.chosen">
 			<p data-attr-id="'to-' + i">[[manifest.flight.to]]</p>
 			<p data-if="ship.leg == 'Departing'">[[manifest.leg.departing]]</p>
@@ -19,7 +20,7 @@
 			<p data-if="ship.leg == 'Arriving'">[[manifest.leg.arriving]]</p>
 			<p data-if="ship.leg == 'Arrived'">[[manifest.leg.arrived]]</p>
 			<p data-if="ship.leg == 'Failed'">[[manifest.leg.failed]]</p>
-			<p>[[manifest.service.reactionMass]] {{ship.reactionMass | thousands}} / {{ship.reactionMassMost | thousands}} kg</p>
+			<p data-if="!hud.cabin">[[manifest.service.reactionMass]] {{ship.reactionMass | thousands}} / {{ship.reactionMassMost | thousands}} kg</p>
 		</div></div>
 		<p>[[manifest.clock.dayAndTime]]</p>
 		<p data-if="!screen.connected">
