@@ -22,6 +22,7 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <limits>
@@ -76,6 +77,15 @@ glm::dvec3 VelocityOf(const Space::StarSystem &system, int body, double time)
 
 
 static_assert(Jettison::Physics::Handling{}.reverse == CruiseTravel::kCrossingAcceleration);
+
+
+// The acceleration of a drift (Transit::Drift): its cubic's, which runs evenly from one end's to the
+// other's.
+glm::dvec3 DriftAcceleration(const glm::dvec3 &start, const glm::dvec3 &end, double seconds, double at)
+{
+	const double share = at / seconds;
+	return ((start * ((6.0 * share) - 4.0)) + (end * ((6.0 * share) - 2.0))) / seconds;
+}
 
 
 // A course's crossings at its ends of a drive's clearances: the thrusters from rest to rest over at
@@ -170,6 +180,44 @@ glm::dvec3 EndLeg(std::span<const glm::dvec3> course, bool last)
 }
 
 
+// A turn of a course at one of its points, spread evenly over the curve the points stand for (Bend),
+// half the shorter of the legs either side of it each way: between which metres of the course, and how
+// its direction changes a metre.
+struct Turn
+{
+	double from{0.0};
+	double to{0.0};
+	glm::dvec3 change{0.0};
+};
+
+
+// A course's turns, in order; none for a straight one.
+std::vector<Turn> TurnsOf(std::span<const glm::dvec3> course)
+{
+	// Two bends that meet half-way along a leg leave points together there, but for their rounding.
+	constexpr double kLeastLeg = 1.0;
+	std::vector<Turn> turns;
+	double covered = 0.0;
+	double last = 0.0;
+	glm::dvec3 before{0.0};
+	for (std::size_t point = 1; point < course.size(); ++point)
+	{
+		const glm::dvec3 leg = course[point] - course[point - 1];
+		const double metres = glm::length(leg);
+		if (metres >= kLeastLeg)
+		{
+			const glm::dvec3 way = leg / metres;
+			if (const double reach = std::min(last, metres) / 2.0; reach > 0.0)
+				turns.push_back({covered - reach, covered + reach, (way - before) / (2.0 * reach)});
+			before = way;
+			last = metres;
+		}
+		covered += metres;
+	}
+	return turns;
+}
+
+
 // How a cruise covers its course (L37): eased along it, or as its profile does with its crossings,
 // and on a profile off it by the drift (Transit::Drift) that carries what the profile's end speeds do
 // not of the velocities it leaves and arrives with, relative to its carrier, so it joins its frames at
@@ -256,6 +304,78 @@ struct Motion
 		    Jettison::Transit::Covered(*profile, length, into, ends), true,
 		    into < thrust.start.boost + thrust.start.sustained ||
 		        into > seconds - (thrust.end.boost + thrust.end.sustained)};
+	}
+
+
+	// What its drive thrusts to fly it so, in whole seconds (CruisePush), in even stretches of each
+	// phase of its profile: along its course as the profile does, with what turns it round the course's
+	// bends and the drift's push, which are all there is as it coasts. Its crossings are its
+	// thrusters'.
+	std::vector<CruisePush> Pushes(std::span<const glm::dvec3> course, double whole) const
+	{
+		// How many a phase is cut into: more on a course that bends, whose turns begin and end in one.
+		constexpr int kStraightStretches = 16;
+		constexpr int kBentStretches = 64;
+		if (!(seconds > 0.0) || !(whole > 0.0))
+			return {};
+		const double across =
+		    crossing ? Jettison::Transit::Seconds(crossing->thrusters, crossing->departure) : 0.0;
+		const double into =
+		    crossing ? Jettison::Transit::Seconds(crossing->thrusters, crossing->arrival) : 0.0;
+		const double driven = crossing ? length - (crossing->departure + crossing->arrival) : length;
+		if (!(driven > 0.0))
+			return {};
+		const Jettison::Transit::EndThrust thrust = Jettison::Transit::Thrust(*profile, driven, ends);
+		const auto boost = double{profile->boostAcceleration};
+		const auto sustained = double{profile->sustainedAcceleration};
+		const double coast =
+		    seconds - (across + into) -
+		    (thrust.start.boost + thrust.start.sustained + thrust.end.sustained + thrust.end.boost);
+
+		// The profile slowed to the whole seconds, as At is: a second of it takes the more, at the
+		// less.
+		const double slowed = seconds / whole;
+		const std::vector<Turn> turns = TurnsOf(course);
+		const int stretches = turns.empty() ? kStraightStretches : kBentStretches;
+		std::vector<CruisePush> pushes;
+		pushes.reserve(std::size_t{5} * static_cast<std::size_t>(stretches));
+		double begun = across;
+		double speed = ends.start;
+		for (const auto &[acceleration, lasting] :
+		     {std::pair{boost, thrust.start.boost}, std::pair{sustained, thrust.start.sustained},
+		      std::pair{0.0, coast}, std::pair{-sustained, thrust.end.sustained},
+		      std::pair{-boost, thrust.end.boost}})
+		{
+			if (!(lasting > 0.0))
+				continue;
+			const double held = sustained > 0.0 ? sustained : boost;
+			const double most = acceleration == 0.0 ? held : std::fabs(acceleration);
+			const double each = lasting / stretches;
+			for (int stretch = 0; stretch < stretches; ++stretch)
+			{
+				const double in = (stretch + 0.5) * each;
+				const double share = (begun + in) / seconds;
+				glm::dvec3 leg = EndLeg(course, false);
+				glm::dvec3 turned{0.0};
+				if (!turns.empty())
+				{
+					const double along = Along(share);
+					leg = Jettison::Transit::Along(course, along).second;
+					const double metres = along * length;
+					const auto turn = std::ranges::upper_bound(turns, metres, {}, &Turn::to);
+					const double moving = speed + (acceleration * in);
+					if (turn != turns.end() && turn->from <= metres)
+						turned = turn->change * (moving * moving);
+				}
+				const double asked = glm::length(
+				    (((leg * acceleration) + turned) * (slowed * slowed)) +
+				    DriftAcceleration(leaving, arriving, whole, share * whole));
+				pushes.push_back({std::min(asked, most), each / slowed * std::max(1.0, asked / most)});
+			}
+			begun += lasting;
+			speed += acceleration * lasting;
+		}
+		return pushes;
 	}
 
 
@@ -416,6 +536,9 @@ struct Planner
 	// The keepouts between its ends its course goes round, as it does the bodies (SettleCruise).
 	std::vector<Kept> round{};
 
+	// Round the carrier and the bodies of its two ends' chains below it alone (EstimateCruise).
+	bool chainsAlone{false};
+
 
 	glm::dvec3 Where(std::size_t body, double time) const
 	{
@@ -431,6 +554,8 @@ struct Planner
 
 	glm::dvec3 Relative(std::size_t body, double time) const
 	{
+		if (std::cmp_equal(body, carrier))
+			return glm::dvec3{0.0};
 		return Where(body, time) - CarrierAt(time);
 	}
 
@@ -512,11 +637,9 @@ struct Planner
 	}
 
 
-	// The course from the start to the target's standoff on the side of `towards`, both relative to
-	// the carrier, for a cruise arriving at t1, its bodies placed as the course last plotted (none, a
-	// straight line) would pass them.
-	std::optional<Course> Plot(
-	    const glm::dvec3 &start, const glm::dvec3 &towards, double t1, const Course *flown) const
+	// Where a cruise from the start arriving at t1 ends: the target's standoff on the side of
+	// `towards`, all relative to the carrier.
+	glm::dvec3 EndAt(const glm::dvec3 &start, const glm::dvec3 &towards, double t1) const
 	{
 		const glm::dvec3 at = TargetAt(t1);
 		glm::dvec3 away = towards - at;
@@ -524,7 +647,16 @@ struct Planner
 			away = start - at;
 		if (glm::length(away) == 0.0)
 			away = glm::dvec3{0.0, 0.0, 1.0};
-		const glm::dvec3 end = at + (glm::normalize(away) * standoff);
+		return at + (glm::normalize(away) * standoff);
+	}
+
+
+	// The course from the start to where the cruise ends (EndAt), its bodies placed as the course last
+	// plotted (none, a straight line) would pass them.
+	std::optional<Course> Plot(
+	    const glm::dvec3 &start, const glm::dvec3 &towards, double t1, const Course *flown) const
+	{
+		const glm::dvec3 end = EndAt(start, towards, t1);
 
 		// Where the ship is through the cruise, and how far the drift has it off its course.
 		const std::vector<glm::dvec3> straight{start, end};
@@ -548,6 +680,8 @@ struct Planner
 				continue;
 			const bool left = Contains(departure, body);
 			const bool reached = Contains(arrival, body);
+			if (chainsAlone && left == reached && !std::cmp_equal(body, carrier))
+				continue;
 			std::optional<std::size_t> beside;
 			if (left && !reached)
 				beside = 0;
@@ -604,7 +738,8 @@ std::optional<Solved> Solve(
 	// A profile's time rises as no more than the square root of the distance, and a slow ship
 	// chasing a station round its planet may not settle, where the steps found would accelerate it
 	// past its boost: so the fewest steps in which it covers the course they give, up from the
-	// solve's by doubling and down by halving.
+	// solve's by doubling, and down from there by a step, then twice as many each time, and then by
+	// halving once they are too few: the solve is seldom far off, and each try plots a course.
 	if (planner.drive.profile)
 	{
 		// Each count's course placed by where the solve's course passes the bodies, so whether it
@@ -624,16 +759,22 @@ std::optional<Solved> Solve(
 			under = steps;
 			steps *= 2;
 		}
+		std::uint64_t down = 1;
 		while (steps - under > 1)
 		{
-			const std::uint64_t middle = under + ((steps - under) / 2);
-			if (std::optional<Course> plotted = plot(middle); plotted && covers(*plotted, middle))
+			const std::uint64_t half = (steps - under) / 2;
+			const std::uint64_t fewer = steps - (down == 0 ? half : std::min(down, half));
+			if (std::optional<Course> plotted = plot(fewer); plotted && covers(*plotted, fewer))
 			{
-				steps = middle;
+				steps = fewer;
 				course = std::move(plotted);
+				down *= 2;
 			}
 			else
-				under = middle;
+			{
+				under = fewer;
+				down = 0;
+			}
 		}
 	}
 	return Solved{*std::move(course), steps};
@@ -730,26 +871,13 @@ Checked Check(const Planner &planner, const Solved &solved, const std::vector<Ke
 	}
 	return checked;
 }
-} // namespace
 
 
-double SettledCruise::Metres() const
-{
-	return length;
-}
-
-
-double SettledCruise::DriveMetres() const
-{
-	const double crossed =
-	    std::min(departureClearance, length / 2.0) + std::min(arrivalClearance, length / 2.0);
-	return std::max(0.0, length - crossed);
-}
-
-
-Settlement SettleCruise(
-    const StarSystem &system, const CruiseDrive &drive, const glm::dvec3 &from, std::string_view frame,
-    const glm::dvec3 &velocity, const CruiseTarget &target, double now, double fixedStep, int rounds)
+// The planner of a cruise setting out at that time, its places the system's; none for a target or a
+// target ship's frame that is no body of it.
+std::optional<Planner> PlannerOf(
+    const StarSystem &system, const CruiseDrive &drive, std::string_view frame,
+    const glm::dvec3 &velocity, const CruiseTarget &target, double now)
 {
 	const bool toBody = !target.body.empty();
 	const int targetIndex = toBody ? system.Find(target.body) : -1;
@@ -759,15 +887,7 @@ Settlement SettleCruise(
 	                                    system, static_cast<std::size_t>(targetIndex))))
 	           : (target.frame.empty() ? -1 : system.Find(target.frame));
 	if ((toBody && targetIndex < 0) || (!toBody && !target.frame.empty() && targetFrame < 0))
-		return {std::nullopt, Reason::NoSuchBody};
-	std::vector<Kept> keeps;
-	for (const Keepout &keepout : drive.keepouts)
-	{
-		const int body = system.Find(keepout.body);
-		if (body < 0)
-			return {std::nullopt, Reason::NoSuchBody};
-		keeps.push_back({static_cast<std::size_t>(body), keepout.radius});
-	}
+		return std::nullopt;
 
 	// The carrier: the nearest body both the frame left and the target (a ship's frame) orbit.
 	const int frameIndex = frame.empty() ? -1 : system.Find(frame);
@@ -798,19 +918,72 @@ Settlement SettleCruise(
 		planner.velocity = target.velocity;
 	}
 	planner.leaving = planner.VelocityRelative(frameIndex, now) + velocity;
+	return planner;
+}
+} // namespace
+
+
+std::optional<CruiseEstimate> EstimateCruise(
+    const StarSystem &system, const CruiseDrive &drive, const glm::dvec3 &from, std::string_view frame,
+    std::string_view target, double now)
+{
+	std::optional<Planner> planner =
+	    drive.profile
+	        ? PlannerOf(
+	              system, drive, frame, glm::dvec3{0.0},
+	              CruiseTarget{std::string{target}, glm::dvec3{0.0}, {}, glm::dvec3{0.0}}, now)
+	        : std::nullopt;
+	if (!planner)
+		return std::nullopt;
+	const glm::dvec3 start = from - planner->CarrierAt(now);
+
+
+	// The two ends' chains alone in the way, and no keepout checked.
+	planner->chainsAlone = true;
+	constexpr double kEstimateStep = 1.0;
+	const std::optional<Solved> solved = Solve(
+	    *planner, start, kEstimateStep,
+	    CruiseSeconds(planner->drive, glm::distance(start, planner->TargetAt(now))));
+	if (!solved)
+		return std::nullopt;
+	const double seconds = static_cast<double>(solved->steps) * kEstimateStep;
+	return CruiseEstimate{
+	    seconds, planner->MotionOver(solved->course.points, now + seconds)
+	                 .Pushes(solved->course.points, seconds)};
+}
+
+
+Settlement SettleCruise(
+    const StarSystem &system, const CruiseDrive &drive, const glm::dvec3 &from, std::string_view frame,
+    const glm::dvec3 &velocity, const CruiseTarget &target, double now, double fixedStep, int rounds)
+{
+	std::optional<Planner> planned = PlannerOf(system, drive, frame, velocity, target, now);
+	if (!planned)
+		return {std::nullopt, Reason::NoSuchBody};
+	Planner &planner = *planned;
+	std::vector<Kept> keeps;
+	for (const Keepout &keepout : drive.keepouts)
+	{
+		const int body = system.Find(keepout.body);
+		if (body < 0)
+			return {std::nullopt, Reason::NoSuchBody};
+		keeps.push_back({static_cast<std::size_t>(body), keepout.radius});
+	}
 	const glm::dvec3 start = from - planner.CarrierAt(now);
-	const double distance =
-	    toBody ? glm::distance(from, planner.Where(static_cast<std::size_t>(targetIndex), now))
-	           : glm::distance(from, target.place);
+	const double distance = glm::distance(
+	    from, planner.target < 0 ? target.place
+	                             : planner.Where(static_cast<std::size_t>(planner.target), now));
 	const auto name = [&](int body)
 	{ return body < 0 ? std::string{} : system.bodies[static_cast<std::size_t>(body)].name; };
 	const auto settled = [&](Solved solved)
 	{
-		const double arrives = now + (static_cast<double>(solved.steps) * fixedStep);
+		const double whole = static_cast<double>(solved.steps) * fixedStep;
+		std::vector<CruisePush> pushes =
+		    planner.MotionOver(solved.course.points, now + whole).Pushes(solved.course.points, whole);
 		return Settlement{SettledCruise{
 		    std::move(solved.course.points), solved.steps, name(planner.carrier),
 		    planner.drive.departureClearance, planner.drive.arrivalClearance, solved.course.length,
-		    planner.leaving, planner.Arriving(arrives)}};
+		    planner.leaving, planner.Arriving(now + whole), std::move(pushes)}};
 	};
 
 	const bool checks = Crosses(drive) || (drive.profile && !keeps.empty());
@@ -872,13 +1045,6 @@ bool Crosses(const CruiseDrive &drive)
 {
 	return drive.profile && drive.crossingAcceleration > 0.0f &&
 	       (drive.departureClearance > 0.0 || drive.arrivalClearance > 0.0);
-}
-
-
-double DriveMetres(const CruiseDrive &drive, double metres)
-{
-	const std::optional<Crossing> crossing = CrossingOf(drive, metres);
-	return crossing ? metres - (crossing->departure + crossing->arrival) : std::max(metres, 0.0);
 }
 
 
@@ -1157,7 +1323,7 @@ void CruiseTravel::Launch(
 	world.Events().Emit(
 	    CruiseStarted{
 	        ship, cruising.target, static_cast<double>(settled.steps) * world.FixedStep(),
-	        settled.Metres(), cruising.arrivalStep});
+	        settled.length, cruising.arrivalStep});
 	registry.emplace_or_replace<Cruising>(ship, std::move(cruising));
 }
 

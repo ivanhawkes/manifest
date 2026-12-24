@@ -73,10 +73,6 @@ constexpr double kMillimetresPerMetre = 1000.0;
 constexpr std::int64_t kKilogramsPerTonne = 1000;
 constexpr std::int64_t kSquareMillimetresPerSquareMetre = 1'000'000;
 
-// The fuel a cruise's start must leave aboard past what its settled course burns beyond the
-// admission's, a gram, as a policy's estimate keeps.
-constexpr double kFuelMarginKilograms = 0.001;
-
 // A share of full as the wire has it, in this many steps either way.
 constexpr int kFullSteps = std::numeric_limits<std::int8_t>::max();
 
@@ -197,15 +193,11 @@ const Space::StarSystem *SystemOf(
 
 
 // The cruise to the body, a station or a gate, settled from where the ship is now, as the cruise's
-// start settles it (Space::SettleCruise), for a drive that keeps from anything; none for one that does
-// not, the result left Succeeded, and none for one refused, the result its reason.
+// start settles it (Space::SettleCruise); none for one refused, the result its reason.
 std::optional<Space::SettledCruise> Settle(
     const SimWorld &world, const Space::StarSystem &system, const Space::CruiseDrive &drive,
     entt::entity ship, std::string_view body, Result &result)
 {
-	result = Result::Succeeded;
-	if (!Space::Crosses(drive) && drive.keepouts.empty())
-		return std::nullopt;
 	const entt::registry &registry = world.Registry();
 	const auto *pFrame = registry.try_get<Physics::LocalFrame>(ship);
 	const auto *pVelocity = registry.try_get<Physics::Velocity>(ship);
@@ -744,13 +736,13 @@ void Burn(entt::registry &registry, entt::entity ship, const World::Fuel &burned
 {
 	if (auto *pFuel = registry.try_get<World::Fuel>(ship))
 	{
-		pFuel->reactionMass -= burned.reactionMass;
-		pFuel->pellets -= burned.pellets;
+		pFuel->reactionMass = std::max(0.0, pFuel->reactionMass - burned.reactionMass);
+		pFuel->pellets = std::max(0.0, pFuel->pellets - burned.pellets);
 	}
 	if (auto *pJob = registry.try_get<World::Job>(ship); pJob && pJob->totes > 0)
 	{
-		pJob->reactionMassKilograms += burned.reactionMass;
-		pJob->pelletKilograms += burned.pellets;
+		pJob->reactionMassKilograms = std::max(0.0, pJob->reactionMassKilograms + burned.reactionMass);
+		pJob->pelletKilograms = std::max(0.0, pJob->pelletKilograms + burned.pellets);
 	}
 }
 
@@ -1056,66 +1048,62 @@ Result BurnOf(
 	const Content::DriveDefinition *pClass =
 	    Content::DriveOf(content, registry.get<const World::Ship>(reckoned.ship).hullId);
 	JETTISON_VERIFY(pClass != nullptr);
+	if (!reckoned.pSystem)
+		return Result::NoCourse;
 
-	// The journey's drive: the burn, and the crossings and spheres of its two ends. A drive that
-	// crosses is settled as flown from here, its fuel its course's own metres; any other burns
-	// over the straight line to the station.
+	// The journey's drive: the burn, and the crossings and spheres of its two ends. Its first cruise is
+	// settled as flown from here, and its fuel is what that thrusts.
 	Space::CruiseDrive &drive = burning.drive;
 	drive = own;
 	drive.profile = Profile(mode, travel.thrustBps, travel.accelerationMilliG);
-	double driven = Space::DriveMetres(own, reckoned.metres);
-	std::optional<Space::SettledCruise> settled;
-	if (reckoned.pSystem && pFrame)
+	Exclusion exclusion = ExclusionOf(
+	    registry, content, *reckoned.pSystem, *pClass,
+	    pFrame ? std::string_view{pFrame->body} : std::string_view{}, reckoned.target);
+	if (reckoned.overridden)
 	{
-		Exclusion exclusion =
-		    ExclusionOf(registry, content, *reckoned.pSystem, *pClass, pFrame->body, reckoned.target);
-		if (reckoned.overridden)
-		{
-			// Lit within its radius: no crossing, only the station's reach flown out of first; and
-			// still kept from the populated bodies it is fined nothing for.
-			exclusion.departureClearance = 0.0;
-			exclusion.arrivalClearance = 0.0;
-			std::erase_if(
-			    exclusion.keepouts,
-			    [&](const Space::Keepout &keepout)
-			    {
-				    const Space::Body *pBody =
-				        Space::FindBody(*reckoned.pSystem, registry, keepout.body);
-				    return !pBody || pBody->kind == Space::BodyKind::Station ||
-				           std::ranges::any_of(
-				               reckoned.overridden->spheres, [&](const Sphere &sphere)
-				               { return sphere.pBody->name == keepout.body; });
-			    });
-		}
-		drive.departureClearance = exclusion.departureClearance;
-		drive.arrivalClearance = exclusion.arrivalClearance;
-		drive.keepouts = std::move(exclusion.keepouts);
-		driven = Space::DriveMetres(drive, reckoned.metres);
-		Result result = Result::Succeeded;
-		settled = Settle(world, *reckoned.pSystem, drive, reckoned.ship, reckoned.target, result);
-		if (settled)
-			driven = settled->DriveMetres();
-		else if (result != Result::Succeeded)
-			return result;
+		// Lit within its radius: no crossing, only the station's reach flown out of first; and still
+		// kept from the populated bodies it is fined nothing for.
+		exclusion.departureClearance = 0.0;
+		exclusion.arrivalClearance = 0.0;
+		std::erase_if(
+		    exclusion.keepouts,
+		    [&](const Space::Keepout &keepout)
+		    {
+			    const Space::Body *pBody = Space::FindBody(*reckoned.pSystem, registry, keepout.body);
+			    return !pBody || pBody->kind == Space::BodyKind::Station ||
+			           std::ranges::any_of(
+			               reckoned.overridden->spheres,
+			               [&](const Sphere &sphere) { return sphere.pBody->name == keepout.body; });
+		    });
 	}
-	burning.seconds = settled ? static_cast<double>(settled->steps) * world.FixedStep()
-	                          : Space::CruiseSeconds(drive, reckoned.metres);
+	drive.departureClearance = exclusion.departureClearance;
+	drive.arrivalClearance = exclusion.arrivalClearance;
+	drive.keepouts = std::move(exclusion.keepouts);
+	Result refused = Result::Succeeded;
+	const std::optional<Space::SettledCruise> settled =
+	    Settle(world, *reckoned.pSystem, drive, reckoned.ship, reckoned.target, refused);
+	if (!settled)
+		return refused;
+	burning.seconds = static_cast<double>(settled->steps) * world.FixedStep();
 	const double perPellet = Content::KilogramsPerUnit(Content::PelletItem(content, *pClass));
-	burning.burned = Burned(*pClass, *drive.profile, tonnes, driven, perPellet);
+	burning.burned = Burned(*pClass, settled->pushes, tonnes, perPellet);
 	burning.needed = burning.burned;
 	for (std::size_t hop = 1; reckoned.way && hop < reckoned.way->hops.size(); ++hop)
 	{
 		const Hop &later = reckoned.way->hops[hop];
 		Space::CruiseDrive clearing = drive;
-		const Exclusion exclusion =
+		const Exclusion ends =
 		    ExclusionOf(registry, content, *later.pSystem, *pClass, later.from, later.to);
-		clearing.departureClearance = exclusion.departureClearance;
-		clearing.arrivalClearance = exclusion.arrivalClearance;
-		const World::Fuel more = Burned(
-		    *pClass, *drive.profile, tonnes, Space::DriveMetres(clearing, later.metres), perPellet);
+		clearing.departureClearance = ends.departureClearance;
+		clearing.arrivalClearance = ends.arrivalClearance;
+		const std::optional<Space::CruiseEstimate> estimate =
+		    Estimated(registry, later, clearing, world.Clock().Now());
+		if (!estimate)
+			return Result::NoCourse;
+		const World::Fuel more = Burned(*pClass, estimate->pushes, tonnes, perPellet);
 		burning.needed.reactionMass += more.reactionMass * kLaterFuelShare;
 		burning.needed.pellets += more.pellets * kLaterFuelShare;
-		burning.seconds += Space::CruiseSeconds(clearing, later.metres);
+		burning.seconds += estimate->seconds;
 	}
 	return Result::Succeeded;
 }
@@ -1271,45 +1259,35 @@ const std::string &TargetOf(const World::Journey &journey)
 }
 
 
-// For a drive that crosses, the fuel its admission burnt settled against the course its cruise is
-// prepared to fly from where the ship has cleared to (Space::CruiseTravel::Prepare), that course's
-// own metres on the mass admission weighed, in whole units: more burnt from the fuel aboard, its job's
-// share with it, and less returned to the tanks and magazine. False for fuel aboard short of more and a
-// gram.
-bool Resettled(
+// The fuel its admission burnt settled against the course its cruise is prepared to fly from where the
+// ship has cleared to (Space::CruiseTravel::Prepare), what that thrusts on the mass admission weighed,
+// in whole units: more burnt from the fuel aboard, as far as it goes, its job's share with it, and less
+// returned to the tanks and magazine. A ship told it had the fuel is never left short of it by the
+// minutes it took to clear (D-203).
+void Resettle(
     SimWorld &world, const Rules &rules, entt::entity ship, World::Journey &journey,
     const Space::SettledCruise &settled)
 {
 	entt::registry &registry = world.Registry();
 	const Space::CruiseDrive &drive = registry.get<const Space::CruiseDrive>(ship);
-	if (!Space::Crosses(drive) && drive.keepouts.empty())
-		return true;
+	if (!drive.profile)
+		return;
 	const Content::DriveDefinition *pClass =
 	    Content::DriveOf(rules.content, registry.get<World::Ship>(ship).hullId);
 	JETTISON_VERIFY(pClass != nullptr);
 	const World::Fuel &paid = journey.paid;
-	const World::Fuel burned = Burned(
-	    *pClass, *drive.profile,
+	World::Fuel burned = Burned(
+	    *pClass, settled.pushes,
 	    TonnesAboard(registry, rules.identities, rules.content, ship) +
 	        ((paid.reactionMass + paid.pellets) / Core::kKilogramsPerTonne),
-	    settled.DriveMetres(), Content::KilogramsPerUnit(Content::PelletItem(rules.content, *pClass)));
-	const World::Fuel more{burned.reactionMass - paid.reactionMass, burned.pellets - paid.pellets};
-	auto *pFuel = registry.try_get<World::Fuel>(ship);
+	    Content::KilogramsPerUnit(Content::PelletItem(rules.content, *pClass)));
+	const auto *pFuel = registry.try_get<const World::Fuel>(ship);
 	const World::Fuel held = pFuel ? *pFuel : World::Fuel{};
-	if ((more.reactionMass > 0.0 && held.reactionMass < more.reactionMass + kFuelMarginKilograms) ||
-	    (more.pellets > 0.0 && held.pellets < more.pellets + kFuelMarginKilograms))
-		return false;
-	if (pFuel)
-		*pFuel = {
-		    std::max(0.0, held.reactionMass - more.reactionMass),
-		    std::max(0.0, held.pellets - more.pellets)};
-	if (auto *pJob = registry.try_get<World::Job>(ship); pJob && pJob->totes > 0)
-	{
-		pJob->reactionMassKilograms = std::max(0.0, pJob->reactionMassKilograms + more.reactionMass);
-		pJob->pelletKilograms = std::max(0.0, pJob->pelletKilograms + more.pellets);
-	}
+	burned = {
+	    std::min(burned.reactionMass, paid.reactionMass + held.reactionMass),
+	    std::min(burned.pellets, paid.pellets + held.pellets)};
+	Burn(registry, ship, {burned.reactionMass - paid.reactionMass, burned.pellets - paid.pellets});
 	journey.paid = burned;
-	return true;
 }
 
 
@@ -1341,9 +1319,13 @@ bool SetOn(SimWorld &world, const Rules &rules, entt::entity ship, World::Journe
 	pDrive->departureClearance = exclusion.departureClearance;
 	pDrive->arrivalClearance = exclusion.arrivalClearance;
 	pDrive->keepouts = std::move(exclusion.keepouts);
+	Result refused = Result::Succeeded;
+	const std::optional<Space::SettledCruise> settled =
+	    Settle(world, *pSystem, *pDrive, ship, TargetOf(journey), refused);
+	if (!settled)
+		return false;
 	const World::Fuel burned = Burned(
-	    *pClass, *pDrive->profile, TonnesAboard(registry, rules.identities, rules.content, ship),
-	    Space::DriveMetres(*pDrive, way->hops.front().metres),
+	    *pClass, settled->pushes, TonnesAboard(registry, rules.identities, rules.content, ship),
 	    Content::KilogramsPerUnit(Content::PelletItem(rules.content, *pClass)));
 	const auto *pFuel = registry.try_get<World::Fuel>(ship);
 	const World::Fuel held = pFuel ? *pFuel : World::Fuel{};
@@ -1600,8 +1582,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 				    Space::CruiseRefused{ship, cruise.body, std::move(prepared.refusal)});
 				return Fail(journey, Failure::CruiseRefused);
 			}
-			if (!Resettled(world, rules, ship, journey, prepared.departure->settled))
-				return Fail(journey, Failure::CruiseRefused);
+			Resettle(world, rules, ship, journey, prepared.departure->settled);
 			rules.fleet.Cruises().Launch(world, cruise, *std::move(prepared.departure));
 			journey.leg = Leg::Cruising;
 			return;
@@ -2318,18 +2299,14 @@ Jettison::Transit::MotionProfile Profile(
 
 
 World::Fuel Burned(
-    const Content::DriveDefinition &drive, const Jettison::Transit::MotionProfile &profile,
-    double tonnes, double metres, double pelletKilogramsPerUnit)
+    const Content::DriveDefinition &drive, std::span<const Space::CruisePush> pushes, double tonnes,
+    double pelletKilogramsPerUnit)
 {
-	const Jettison::Transit::ThrustSeconds thrust = Jettison::Transit::Thrust(profile, metres);
 	double kms = 0.0;
 	double pelletKms = 0.0;
-	for (const auto &[acceleration, seconds] :
-	     {std::pair{static_cast<double>(profile.boostAcceleration), thrust.boost},
-	      std::pair{static_cast<double>(profile.sustainedAcceleration), thrust.sustained}})
+	for (const auto &[acceleration, seconds] : pushes)
 	{
-		// Speeding up at one end and slowing down at the other.
-		const double change = 2.0 * acceleration * seconds / Core::kMetresPerKilometre;
+		const double change = acceleration * seconds / Core::kMetresPerKilometre;
 		const double g = acceleration / kStandardGravity;
 		double factor = 1.0;
 		for (int power = 0; g > 1.0 && power < drive.curveExponent; ++power)
@@ -2505,7 +2482,7 @@ std::optional<Itinerary> Plan(
 	if (at == content.systems.end() || !pVenue || station == entt::null)
 		return std::nullopt;
 	Itinerary way;
-	Hop hop{&*at, std::string{body}, std::string{venueId}};
+	Hop hop{&*at, std::string{body}, std::string{venueId}, 0.0, from};
 	glm::dvec3 left = from;
 	const bool within = at->name == pVenue->systemId;
 	const std::optional<std::vector<Content::Jump>> jumps =
@@ -2535,6 +2512,7 @@ std::optional<Itinerary> Plan(
 			way.hops.push_back(hop);
 			hop = {&arrived, jump.arrivalGate, std::string{venueId}};
 			left = registry.get<const Sim::Transform>(far).position;
+			hop.left = left;
 			if (jump.system == jump.arrivalSystem)
 			{
 				const std::optional<Space::Exit> exit =
@@ -2552,6 +2530,21 @@ std::optional<Itinerary> Plan(
 	hop.metres = glm::distance(left, registry.get<const Sim::Transform>(station).position);
 	way.hops.push_back(std::move(hop));
 	return way;
+}
+
+
+std::optional<Space::CruiseEstimate> Estimated(
+    const entt::registry &registry, const Hop &hop, const Space::CruiseDrive &drive, double now)
+{
+	if (!hop.pSystem)
+		return std::nullopt;
+	const auto known = [&](const std::string &name) -> std::string_view
+	{
+		const Space::Body *pSite =
+		    hop.pSystem->Find(name) < 0 ? Space::FindBody(*hop.pSystem, registry, name) : nullptr;
+		return pSite ? pSite->parent : name;
+	};
+	return Space::EstimateCruise(*hop.pSystem, drive, hop.left, known(hop.from), known(hop.to), now);
 }
 
 

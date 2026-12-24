@@ -113,15 +113,17 @@ inline constexpr std::string_view kPurchaseSystem = "manifest.purchases";
 // each venue's World::Fees as posted now for the ship's fee class (Content::FeeClass), the
 // destination's docking fee unless the ship is docked there, and the source's too when there is one
 // and the ship must fly there first; the life support of each leg flown, its hull's occupants for the
-// leg's Space::CruiseSeconds at the thrust from where the ship is, or the source, to each station
-// now, at the company's last prices (World::Paid); and the fuel a drive with a profile burns on each
-// leg at the thrust and 1 g (Travel::Burned), for everything aboard and, on the leg into the
+// leg's seconds at the thrust from where the ship is, or the source, to each station, were it to set
+// out now (Travel::Estimated; Space::CruiseSeconds for a drive with no profile), at the company's last
+// prices (World::Paid); and the fuel a drive with a profile burns on each leg so at the thrust and 1 g
+// (Travel::Burned), for everything aboard and, on the leg into the
 // destination, the lot's tonnes too, at the reported ask of the venue the leg leaves where the ship
 // refuels there, the venue sells it and the company may buy it there (Trade::MayBuy), its last price
 // where not; each leg's life support and fuel
 // rounded up. Its seconds are each leg's cruise and fuel.legAllowanceSeconds. It is fuelled while the
-// tanks can fly every leg with a gram to spare, filled at each venue the ship refuels at that sells
-// the fuel. The ship is a World::Ship with a Sim::Transform, the thrust above 0 and at most full.
+// tanks can fly every leg with a hundredth and a gram to spare, filled at each venue the ship refuels
+// at that sells the fuel. The ship is a World::Ship with a Sim::Transform, the thrust above 0 and at
+// most full, and now the world's time (Jettison::Time::SimClock::Now).
 struct Route
 {
 	std::int64_t charges{0};
@@ -131,7 +133,7 @@ struct Route
 
 Route EstimateRoute(
     const entt::registry &registry, const World::Identities &identities,
-    const Content::ContentSet &content, entt::entity ship, std::string_view sourceId,
+    const Content::ContentSet &content, entt::entity ship, double now, std::string_view sourceId,
     std::string_view destinationId, std::uint32_t thrustBps, double lotTonnes);
 
 // The lowest sell limit, raw microcredits per the item's unit, at which every sale of n of the lot's

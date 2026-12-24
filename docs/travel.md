@@ -145,12 +145,20 @@ s is about 0.58: about 58% of the fuel, for a cruise about 15% longer.
 
 ### The fuel a leg burns
 
-`Travel::Burned` prices a leg as it starts. It takes the profile, the tonnes aboard and the
-straight-line distance from the ship to the destination's station now. Jettison's
-`Transit::Thrust` gives each end's seconds at the boost and at the sustained acceleration. Each
-phase changes the ship's speed by its acceleration times its seconds, at both ends. For each tonne
-aboard and each km/s of that change, the phase burns, at the rates of the hull's drive class
-(`Manifest.Drive`, `data/ships/drives.yaml`):
+`Travel::Burned` prices a leg as it is flown. As the journey starts, its cruise is settled from where
+the ship is (`Space::SettleCruise`), and gives what its drive thrusts on the way
+(`Space::SettledCruise::pushes`), in short stretches of an acceleration for some seconds:
+
+- its motion profile's own thrust, from the speed the ship leaves with, its station's along the course, to
+  the speed it arrives with;
+- the drift's ([the velocities at its ends](space.md#cruising)), which carries the rest of those two
+  velocities, all through the cruise, as it coasts too;
+- what turns it round the course's bends, spread evenly over the curve each bend's points stand for.
+
+They are added as one push, whose size is what the drive thrusts. What they ask past the acceleration
+the profile holds there, it thrusts for longer at that acceleration. Each stretch changes the ship's
+speed by its acceleration times its seconds. For each tonne aboard and each km/s of that change, it
+burns, at the rates of the hull's drive class (`Manifest.Drive`, `data/ships/drives.yaml`):
 
 - **reaction mass**, by the rocket equation to first order: 1,000 / `exhaustKms` kilograms, about
   0.033 kg at the torch's 29,979 km/s;
@@ -161,11 +169,18 @@ aboard and each km/s of that change, the phase burns, at the rates of the hull's
   the burn is rounded up to them, at the unit's kilograms from the item's density, pack factor and
   units a cubic metre (`Content::KilogramsPerUnit`; 100 kg a pulse unit).
 
-Only the metres the drive itself thrusts over burn: a drive with a clearance crosses it on its
-thrusters at each end, and those metres burn nothing (`Space::DriveMetres`,
-[cruising](space.md#cruising)). A drive that crosses is priced on the course its cruise settles as
-flown (`Space::SettleCruise`), its length less the two crossings, rather than the straight line;
-any other on the straight line to the destination's station now.
+A drive with a clearance crosses it on its thrusters at each end, and burns nothing there
+([cruising](space.md#cruising)).
+
+**One pricing.** The trip the travel screen quotes, the journey's admission, the settlement as it
+clears and a gate's onward cruise all price the cruise so settled, and a policy's estimate prices the
+same stretches of a cruise it does not settle (`Travel::Estimated`): solved to the second, round the
+bodies its two ends orbit alone and with no keepout checked. So does a journey's quote for its cruises past
+its first gate, with `kLaterFuelShare` (5%) on top. The fuel priced is what the cruise burns, integrated along the
+course from where the ship is each moment, within 1%, and a pulse drive's within 1% and a unit
+([D-203](decision-ledger.md#d-203)). The quote is that close to it between planets, where the minutes
+a ship takes to clear are little of the way. Between two stations of one planet, whose places change by
+then, what is settled as it clears is that close.
 
 **The radius about populated bodies.** As a journey starts, travel works out what its drive keeps
 from at each end (`Travel::ExclusionOf`): the end's body is the planet its station orbits. A drive
@@ -178,10 +193,11 @@ thrust within one, its course goes round it, and it may coast through it
 ([D-203](decision-ledger.md#d-203)). Any other drive keeps its `exclusionRadius` about each of those stations and crosses that radius
 less a station's reach (the hauler's 998 km). The journey saves the fuel it paid
 (`World::Journey::paid`). As it clears, its cruise is prepared once from where it has cleared to
-(`Space::CruiseTravel::Prepare`), and the fuel is settled against that course before the cruise
-starts, on the mass admission weighed, the difference in whole units: more is burnt
-from what is aboard, its job's share with it, and less is returned; a ship whose fuel is short of
-more and a gram fails `CruiseRefused`. Each total is rounded up to the gram. The pellets' curve makes a hard burn a decision, not a
+(`Space::CruiseTravel::Prepare`), and the fuel of every drive with a profile is settled against that
+course before the cruise starts, on the mass admission weighed, the difference in whole units: more is
+burnt from what is aboard, its job's share with it, and less is returned. A ship told it had the fuel is
+never refused for the minutes it took to clear: where its tanks are short of more, it flies on what is
+in them ([D-203](decision-ledger.md#d-203)). Each total is rounded up to the gram. The pellets' curve makes a hard burn a decision, not a
 default: at 2 g the pellets cost four times as much for each km/s
 ([D-108](decision-ledger.md#d-108)).
 
@@ -199,7 +215,7 @@ The fuel's mass counts at the start, not as it burns down. That first-order appr
 about 10% at the torch's largest speed changes.
 
 The `travel` suite pins the arithmetic on the starter: 27 t with two totes of copper, 396 million
-km at 1 g with no boost, burns about 3,549 kg of reaction mass and 1.76 kg of pellets. The starter's
+km from rest to rest at 1 g with no boost, burns about 3,549 kg of reaction mass and 1.76 kg of pellets. The starter's
 tanks hold 4 t, so with its hold full of copper (about 177 t) it cannot fly that leg at full
 thrust, and its policy picks a share its tanks reach.
 
@@ -609,9 +625,14 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
 
 - The console has no override or licence commands, and no venue sells a tow out of a radius
   ([ships plan](ships-plan.md#the-exclusion-radius)).
-- A torch's leg is priced on the straight line to the destination's station as it starts, not on
-  the cruise's course round bodies to where the station will be; a policy's estimate prices every
-  drive so (a `shortcut:` in `Policy.cpp`).
+- A policy's estimate prices a leg round the bodies its ends orbit, not every body and sphere in the way
+  (a `shortcut:` in `Policy.cpp`), and holds its tanks to 1% more. Between two low
+  stations of one planet, where a second's difference can change the course found, it has been seen 3% off
+  at a quarter of full thrust, a third at 4% and more below; travel then refuses a journey its tanks cannot
+  fly, and the job tries again.
+- The minutes a pilot at the helm waits before the ship clears are not held against its fuel: a cruise
+  that settles past what is in the tanks is flown on what is there.
+- Each venue a viewer's travel screen lists settles a cruise each second it is open.
 - A course is kept from the sphere above another populated body, not from those about the stations
   orbiting it, which reach some 6,000 km further out at Phestos's highports.
 - A journey to another planet takes the route content works out once (`Content::RouteTo`), by stargates and

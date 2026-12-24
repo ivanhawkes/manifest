@@ -331,8 +331,9 @@ drift (`Transit::Drift`) that is none at either end. A drive that crosses (below
 rest on its thrusters relative to the course, so its drift carries each velocity whole; any other
 drifts the whole of each where its profile cannot meet the speeds (`Transit::CheckEnds`). A drive with
 no profile eases out and in, at rest relative to its carrier at each end. The drift's acceleration, at
-most six times the larger velocity over the cruise's time, is not in the drive's thrust, and a
-journey's fuel is still priced from rest to rest ([travel](travel.md)).
+most six times the larger velocity over the cruise's time, is added to the profile's thrust, with what
+turns the ship round the course's bends, in what a journey's fuel is priced from
+(`SettledCruise::pushes`, [travel](travel.md#the-fuel-a-leg-burns)).
 
 **To a ship.** A cruise to a ship is plotted to where the ship would be if it held its velocity in its
 frame, `CruiseTravel::kShipStandoff` (1 km) off it. Each step its course's end is aimed again at where
@@ -366,7 +367,7 @@ at the start and the end of its course it may not thrust over, which [travel](tr
 each journey from the hull's drive class ([ships plan](ships-plan.md#the-radius-about-populated-bodies)).
 The ship crosses each on its thrusters, from rest to rest at `CruiseTravel::kCrossingAcceleration`
 (15 m/s², every ship's reverse thrust), each at most half the course, and the drive's profile covers
-what lies between (`CruiseSeconds`, `DriveMetres`). The crossings are part of the cruise, out of
+what lies between (`CruiseSeconds`). The crossings are part of the cruise, out of
 physics, so the fast-forward passes over them: steering would hold a ship to its thrusters' 150 m/s,
 nearly two hours for 1,000 km, every step of it run. A clearance of 0, the torch's, crosses nothing.
 The drift keeps a crossing ship moving with the station it left, and with the one it reaches, as a
@@ -533,9 +534,9 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
   check: [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md).
 - An arrival keeps clear of bounding spheres, not shapes
   ([Jettison's transit limits](../../jettison/docs/transit.md#limits-and-open-work)).
-- A cruise's drift and its ends' speeds are not priced: a journey's fuel is its profile's from rest
-  to rest, more than it burns leaving or arriving moving along its course, and the drift's
-  acceleration is no thrust at all ([L56](kanban/01-to-do/ships-and-drives/p6-ft-l56-fuel-priced-as-it-is-flown.md)). A ship broken off past physics' speed limit is held to it.
+- The drift's thrust and a bend's are priced, but not checked against the drive's keepouts, and may ask
+  more than the profile holds ([travel](travel.md#the-fuel-a-leg-burns)). A ship broken off past physics'
+  speed limit is held to it.
 - The presentation (a jump's transition, a galaxy panel, a flight panel) is the graphical client's
   ([L15](kanban/03-done/graphical-client/p3-ft-l15b-the-owners-screens.md), [kanban](kanban/README.md#the-graphical-client)).
 

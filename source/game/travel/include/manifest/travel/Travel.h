@@ -63,14 +63,15 @@ inline constexpr double kStandardGravity = 9.80665;
 // (InsufficientFunds), or a venue whose account cannot hold what it is paid (InvalidQuantity). A ship
 // whose drive has a profile flies the burn (Profile), refused InvalidQuantity for a thrust not above 0
 // or past kFullThrustBps or an acceleration outside its bounds, and InsufficientFuel for a leg its
-// World::Fuel cannot fly after refuelling (Fleet::Refuel, from a venue; Burned, at the distance to the
-// venue's station now and everything aboard, or for a drive that crosses its ends (ExclusionOf), the
-// drive's metres of the course settled as flown, Space::SettleCruise), and InsideRadius or NoCourse for
-// such a course refused;
-// one with none, the power law, burns nothing. As it starts it pays the fee to the venue's account and
-// the arrears to the account of the venue it leaves (D-097), and takes the leg's fuel from the tanks,
-// adding it to the ship's World::Job while the job's lot is aboard, for the job to charge to the lot.
-// A ship booked at the venue (Book) pays no fee then: its booking takes its docking fee as it docks.
+// World::Fuel cannot fly after refuelling (Fleet::Refuel, from a venue; Burned, for the course settled
+// as flown from where it is now, Space::SettleCruise, with everything aboard), and InsideRadius or
+// NoCourse for such a course refused; one with none, the power law, burns nothing. As it sets out on
+// its cruise the fuel is settled against the course it flies, the difference burnt or returned; where
+// the tanks are short of it, it flies on what is in them (D-203). As it starts it pays the fee to the
+// venue's account and the arrears to the account of the venue it leaves (D-097), and takes the leg's
+// fuel from the tanks, adding it to the ship's World::Job while the job's lot is aboard, for the job to
+// charge to the lot. A ship booked at the venue (Book) pays no fee then: its booking takes its docking
+// fee as it docks.
 //
 // At a private venue (L04) the docks ask the game's admission (Jettison's Dock::Control): a ship whose
 // company the venue's terms deny is refused, its journey failing Denied, unless its booking there is
@@ -308,16 +309,16 @@ Jettison::Transit::MotionProfile Profile(
     const Jettison::Transit::MotionProfile &mode, std::uint32_t thrustBps,
     std::uint32_t accelerationMilliG);
 
-// The fuel, in kilograms, a cruise of that many metres on the profile burns for that many tonnes
-// aboard (D-108): each phase's speed change, its acceleration times its seconds at each end
-// (Jettison::Transit::Thrust), burns reaction mass by the rocket equation to first order and pellets by
-// the drive's rate times the acceleration's factor, 1 up to 1 g and its g to the curve's power above;
+// The fuel, in kilograms, a cruise's thrust burns for that many tonnes aboard (D-108): the speed change
+// of each stretch of it (Space::SettledCruise, Space::CruiseEstimate), its acceleration times its
+// seconds, burns reaction mass by the rocket equation to first order and pellets by the drive's rate
+// times the acceleration's factor, 1 up to 1 g and its g to the curve's power above;
 // each rounded up to the gram, and the pellets, where their item is traded by the unit, up to whole
 // units of that many kilograms (Content::KilogramsPerUnit). A drive with no exhaust speed burns no
 // reaction mass.
 World::Fuel Burned(
-    const Content::DriveDefinition &drive, const Jettison::Transit::MotionProfile &profile,
-    double tonnes, double metres, double pelletKilogramsPerUnit = 1.0);
+    const Content::DriveDefinition &drive, std::span<const Space::CruisePush> pushes, double tonnes,
+    double pelletKilogramsPerUnit = 1.0);
 
 // What a drive keeps from on a journey between two bodies of the system, a ship's frame and the
 // destination's station (D-108; docs/ships-plan.md, "The radius about populated bodies"). An end's body
@@ -354,14 +355,21 @@ double TonnesAboard(
 inline constexpr double kLaterFuelShare = 1.05;
 
 // One cruise of a journey: its system, the body it leaves from and the one it goes to, a gate or the
-// destination's station, and the straight line between them now, in metres.
+// destination's station, the straight line between them now, in metres, and where it leaves from now.
 struct Hop
 {
 	const Space::StarSystem *pSystem{nullptr};
 	std::string from;
 	std::string to;
 	double metres{0.0};
+	glm::dvec3 left{0.0};
 };
+
+// The cruise estimated on the drive's profile and clearances were it to set out at that time
+// (Space::EstimateCruise), a gate site added to the system in the registry taken to be at its planet;
+// none for a drive with no profile or a hop to nowhere.
+std::optional<Space::CruiseEstimate> Estimated(
+    const entt::registry &registry, const Hop &hop, const Space::CruiseDrive &drive, double now);
 
 // A journey's cruises, and the lanes between them: none within a system.
 struct Itinerary

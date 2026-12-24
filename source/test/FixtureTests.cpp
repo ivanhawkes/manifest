@@ -4,6 +4,7 @@
 // unloaded, sold and the ship upgraded, with the economy, life support and observations running
 // throughout. Nothing after the bootstrap writes the world but a command.
 
+#include "FlownThrust.h"
 #include "TestHelpers.h"
 
 #include <algorithm>
@@ -891,7 +892,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0x868b991b963b4f1aULL);
+	CHECK(hosted.world.StateHash() == 0x2ac83e8f4566085aULL);
 
 	// Loaded mid-job, it went on to the same world, but for how near the last ship to land at a pad now
 	// free came to it: a load drifts a ship near a station by a hair (docs/persistence.md).
@@ -1215,24 +1216,15 @@ TEST_CASE(
 	CHECK(glm::length(cruising.departureVelocity) == doctest::Approx(5763.4).epsilon(0.02));
 	CHECK(glm::length(cruising.arrivalVelocity) == doctest::Approx(5763.4).epsilon(0.02));
 
-	// The drive's metres alone burn, the course its cruise settled less its two crossings, which burn
-	// nothing; settled as it set out, what its tanks gave is what the journey paid.
-	const World::Journey &journey = registry.get<const World::Journey>(ship);
+	// Settled as it set out, what its tanks gave is what the journey paid.
+	const World::Journey journey = registry.get<const World::Journey>(ship);
 	CHECK(
 	    before.reactionMass - hosted.Ship1().fuel.reactionMass ==
 	    doctest::Approx(journey.paid.reactionMass));
-	CHECK(
-	    journey.paid.reactionMass ==
-	    doctest::Approx(
-	        Travel::Burned(
-	            hauler, *cruising.profile,
-	            Travel::TonnesAboard(
-	                registry, hosted.services.identities, hosted.services.fleet.Content(), ship) +
-	                (journey.paid.reactionMass + journey.paid.pellets) / 1000.0,
-	            Jettison::Transit::Length(cruising.course) - cruising.departureClearance -
-	                cruising.arrivalClearance)
-	            .reactionMass)
-	        .epsilon(0.001));
+	const double tonnes =
+	    Travel::TonnesAboard(
+	        registry, hosted.services.identities, hosted.services.fleet.Content(), ship) +
+	    ((journey.paid.reactionMass + journey.paid.pellets) / 1000.0);
 	const double seconds =
 	    static_cast<double>(cruising.arrivalStep - cruising.departureStep) * hosted.world.FixedStep();
 	const double crossing = 2.0 * std::sqrt(998'000.0 / 15.0);
@@ -1242,6 +1234,26 @@ TEST_CASE(
 	                                   << " h, two crossings of " << crossing << " s each, "
 	                                   << burned.reactionMass << " kg of reaction mass and "
 	                                   << burned.pellets << " kg of deuterium");
+
+	// What the drive thrusts between its crossings, as the ship is flown about Phestos, is what burns;
+	// the crossings burn nothing.
+	const Manifest::Space::StarSystem &system = hosted.services.fleet.Content().systems.front();
+	REQUIRE(cruising.carrier == "PlanetPhestos");
+	const World::Fuel flown = Travel::Burned(
+	    hauler,
+	    Manifest::Test::FlownThrust(
+	        cruising, hosted.world.FixedStep(),
+	        [&](std::uint64_t step)
+	        {
+		        ForwardTo(hosted, step);
+		        return registry.get<const Jettison::Sim::Transform>(ship).position -
+		               Manifest::Space::EvaluateBody(
+		                   system, static_cast<std::size_t>(system.Find("PlanetPhestos")),
+		                   hosted.world.Clock().Now());
+	        }),
+	    tonnes);
+	CHECK(journey.paid.reactionMass == doctest::Approx(flown.reactionMass).epsilon(0.01));
+	CHECK(journey.paid.pellets == doctest::Approx(flown.pellets).epsilon(0.01));
 
 	ForwardTo(hosted, cruising.arrivalStep - 1);
 	hosted.RunJourney();
@@ -1563,12 +1575,13 @@ TEST_CASE("A standing policy flies the pulse carrier between the yards, passing 
 	        kAda, Travel::kTravel, Travel::kVersion,
 	        Travel::Travel{shipId, std::string{kPhestos}, 1000, 500}) == Result::NoPadFits);
 
-	// Its policy takes the rice to Briseis's yards, at a thrust its magazine reaches.
+	// Its policy takes the rice to Briseis's yards, held to a thrust its magazine reaches with some to
+	// spare: at the most it reaches, some 397 basis points, an override's longer burn is past it.
 	const double before = hosted.Ship1().fuel.pellets;
 	REQUIRE(
 	    hosted.Run(
 	        kAda, Manifest::Policy::kSet, Manifest::Policy::kVersion,
-	        Manifest::Policy::Set{shipId, true, 0, 0}) == Result::Succeeded);
+	        Manifest::Policy::Set{shipId, true, 0, 0, 350}) == Result::Succeeded);
 	const World::Job &job = registry.get<const World::Job>(ship);
 	CHECK(job.itemId == "ItemRice");
 	CHECK(job.sourceId == "VenueVingolf");
@@ -1639,7 +1652,8 @@ TEST_CASE(
 	const auto estimated = [&]
 	{
 		return Manifest::Policy::EstimateRoute(
-		           registry, hosted.services.identities, content, ship, {}, "VenueHeidabaer", 20, 0.0)
+		           registry, hosted.services.identities, content, ship, hosted.world.Clock().Now(), {},
+		           "VenueHeidabaer", 20, 0.0)
 		    .fuelled;
 	};
 

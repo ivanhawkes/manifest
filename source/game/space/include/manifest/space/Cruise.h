@@ -81,10 +81,6 @@ struct CruiseDrive
 // None for no distance.
 double CruiseSeconds(const CruiseDrive &drive, double metres);
 
-// The metres of a cruise of that many the drive itself thrusts over: all but its clearance at each end,
-// at most half the cruise each.
-double DriveMetres(const CruiseDrive &drive, double metres);
-
 // Whether the drive crosses either end on its thrusters, so that its cruise is settled as flown: a
 // profile, a crossing acceleration and a clearance at either end.
 bool Crosses(const CruiseDrive &drive);
@@ -419,9 +415,20 @@ class CruiseTravel
 	Space::StarSystems m_systems;
 };
 
+// A stretch of a cruise its drive thrusts through: the acceleration, in m/s², and its seconds.
+struct CruisePush
+{
+	double acceleration{0.0};
+	double seconds{0.0};
+};
+
 // A cruise's course as it is settled (SettleCruise): from where the ship sets out to where it
 // arrives, metres from the carrier in the system's axes, with its whole steps, its carrier, its
-// clearances as the check left them and the velocities it leaves and arrives with (Cruising).
+// clearances as the check left them and the velocities it leaves and arrives with (Cruising); and on a
+// profile what its drive thrusts to fly it so, for a game to price: the profile's own acceleration,
+// with what turns it round the course's bends and the drift's (Jettison::Transit::Drift), which it
+// thrusts alone as it coasts, none harder than the profile thrusts there but for longer. What a ship
+// crosses on its thrusters is not in it.
 struct SettledCruise
 {
 	std::vector<glm::dvec3> course;
@@ -432,11 +439,14 @@ struct SettledCruise
 	double length{0.0};
 	glm::dvec3 departureVelocity{0.0};
 	glm::dvec3 arrivalVelocity{0.0};
+	std::vector<CruisePush> pushes{};
+};
 
-	// The course's metres, and those of them the drive thrusts over: all but its crossings.
-	double Metres() const;
-
-	double DriveMetres() const;
+// A cruise as it is estimated (EstimateCruise): its seconds, and what its drive thrusts.
+struct CruiseEstimate
+{
+	double seconds{0.0};
+	std::vector<CruisePush> pushes;
 };
 
 // A cruise settled, or the reason it is refused: NoSuchBody for a target, a target ship's frame or a
@@ -486,4 +496,12 @@ Settlement SettleCruise(
     const StarSystem &system, const CruiseDrive &drive, const glm::dvec3 &from, std::string_view frame,
     const glm::dvec3 &velocity, const CruiseTarget &target, double now, double fixedStep,
     int rounds = CruiseTravel::kClearanceRounds);
+
+// What SettleCruise would settle of a cruise to a body on a drive with a profile, from that place in
+// the frame of that body and at rest in it, at a fraction of what settling costs: to the second, round
+// the bodies its ends orbit alone and with no keepout checked, its crossings the drive's clearances.
+// None for a drive with no profile or a target that is no body of the system.
+std::optional<CruiseEstimate> EstimateCruise(
+    const StarSystem &system, const CruiseDrive &drive, const glm::dvec3 &from, std::string_view frame,
+    std::string_view target, double now);
 } // namespace Manifest::Space

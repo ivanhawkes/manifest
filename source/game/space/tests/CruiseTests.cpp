@@ -919,22 +919,11 @@ TEST_CASE("Cruise: a drive's clearance is crossed on thrusters at each end, from
 	    Manifest::Space::CruiseSeconds(drive, 3.93e8) ==
 	    doctest::Approx(
 	        (2.0 * Transit::Seconds(thrusters, 1.0e6)) + Transit::Seconds(kHard, 3.93e8 - 2.0e6)));
-	CHECK(Manifest::Space::DriveMetres(drive, 3.93e8) == doctest::Approx(3.91e8));
 
 	// A cruise shorter than both crossings is thrusters all the way.
 	CHECK(
 	    Manifest::Space::CruiseSeconds(drive, 1.0e6) ==
 	    doctest::Approx(2.0 * Transit::Seconds(thrusters, 5.0e5)));
-	CHECK(Manifest::Space::DriveMetres(drive, 1.0e6) == 0.0);
-
-	// The power law crosses nothing.
-	CHECK(
-	    Manifest::Space::DriveMetres(
-	        {.profile = {},
-	         .departureClearance = 1.0e6,
-	         .arrivalClearance = 1.0e6,
-	         .crossingAcceleration = 15.0f},
-	        5.0e6) == 5.0e6);
 	CHECK_NOTHROW(Manifest::Space::CheckCruiseDrive("crossing", drive));
 	for (const Manifest::Space::CruiseDrive &bad :
 	     {Manifest::Space::CruiseDrive{.profile = kHard, .departureClearance = -1.0},
@@ -1891,6 +1880,67 @@ TEST_CASE(
 }
 
 
+TEST_CASE("Cruise: an estimate thrusts and takes what the cruise settled does, within a hundredth")
+{
+	// Two stations low about Phestos, a fifth of their orbit apart, beside Alba's own.
+	Manifest::Space::StarSystem system = Alba();
+	system.bodies.push_back(
+	    AiTests::MakeBody("Low", Manifest::Space::BodyKind::Station, "Phestos", 763.0, 0.0, {1.2e7}));
+	system.bodies.push_back(
+	    AiTests::MakeBody(
+	        "Near", Manifest::Space::BodyKind::Station, "Phestos", 763.0, 0.0,
+	        {1.2e7, 0.0, 0.0, 0.0, 0.0, 1.25663706}));
+	Manifest::Space::Resolve(system);
+	const auto changed = [](const std::vector<Manifest::Space::CruisePush> &pushes)
+	{
+		double change = 0.0;
+		for (const Manifest::Space::CruisePush &push : pushes)
+			change += push.acceleration * push.seconds;
+		return change;
+	};
+	const Manifest::Space::CruiseDrive torch{
+	    .profile = Transit::MotionProfile{19.6133f, 14400.0f, 9.80665f}};
+	Manifest::Space::CruiseDrive coasting = torch;
+	coasting.profile->thrustShare = 0.25f;
+	struct Way
+	{
+		Manifest::Space::CruiseDrive drive;
+		std::string from;
+		std::string to;
+	};
+	for (const Way &way :
+	     {Way{torch, "Kaupangr", "Breidablik"}, Way{coasting, "Kaupangr", "Breidablik"},
+	      Way{torch, "Low", "Near"}, Way{coasting, "Near", "Low"},
+	      Way{PulseDrive(0.1f), "Kaupangr", "Breidablik"}})
+		for (int day = 0; day < 800; day += 97)
+		{
+			CAPTURE(way.from);
+			CAPTURE(way.to);
+			CAPTURE(day);
+			const double now = day * 86400.0;
+			const glm::dvec3 from = Manifest::Space::EvaluateBody(
+			                            system, static_cast<std::size_t>(system.Find(way.from)), now) +
+			                        glm::dvec3{0.0, 0.0, 3000.0};
+			const Manifest::Space::Settlement settled = Manifest::Space::SettleCruise(
+			    system, way.drive, from, way.from, glm::dvec3{0.0}, ToBody(way.to), now, kStep);
+			const std::optional<Manifest::Space::CruiseEstimate> estimate =
+			    Manifest::Space::EstimateCruise(system, way.drive, from, way.from, way.to, now);
+			REQUIRE(settled.cruise);
+			REQUIRE(estimate);
+			CHECK(
+			    changed(settled.cruise->pushes) ==
+			    doctest::Approx(changed(estimate->pushes)).epsilon(0.01));
+			CHECK(
+			    static_cast<double>(settled.cruise->steps) * kStep ==
+			    doctest::Approx(estimate->seconds).epsilon(0.01));
+		}
+
+	// No estimate for a drive with no profile, nor to no body of the system.
+	CHECK_FALSE(Manifest::Space::EstimateCruise(system, {}, {}, "Kaupangr", "Breidablik", 0.0));
+	CHECK_FALSE(Manifest::Space::EstimateCruise(system, torch, {}, "Kaupangr", "Nowhere", 0.0));
+}
+
+
 TEST_CASE("Cruise: a pulse cruise saved mid-crossing and mid-coast flies on as the unsaved does")
 {
 	AlbaFixture unsaved;
@@ -1950,11 +2000,11 @@ TEST_CASE("Cruise: a drive still thrusting within a sphere once its rounds are s
 	CHECK(refused.refusal == Manifest::Space::Reason::InsideRadius);
 
 	// With its rounds, each crossing lengthened past the sphere, to half the course: thrusters all the
-	// way, the drive's metres none.
+	// way, the drive thrusting nowhere.
 	const Manifest::Space::Settlement settled = Manifest::Space::SettleCruise(
 	    system, drive, from, "Kaupangr", glm::dvec3{0.0}, ToBody("Breidablik"), 0.0, kStep);
 	REQUIRE(settled.cruise);
-	CHECK(settled.cruise->DriveMetres() == 0.0);
+	CHECK(settled.cruise->pushes.empty());
 
 	// A sphere about no body of the system.
 	drive.keepouts.push_back({"Nowhere", 1.0});

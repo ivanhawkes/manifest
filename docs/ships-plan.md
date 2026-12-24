@@ -325,17 +325,16 @@ the drive's `bodyExclusionRadius` above its surface; a station's, `exclusionRadi
   re-plotted round it; L37 retired that with the blend, since the course is plotted round each body
   where the ship passes it as flown ([space: cruising](space.md#cruising)).
 - **Where it is settled.** `travel` runs the check as it admits the journey, docked, from the
-  station's place at that step, to refuse early and to burn fuel for the settled course's driven
-  metres (its length less the two crossings) rather than the straight line's. The course flown is
+  station's place at that step, to refuse early and to burn fuel for what the drive thrusts of the
+  settled course ([travel](travel.md#the-fuel-a-leg-burns)). The course flown is
   solved later, after undocking and clearing: `Space::CruiseTravel::Start` runs the same check
   from the ship's own place and step, and flies and saves the course it settles, so a load
   continues it without checking again. The minutes spent clearing move the bodies little, but the
   course may still differ. `World::Journey` saves `paid`, the reaction mass and pellets admission
   burnt, so a save while undocking or clearing keeps the baseline. Start works out the burn for its
   settled course on the mass admission used (the mass aboard now plus `paid`) and settles the
-  difference both ways in whole units: more is burnt from the fuel aboard, and where that is short
-  of it plus the fuel margin the cruise is refused (`Failure::CruiseRefused`, as today when a
-  cruise cannot start); less is returned to the tanks and magazine. A job's fuel kilograms move with
+  difference both ways in whole units: more is burnt from the fuel aboard, as far as it goes
+  ([D-203](decision-ledger.md#d-203)); less is returned to the tanks and magazine. A job's fuel kilograms move with
   it.
 - **Two clearances.** `Space::CruiseDrive` and `Space::Cruising` split `clearance` into
   `departureClearance` and `arrivalClearance`, which `travel` writes as it writes the flown

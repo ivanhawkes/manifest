@@ -1,3 +1,4 @@
+#include "FlownThrust.h"
 #include "TestHelpers.h"
 
 #include <algorithm>
@@ -211,13 +212,35 @@ struct Hosted
 	}
 
 
-	// From the ship to the venue's station now, as a journey prices its leg.
-	double Metres(std::string_view venueId) const
+	// The trip to the venue at the burn, as the travel screen shows it now.
+	Travel::Trip Quote(
+	    std::string_view venueId, std::uint32_t thrustBps, std::uint32_t accelerationMilliG) const
 	{
-		const entt::registry &registry = world.Registry();
-		return glm::distance(
-		    registry.get<Jettison::Sim::Transform>(Ship()).position,
-		    registry.get<Jettison::Sim::Transform>(fleet->StationOf(registry, venueId)).position);
+		const std::vector<Travel::Trip> trips = Travel::Trips(
+		    world, services.identities, *fleet, kAda,
+		    Travel::Travel{"Ship1", {}, thrustBps, accelerationMilliG});
+		const auto trip = std::ranges::find(trips, venueId, &Travel::Trip::venueId);
+		REQUIRE(trip != trips.end());
+		return *trip;
+	}
+
+
+	// What the ship's drive thrusts on the cruise it is on, flown to its end by the fast-forward.
+	std::vector<Space::CruisePush> FlyCruise()
+	{
+		const Space::Cruising cruising = world.Registry().get<Space::Cruising>(Ship());
+		const Space::StarSystem &system = fleet->Content().systems.front();
+		const int carrier = system.Find(cruising.carrier);
+		return Manifest::Test::FlownThrust(
+		    cruising, world.FixedStep(),
+		    [&](std::uint64_t step)
+		    {
+			    while (world.Clock().Step() < step)
+				    world.FastForward(step);
+			    return world.Registry().get<Jettison::Sim::Transform>(Ship()).position -
+			           Space::EvaluateBody(
+			               system, static_cast<std::size_t>(carrier), world.Clock().Now());
+		    });
 	}
 
 
@@ -553,8 +576,8 @@ TEST_CASE(
 	const auto weighed = [&]
 	{
 		return Manifest::Policy::EstimateRoute(
-		           registry, hosted.services.identities, hosted.fleet->Content(), hosted.Ship(), "",
-		           kNereida, World::kFullThrustBps, 0.0)
+		           registry, hosted.services.identities, hosted.fleet->Content(), hosted.Ship(),
+		           hosted.world.Clock().Now(), "", kNereida, World::kFullThrustBps, 0.0)
 		    .charges;
 	};
 	const std::int64_t usual = plan(kPhestos, "SystemAlba", kNereida).jumps[0].toll;
@@ -1514,6 +1537,19 @@ TEST_CASE("A burn is its mode's profile at the most it sustains, and that accele
 }
 
 
+namespace
+{
+// What a drive thrusts over that many metres from rest to rest, at both ends.
+std::vector<Space::CruisePush> FromRest(const Jettison::Transit::MotionProfile &profile, double metres)
+{
+	const Jettison::Transit::ThrustSeconds each = Jettison::Transit::Thrust(profile, metres);
+	return {
+	    {profile.boostAcceleration, 2.0 * each.boost},
+	    {profile.sustainedAcceleration, 2.0 * each.sustained}};
+}
+} // namespace
+
+
 TEST_CASE("A burn's fuel is the plan's: the starter to Briseis at 1 g, all its rates rising above it")
 {
 	const Manifest::Content::DriveDefinition tuning{
@@ -1521,7 +1557,7 @@ TEST_CASE("A burn's fuel is the plan's: the starter to Briseis at 1 g, all its r
 	const auto g = static_cast<float>(kGravity);
 
 	// 27 t, two totes of copper aboard, 396 million km at 1 g: 3,941 km/s.
-	const World::Fuel full = Travel::Burned(tuning, {g, 0.0f, g, {}}, 27.0, 3.96e11);
+	const World::Fuel full = Travel::Burned(tuning, FromRest({g, 0.0f, g, {}}, 3.96e11), 27.0);
 	CHECK(full.reactionMass == doctest::Approx(3549.0).epsilon(0.002));
 	CHECK(full.pellets == doctest::Approx(1.756).epsilon(0.002));
 
@@ -1529,15 +1565,16 @@ TEST_CASE("A burn's fuel is the plan's: the starter to Briseis at 1 g, all its r
 	CHECK(full.reactionMass * 1000.0 == std::ceil(full.reactionMass * 1000.0));
 
 	// A share f reaches s = sqrt(f / (2 - f)) of the speed: at 50%, 0.577 of the fuel.
-	const World::Fuel half = Travel::Burned(tuning, {g, 0.0f, g, 0.5f}, 27.0, 3.96e11);
+	const World::Fuel half = Travel::Burned(tuning, FromRest({g, 0.0f, g, 0.5f}, 3.96e11), 27.0);
 	CHECK(
 	    half.reactionMass == doctest::Approx(full.reactionMass * std::sqrt(1.0 / 3.0)).epsilon(0.001));
 
 	// At 2 g the speed change rises as sqrt(2) and the pellets' factor is 4.
-	const World::Fuel hard = Travel::Burned(tuning, {2.0f * g, 0.0f, 2.0f * g, {}}, 27.0, 3.96e11);
+	const World::Fuel hard =
+	    Travel::Burned(tuning, FromRest({2.0f * g, 0.0f, 2.0f * g, {}}, 3.96e11), 27.0);
 	CHECK(hard.reactionMass == doctest::Approx(full.reactionMass * std::sqrt(2.0)).epsilon(0.001));
 	CHECK(hard.pellets == doctest::Approx(full.pellets * 4.0 * std::sqrt(2.0)).epsilon(0.002));
-	CHECK(Travel::Burned(tuning, {g, 0.0f, g, {}}, 27.0, 0.0) == World::Fuel{});
+	CHECK(Travel::Burned(tuning, FromRest({g, 0.0f, g, {}}, 0.0), 27.0) == World::Fuel{});
 }
 
 
@@ -1550,17 +1587,17 @@ TEST_CASE("A pulse drive burns whole units of its pellets and no reaction mass")
 
 	// 25,000 t at 0.1 g over 120 million km.
 	const Jettison::Transit::MotionProfile tenth{0.1f * g, 0.0f, 0.1f * g, {}};
-	const World::Fuel burned = Travel::Burned(pulse, tenth, 25000.0, 1.2e11, kUnitKilograms);
+	const World::Fuel burned = Travel::Burned(pulse, FromRest(tenth, 1.2e11), 25000.0, kUnitKilograms);
 	CHECK(burned.reactionMass == 0.0);
 	CHECK(burned.pellets > 0.0);
 	CHECK(std::fmod(burned.pellets, kUnitKilograms) == 0.0);
 
 	// The same burn by the kilogram is at most a unit less, and no dearer above 1 g: curveExponent 0.
-	const World::Fuel byKilogram = Travel::Burned(pulse, tenth, 25000.0, 1.2e11);
+	const World::Fuel byKilogram = Travel::Burned(pulse, FromRest(tenth, 1.2e11), 25000.0);
 	CHECK(burned.pellets >= byKilogram.pellets);
 	CHECK(burned.pellets < byKilogram.pellets + kUnitKilograms);
 	const Jettison::Transit::MotionProfile twice{2.0f * g, 0.0f, 2.0f * g, {}};
-	const World::Fuel hard = Travel::Burned(pulse, twice, 25000.0, 1.2e11);
+	const World::Fuel hard = Travel::Burned(pulse, FromRest(twice, 1.2e11), 25000.0);
 	CHECK(hard.pellets == doctest::Approx(byKilogram.pellets * std::sqrt(20.0)).epsilon(0.002));
 }
 
@@ -1576,10 +1613,7 @@ TEST_CASE("A journey flies the burn chosen and takes its leg's fuel from the tan
 	const Jettison::Transit::MotionProfile mode =
 	    *content.drives.at("hull-lone-trader-starter").profile;
 	const Jettison::Transit::MotionProfile flown = Travel::Profile(mode, 5000, 1000);
-	const World::Fuel burned = Travel::Burned(
-	    *Manifest::Content::DriveOf(content, "HullLoneTraderStarter"), flown,
-	    Travel::TonnesAboard(registry, hosted.services.identities, content, hosted.Ship()),
-	    hosted.Metres(kBriseis));
+	const World::Fuel burned = hosted.Quote(kBriseis, 5000, 1000).needed;
 	MESSAGE(
 	    "Phestos to Briseis at 50%, 1 g: " << burned.reactionMass << " kg and " << burned.pellets
 	                                       << " kg of pellets");
@@ -1634,17 +1668,11 @@ TEST_CASE("Contracted freight weighs on a journey as the ship's own cargo does, 
 	CHECK(tonnes() == empty);
 
 	// Fuel between what the leg takes with the hold empty and with the freight, its own mass counted.
-	const Jettison::Transit::MotionProfile flown =
-	    Travel::Profile(*content.drives.at("hull-lone-trader-starter").profile, 5000, 1000);
 	const auto least = [&](std::uint64_t totes)
 	{
 		delivered(totes);
-		for (int pass = 0; pass < 100; ++pass)
-			hosted.Fuel().reactionMass =
-			    Travel::Burned(
-			        *Manifest::Content::DriveOf(content, "HullLoneTraderStarter"), flown, tonnes(),
-			        hosted.Metres(kBriseis))
-			        .reactionMass;
+		for (int pass = 0; pass < 20; ++pass)
+			hosted.Fuel().reactionMass = hosted.Quote(kBriseis, 5000, 1000).needed.reactionMass;
 		return hosted.Fuel().reactionMass;
 	};
 	const double light = least(4);
@@ -1678,7 +1706,7 @@ TEST_CASE("Travel is refused, writing nothing, for a burn out of bounds or a leg
 
 	// A slow enough burn flies on what is left.
 	hosted.Fuel() = {100.0, 0.1};
-	CHECK(hosted.Burn(kBriseis, 100, 100) == Result::Succeeded);
+	CHECK(hosted.Burn(kBriseis, 10, 100) == Result::Succeeded);
 }
 
 
@@ -1688,7 +1716,6 @@ TEST_CASE(
 {
 	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled};
 	entt::registry &registry = hosted.world.Registry();
-	const Manifest::Content::ContentSet &content = hosted.fleet->Content();
 	World::Cargo &cargo = registry.get<World::Cargo>(hosted.Ship());
 
 	// Tanks with room for 26 totes of 112.5 kg and a magazine for 7.5 kg of a tote aboard.
@@ -1699,12 +1726,7 @@ TEST_CASE(
 	};
 	hosted.Fuel() = {1000.0 + (26 * 112.5), 12.5};
 	cargo = {{}, {{"ItemFusionPellets", 5.0}}};
-	const Jettison::Transit::MotionProfile flown =
-	    Travel::Profile(*content.drives.at("hull-lone-trader-starter").profile, 10000, 1000);
-	const World::Fuel burned = Travel::Burned(
-	    *Manifest::Content::DriveOf(content, "HullLoneTraderStarter"), flown,
-	    Travel::TonnesAboard(registry, hosted.services.identities, content, hosted.Ship()),
-	    hosted.Metres(kBriseis));
+	const World::Fuel burned = hosted.Quote(kBriseis, 10000, 1000).needed;
 	start();
 	const std::int64_t before = hosted.Balance();
 
@@ -1862,6 +1884,102 @@ TEST_CASE("A trip is quoted as Travel answers it: the way, the charges and the f
 }
 
 
+TEST_CASE(
+    "A journey's quoted fuel is what its cruise burns, integrated along the course it flies, within a "
+    "hundredth, a save's alike")
+{
+	struct Case
+	{
+		std::string_view venueId;
+		std::uint32_t thrustBps{0};
+		std::uint32_t accelerationMilliG{0};
+	};
+	constexpr double kTolerance = 0.01;
+	for (const Case &each :
+	     {Case{kBriseis, 10000, 1000}, Case{kBriseis, 2500, 1000}, Case{kBriseis, 1000, 100},
+	      Case{"VenueThingvellir", 10000, 1000}})
+	{
+		CAPTURE(each.venueId);
+		CAPTURE(each.thrustBps);
+		CAPTURE(each.accelerationMilliG);
+		Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled};
+		entt::registry &registry = hosted.world.Registry();
+		const Manifest::Content::DriveDefinition &torch =
+		    *Manifest::Content::DriveOf(hosted.fleet->Content(), hosted.Record().hullId);
+		const World::Fuel full = hosted.Fuel();
+		const World::Fuel quoted =
+		    hosted.Quote(each.venueId, each.thrustBps, each.accelerationMilliG).needed;
+		REQUIRE(
+		    hosted.Burn(each.venueId, each.thrustBps, each.accelerationMilliG) == Result::Succeeded);
+		CHECK(hosted.Journey().paid == quoted);
+		while (hosted.Journey().leg != Leg::Cruising)
+			hosted.Step();
+
+		// Settled as it sets out: what its tanks gave.
+		const World::Fuel paid = hosted.Journey().paid;
+		CHECK(hosted.Fuel().reactionMass == doctest::Approx(full.reactionMass - paid.reactionMass));
+		CHECK(hosted.Fuel().pellets == doctest::Approx(full.pellets - paid.pellets));
+		const double tonnes =
+		    Travel::TonnesAboard(
+		        registry, hosted.services.identities, hosted.fleet->Content(), hosted.Ship()) +
+		    ((paid.reactionMass + paid.pellets) / 1000.0);
+		const std::vector<std::byte> saved = hosted.world.Save();
+		const std::size_t legs = registry.get<Space::Cruising>(hosted.Ship()).course.size() - 1;
+		const std::vector<Space::CruisePush> pushes = hosted.FlyCruise();
+		const World::Fuel flown = Travel::Burned(torch, pushes, tonnes);
+		MESSAGE(
+		    each.venueId << " at " << each.thrustBps << " bps, " << each.accelerationMilliG
+		                 << " mg: quoted " << quoted.reactionMass << " kg and " << quoted.pellets
+		                 << " kg, settled at " << paid.reactionMass << " and " << paid.pellets
+		                 << ", flown " << flown.reactionMass << " and " << flown.pellets << ", over "
+		                 << legs << " legs");
+		CHECK(paid.reactionMass == doctest::Approx(flown.reactionMass).epsilon(kTolerance));
+		CHECK(paid.pellets == doctest::Approx(flown.pellets).epsilon(kTolerance));
+
+		// Between planets the minutes spent clearing move the ends little of the way.
+		if (each.venueId == kBriseis)
+		{
+			CHECK(quoted.reactionMass == doctest::Approx(flown.reactionMass).epsilon(kTolerance));
+			CHECK(quoted.pellets == doctest::Approx(flown.pellets).epsilon(kTolerance));
+		}
+
+		// Loaded as it set out, it is flown to the same places on the same fuel.
+		Hosted loaded{MANIFEST_MOD_DIRECTORY, Cruise::Profiled};
+		loaded.world.Load(saved);
+		CHECK(loaded.Journey().paid == paid);
+		const std::vector<Space::CruisePush> again = loaded.FlyCruise();
+		CHECK(
+		    std::ranges::equal(
+		        again, pushes, [](const Space::CruisePush &one, const Space::CruisePush &other)
+		        { return one.acceleration == other.acceleration && one.seconds == other.seconds; }));
+		CHECK(loaded.Fuel() == hosted.Fuel());
+	}
+}
+
+
+TEST_CASE("A ship told it had the fuel flies on what is in its tanks where its course settles longer")
+{
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled};
+	REQUIRE(hosted.Refuel(false) == Result::Succeeded);
+
+	// Fuel for the leg, its own mass counted, and 20 kg.
+	constexpr double kHeld = 20.0;
+	for (int pass = 0; pass < 20; ++pass)
+		hosted.Fuel().reactionMass = hosted.Quote(kBriseis, 1000, 1000).needed.reactionMass + kHeld;
+	REQUIRE(hosted.Burn(kBriseis, 1000, 1000) == Result::Succeeded);
+	CHECK(hosted.Fuel().reactionMass == doctest::Approx(kHeld));
+
+	// Fixture bootstrap: admission's baseline moved as by a course that settles 50 kg longer.
+	hosted.world.Registry().get<World::Journey>(hosted.Ship()).paid.reactionMass -= 50.0;
+	const World::Fuel paid = hosted.Journey().paid;
+	while (hosted.Journey().leg == Leg::Departing || hosted.Journey().leg == Leg::Clearing)
+		hosted.Step();
+	CHECK(hosted.Journey().leg == Leg::Cruising);
+	CHECK(hosted.Fuel().reactionMass == 0.0);
+	CHECK(hosted.Journey().paid.reactionMass == doctest::Approx(paid.reactionMass + kHeld));
+}
+
+
 TEST_CASE("A ship on the power law burns nothing")
 {
 	Hosted hosted;
@@ -1975,23 +2093,22 @@ TEST_CASE(
 	CHECK(hosted.Fuel().pellets == doctest::Approx(full.pellets - paid.pellets));
 	CHECK(std::fabs(paid.pellets - admitted.pellets) <= 200.0);
 
-	// Its fuel the drive's own metres of the course it flies, the crossings' none.
-	double length = 0.0;
-	for (std::size_t point = 1; point < cruising.course.size(); ++point)
-		length += glm::distance(cruising.course[point], cruising.course[point - 1]);
-	const Manifest::Content::DriveDefinition &pulse =
-	    *Manifest::Content::DriveOf(hosted.fleet->Content(), "HullLoneTraderStarter");
-	const World::Fuel expected = Travel::Burned(
-	    pulse, *cruising.profile,
-	    Travel::TonnesAboard(
-	        registry, hosted.services.identities, hosted.fleet->Content(), hosted.Ship()) +
-	        paid.pellets / 1000.0,
-	    length - cruising.departureClearance - cruising.arrivalClearance, 100.0);
-	CHECK(paid == expected);
 	MESSAGE(
 	    "Phestos to Briseis on the pulse drive at a tenth: "
 	    << static_cast<double>(cruising.arrivalStep - cruising.departureStep) * kStep / kDay
-	    << " days, " << length / 1.0e9 << " million km, " << paid.pellets / 100.0 << " units");
+	    << " days, " << Jettison::Transit::Length(cruising.course) / 1.0e9 << " million km, "
+	    << paid.pellets / 100.0 << " units");
+
+	// Its fuel what the drive thrusts of the course it flies, the crossings' none, in whole units.
+	const Manifest::Content::DriveDefinition &pulse =
+	    *Manifest::Content::DriveOf(hosted.fleet->Content(), "HullLoneTraderStarter");
+	const double tonnes =
+	    Travel::TonnesAboard(
+	        registry, hosted.services.identities, hosted.fleet->Content(), hosted.Ship()) +
+	    (paid.pellets / 1000.0);
+	const World::Fuel flown = Travel::Burned(pulse, hosted.FlyCruise(), tonnes);
+	CHECK(paid.pellets >= flown.pellets * 0.99);
+	CHECK(paid.pellets <= (flown.pellets * 1.01) + 100.0);
 }
 
 

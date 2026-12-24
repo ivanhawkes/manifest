@@ -220,7 +220,6 @@ holds up no card is here, each line going when it is settled:
     tree balances against?
   - Persistence: [D-115](../decision-ledger.md#d-115) makes a reusable off-thread writer Jettison's,
     and Jettison's kanban has no card for it. Add one?
-  - Travel: fuel is priced on the straight line at departure, not the course flown. Intended?
   - Policies: no shipped scenario has NPC traders, only a test overlay. Intended?
   - Host: [D-070](../decision-ledger.md#d-070)'s "nothing defaults" contradicts
     [D-114](../decision-ledger.md#d-114)'s defaults: amend or supersede? The world seed is fixed at 0:

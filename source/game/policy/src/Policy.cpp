@@ -69,6 +69,11 @@ using World::Phase;
 // rounding up of its own sums never refuses a thrust chosen as the most the tanks allow.
 constexpr double kFuelMarginKilograms = 0.001;
 
+// What a leg's estimated burn is multiplied by to be held against its tanks: the course travel settles
+// is to the step and goes round what the estimate does not. A best guess, past all but the slowest
+// burns between a planet's own stations.
+constexpr double kEstimatedFuelShare = 1.01;
+
 // A job's decisions in one step: choosing leads at once to buying where its ship is docked, or to
 // selling, and a blocked job's retry to choosing.
 constexpr int kMaxDecisions = 4;
@@ -274,6 +279,9 @@ struct Leg
 
 	// Whether the ship docks at its end: a journey's last.
 	bool docks{false};
+
+	// Where it leaves from now, in its system.
+	glm::dvec3 left{0.0};
 };
 
 
@@ -311,6 +319,7 @@ std::vector<Leg> Legs(
 			legs.push_back(
 			    {hop == 0 ? std::string{fromId} : std::string{}, each.metres, hop == 0 ? fee : 0, laden,
 			     each.from, each.to, each.pSystem});
+			legs.back().left = each.left;
 			if (hop < way->jumps.size())
 				legs.back().laneSeconds = way->jumps[hop].transitSeconds;
 		}
@@ -370,12 +379,19 @@ std::uint64_t RefuelTotes(
 }
 
 
+// The cruises a job's decision has estimated (Travel::Estimated), which nothing it weighs changes: by
+// the leg's ends, where it leaves the first from, its thrust, and whether it lights within its radius.
+using Cruises = std::map<
+    std::tuple<std::string, std::string, double, double, double, std::uint32_t, bool>,
+    std::optional<Manifest::Space::CruiseEstimate>>;
+
+
 // The route's legs flown at the thrust, as EstimateRoute is. lotTonnes is the mass of a lot not yet
 // bought; a lot already aboard is counted by Travel::TonnesAboard, so callers pass 0 for it.
 Route Priced(
     const entt::registry &registry, const World::Identities &identities,
-    const Content::ContentSet &content, entt::entity ship, const World::Markets &markets,
-    const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes)
+    const Content::ContentSet &content, entt::entity ship, const World::Markets &markets, double now,
+    const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes, Cruises &cruises)
 {
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	const Content::FuelTuning &tuning = content.tuning.fuel;
@@ -446,9 +462,10 @@ Route Priced(
 		route.fuelled = route.fuelled && leg.reachable;
 
 		// Each leg's crossings, its ends' as travel works them out.
-		// shortcut: the straight line at its ends' clearances, not the course travel settles as flown
-		// (Space::SettleCruise), which is too dear to settle for every trade a job weighs; refine when
-		// an estimate is seen to choose a journey travel then refuses or burns well past.
+		// shortcut: round the bodies its ends orbit alone and with no keepout checked
+		// (Travel::Estimated), not as travel settles it (Space::SettleCruise), which takes a pulse
+		// drive some ten times as long, too dear for every trade a job weighs; refine when an estimate
+		// is seen to choose a journey travel then refuses or burns past kEstimatedFuelShare.
 		if (flown && pClass && leg.pSystem)
 		{
 			const Travel::Exclusion exclusion =
@@ -458,8 +475,22 @@ Route Priced(
 			flown->departureClearance = exclusion.departureClearance;
 			flown->arrivalClearance = exclusion.arrivalClearance;
 		}
-		const double seconds =
-		    (flown ? Manifest::Space::CruiseSeconds(*flown, leg.metres) : 0.0) + leg.laneSeconds;
+		static const std::optional<Manifest::Space::CruiseEstimate> kNone;
+		const auto estimated = [&]() -> const std::optional<Manifest::Space::CruiseEstimate> &
+		{
+			const auto [found, added] = cruises.try_emplace(
+			    {leg.fromBody, leg.toId, leg.left.x, leg.left.y, leg.left.z, thrustBps,
+			     leg.overridden});
+			if (added)
+				found->second = Travel::Estimated(
+				    registry, {leg.pSystem, leg.fromBody, leg.toId, leg.metres, leg.left}, *flown, now);
+			return found->second;
+		};
+		const std::optional<Manifest::Space::CruiseEstimate> &cruise = burns ? estimated() : kNone;
+		const double cruising = cruise  ? cruise->seconds
+		                        : flown ? Manifest::Space::CruiseSeconds(*flown, leg.metres)
+		                                : 0.0;
+		const double seconds = cruising + leg.laneSeconds;
 		route.seconds += seconds + tuning.legAllowanceSeconds;
 		const double occupantDays = occupants * seconds / kSecondsPerDay * drawShare;
 		route.charges = SaturatingAdd(
@@ -468,8 +499,11 @@ Route Priced(
 		        leg.fee, Upkeep(
 		                     registry, identities, content, record.companyId,
 		                     occupantDays * lifeSupport.oxygenKilogramsPerOccupantDay, occupantDays)));
-		if (!burns)
+		if (!cruise)
+		{
+			route.fuelled = route.fuelled && !burns;
 			continue;
+		}
 
 		// Each fuel the venue the leg leaves sells, where the ship refuels, at its ask, its tanks
 		// filled by whole totes; at the last price paid with what is left in them where not.
@@ -504,14 +538,15 @@ Route Priced(
 		    pPellets && tanks ? std::min(tanks->pellets, left.pellets + pelletsAboard + bought)
 		                      : left.pellets};
 		const World::Fuel burned = Travel::Burned(
-		    *pClass, *flown->profile,
+		    *pClass, cruise->pushes,
 		    dry + (start.reactionMass + left.pellets + bought) / Core::kKilogramsPerTonne +
 		        (leg.laden ? lotTonnes : 0.0),
-		    Manifest::Space::DriveMetres(*flown, leg.metres), pelletKilogramsPerUnit);
-		route.fuelled =
-		    route.fuelled &&
-		    (!pClass->exhaustKms || burned.reactionMass + kFuelMarginKilograms <= start.reactionMass) &&
-		    burned.pellets + kFuelMarginKilograms <= start.pellets;
+		    pelletKilogramsPerUnit);
+		const auto covers = [](double held, double kilograms)
+		{ return (kilograms * kEstimatedFuelShare) + kFuelMarginKilograms <= held; };
+		route.fuelled = route.fuelled &&
+		                (!pClass->exhaustKms || covers(start.reactionMass, burned.reactionMass)) &&
+		                covers(start.pellets, burned.pellets);
 		left = {
 		    std::max(0.0, start.reactionMass - burned.reactionMass),
 		    std::max(0.0, start.pellets - burned.pellets)};
@@ -559,6 +594,7 @@ struct Context
 	World::Blockage was{World::Blockage::None};
 	std::uint64_t wasSince{0};
 	mutable std::optional<World::Markets> markets{};
+	mutable Cruises cruises{};
 
 
 	entt::registry &Registry() const
@@ -598,7 +634,8 @@ struct Context
 	Route Priced(const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes) const
 	{
 		Route route = ::Manifest::Policy::Priced(
-		    Registry(), rules.identities, rules.content, ship, Markets(), legs, thrustBps, lotTonnes);
+		    Registry(), rules.identities, rules.content, ship, Markets(), world.Clock().Now(), legs,
+		    thrustBps, lotTonnes, cruises);
 		route.seconds += static_cast<double>(std::ranges::count_if(legs, &Leg::docks)) *
 		                 static_cast<double>(Handicap().dockedSteps) * world.FixedStep();
 		return route;
@@ -2349,10 +2386,11 @@ std::uint64_t RunNext(const SimWorld &world)
 
 Route EstimateRoute(
     const entt::registry &registry, const World::Identities &identities,
-    const Content::ContentSet &content, entt::entity ship, std::string_view sourceId,
+    const Content::ContentSet &content, entt::entity ship, double now, std::string_view sourceId,
     std::string_view destinationId, std::uint32_t thrustBps, double lotTonnes)
 {
 	const std::string &companyId = registry.get<const World::Ship>(ship).companyId;
+	Cruises cruises;
 	return Priced(
 	    registry, identities, content, ship,
 	    World::MarketsFor(
@@ -2360,7 +2398,8 @@ Route EstimateRoute(
 	        registry.get<const World::Company>(identities.Require(Kind::Company, companyId))
 	            .principalId,
 	        0),
-	    Legs(registry, identities, content, ship, sourceId, destinationId), thrustBps, lotTonnes);
+	    now, Legs(registry, identities, content, ship, sourceId, destinationId), thrustBps, lotTonnes,
+	    cruises);
 }
 
 

@@ -412,6 +412,9 @@ free for a player, or validation refuses the scenario ([content](content.md)).
 - There is no maximum purchase price and no notification when a job blocks; a blocked job
   retries only at the turn's last step, not on a new observation.
 - A ship works one contract at a time, and a job carries one lot of one item.
+- The estimate flies each leg round the bodies its ends orbit, not all that is in the way as travel settles
+  it (a `shortcut:` in `Policy.cpp`), and holds the tanks to 1% more than it burns so
+  ([travel](travel.md#limits-and-open-work)).
 - The estimate takes the hold's room and the pellets aboard as they are now for every leg of a
   route, not as an earlier leg's refuel leaves them (a `shortcut:` in `Policy.cpp`).
 - The shipped scenarios start with no NPC traders.

@@ -1004,8 +1004,8 @@ TEST_CASE(
 	const auto charges = [&]
 	{
 		return EstimateRoute(
-		           registry, hosted.identities, hosted.content, ship, {}, briseis,
-		           World::kFullThrustBps, 0.0)
+		           registry, hosted.identities, hosted.content, ship, hosted.world.Clock().Now(), {},
+		           briseis, World::kFullThrustBps, 0.0)
 		    .charges;
 	};
 	const auto worth = [&](double kilograms, double occupantDays)
@@ -1093,30 +1093,25 @@ TEST_CASE(
 }
 
 
-// The starter's mode profile, its drive class and the distance from the ship to a station now.
-struct Burn
-{
-	const Jettison::Transit::MotionProfile &mode;
-	const Manifest::Content::DriveDefinition &drive;
-	double metres{0.0};
-};
-
-
-Burn BurnOf(Hosted &hosted, entt::entity ship, const std::string &to)
+// What the ship would burn at full thrust and 1 g from its berth to a station of its system, with what
+// it has aboard, as a journey there is estimated.
+World::Fuel FuelTo(Hosted &hosted, entt::entity ship, const std::string &to)
 {
 	const entt::registry &registry = hosted.world.Registry();
 	const World::Ship &record = registry.get<const World::Ship>(ship);
-	const auto at = [&](const std::string &venueId)
-	{
-		return registry
-		    .get<const Jettison::Sim::Transform>(
-		        Manifest::Travel::StationOf(registry, hosted.content, venueId))
-		    .position;
-	};
-	return {
-	    *hosted.content.drives.at(Manifest::Content::RegistryName(record.hullId)).profile,
-	    *Manifest::Content::DriveOf(hosted.content, record.hullId),
-	    glm::distance(registry.get<const Jettison::Sim::Transform>(ship).position, at(to))};
+	Manifest::Space::CruiseDrive drive =
+	    hosted.content.drives.at(Manifest::Content::RegistryName(record.hullId));
+	drive.profile =
+	    Manifest::Travel::Profile(*drive.profile, World::kFullThrustBps, Manifest::Travel::kMilliGPerG);
+	const auto cruise = Manifest::Travel::Estimated(
+	    registry,
+	    {&hosted.content.systems.front(), record.dockedAt, to, 0.0,
+	     registry.get<const Jettison::Sim::Transform>(ship).position},
+	    drive, hosted.world.Clock().Now());
+	REQUIRE(cruise);
+	return Manifest::Travel::Burned(
+	    *Manifest::Content::DriveOf(hosted.content, record.hullId), cruise->pushes,
+	    Manifest::Travel::TonnesAboard(registry, hosted.identities, hosted.content, ship));
 }
 
 
@@ -1133,7 +1128,8 @@ TEST_CASE("Fuel burned with a lot aboard is charged to it at the company's last 
 	const auto route = [&](std::uint32_t thrustBps)
 	{
 		return EstimateRoute(
-		    registry, hosted.identities, hosted.content, ship, {}, briseis, thrustBps, 0.0);
+		    registry, hosted.identities, hosted.content, ship, hosted.world.Clock().Now(), {}, briseis,
+		    thrustBps, 0.0);
 	};
 
 	// With no fuel ever bought the fuel is estimated at nothing, at any thrust; a slower burn takes
@@ -1147,11 +1143,10 @@ TEST_CASE("Fuel burned with a lot aboard is charged to it at the company's last 
 	// at everything aboard for the cruise to Briseis, rounded up; less at a quarter's thrust.
 	constexpr std::int64_t kMassPrice = 250'000;
 	constexpr std::int64_t kPelletPrice = 1'200'000'000;
-	const Burn burn = BurnOf(hosted, ship, briseis);
 	registry.emplace<World::Paid>(
 	    hosted.Find(Kind::Company, "Company1"),
 	    std::vector<World::PaidPrice>{
-	        {burn.drive.pelletItemId, kPelletPrice},
+	        {Manifest::Content::DriveOf(hosted.content, record.hullId)->pelletItemId, kPelletPrice},
 	        {hosted.content.tuning.fuel.reactionMassItemId, kMassPrice}});
 	const auto worth = [&](const World::Fuel &fuel)
 	{
@@ -1160,10 +1155,7 @@ TEST_CASE("Fuel burned with a lot aboard is charged to it at the company's last 
 		     fuel.pellets * static_cast<double>(kPelletPrice)) /
 		    1e6));
 	};
-	const World::Fuel full = Manifest::Travel::Burned(
-	    burn.drive,
-	    Manifest::Travel::Profile(burn.mode, World::kFullThrustBps, Manifest::Travel::kMilliGPerG),
-	    Manifest::Travel::TonnesAboard(registry, hosted.identities, hosted.content, ship), burn.metres);
+	const World::Fuel full = FuelTo(hosted, ship, briseis);
 	REQUIRE(full.reactionMass > 0.0);
 	CHECK(route(World::kFullThrustBps).charges == 100 + worth(full));
 	CHECK(route(2500).charges < route(World::kFullThrustBps).charges);
@@ -1182,7 +1174,6 @@ TEST_CASE("Fuel burned with a lot aboard is charged to it at the company's last 
 	CHECK(job.reactionMassKilograms == doctest::Approx(before.reactionMass - after.reactionMass));
 	CHECK(job.pelletKilograms == doctest::Approx(before.pellets - after.pellets));
 	CHECK(job.reactionMassKilograms == doctest::Approx(full.reactionMass).epsilon(0.01));
-	const World::Fuel tallied{job.reactionMassKilograms, job.pelletKilograms};
 	const auto ended = [&] { return registry.get<const World::Journey>(ship).Ended(); };
 	const std::uint64_t limit = hosted.world.Clock().Step() + std::uint64_t{60} * 86'400 * 8;
 	while (!ended() && hosted.world.Clock().Step() < limit)
@@ -1190,6 +1181,12 @@ TEST_CASE("Fuel burned with a lot aboard is charged to it at the company's last 
 	REQUIRE(ended());
 	REQUIRE(record.dockedAt == briseis);
 	const std::int64_t charged = job.charges;
+
+	// Settled as it cleared, the job's with it.
+	const World::Fuel tallied{job.reactionMassKilograms, job.pelletKilograms};
+	const World::Fuel &paid = registry.get<const World::Journey>(ship).paid;
+	CHECK(tallied.reactionMass == doctest::Approx(paid.reactionMass));
+	CHECK(tallied.pellets == doctest::Approx(paid.pellets));
 	REQUIRE(
 	    hosted.SetPolicy(kAda, {"Ship1", true, std::numeric_limits<std::int64_t>::max() / 2, 0}) ==
 	    Result::Succeeded);
@@ -1233,7 +1230,7 @@ TEST_CASE("Pellets bought by the unit are charged to the lot by the unit, not th
 
 TEST_CASE("A job held to a thrust buys the most its tanks can fly, where they cannot fly them all")
 {
-	constexpr double kReactionMass = 25.0;
+	constexpr double kReactionMass = 32.0;
 	const auto provisioned = [](const Manifest::Content::ContentSet &content)
 	{
 		auto hosted = std::make_unique<Hosted>(content);
@@ -1262,8 +1259,9 @@ TEST_CASE("A job held to a thrust buys the most its tanks can fly, where they ca
 	const auto fuelled = [&](std::uint64_t totes)
 	{
 		return EstimateRoute(
-		           hosted->world.Registry(), hosted->identities, content, hosted->Ship("Ship1"), {},
-		           job.destinationId, World::kFullThrustBps, static_cast<double>(totes) * tonnesPerTote)
+		           hosted->world.Registry(), hosted->identities, content, hosted->Ship("Ship1"),
+		           hosted->world.Clock().Now(), {}, job.destinationId, World::kFullThrustBps,
+		           static_cast<double>(totes) * tonnesPerTote)
 		    .fuelled;
 	};
 	CHECK(fuelled(job.totes));
@@ -1329,7 +1327,7 @@ TEST_CASE("Choosing, a policy takes the thrust that makes the most an hour, or i
 	// Its tanks nearly dry and not refuelled, no thrust listed reaches, so it flies at the most they
 	// allow, and its journey is accepted; held to full thrust, it has no trade.
 	const auto dry = [](Hosted &on, entt::entity ship)
-	{ on.world.Registry().get<World::Fuel>(ship).reactionMass = 5.0; };
+	{ on.world.Registry().get<World::Fuel>(ship).reactionMass = 15.0; };
 	{
 		const auto hosted = chosen(dry, 0);
 		const World::Job &job = hosted->Job();
@@ -1906,8 +1904,8 @@ TEST_CASE("A job flies unladen to a tender's own market, and bids what that flig
 	    Result::Succeeded);
 	const entt::entity bid = hosted.identities.Find(Kind::Bid, World::BidId(kCopper, "Company2"));
 	const Route flown = EstimateRoute(
-	    registry, hosted.identities, content, ship, {}, std::string{kGlaukos}, World::kFullThrustBps,
-	    0.0);
+	    registry, hosted.identities, content, ship, hosted.world.Clock().Now(), {},
+	    std::string{kGlaukos}, World::kFullThrustBps, 0.0);
 	REQUIRE(bid != entt::null);
 	CHECK(registry.get<World::Bid>(bid).total == CopperFor(hosted).cost + flown.charges);
 }
@@ -2242,7 +2240,8 @@ TEST_CASE("Its hold full of a lot, a policy estimates a refuel at the pellets th
 	const auto fuelled = [&]
 	{
 		return EstimateRoute(
-		           registry, hosted.identities, hosted.content, ship, {}, "VenueBreidablik", 2500, 0.0)
+		           registry, hosted.identities, hosted.content, ship, hosted.world.Clock().Now(), {},
+		           "VenueBreidablik", 2500, 0.0)
 		    .fuelled;
 	};
 
