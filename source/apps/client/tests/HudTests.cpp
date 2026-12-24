@@ -159,3 +159,47 @@ TEST_CASE("A ship's stores are told by what is left, and its shields only where 
 	ship.hullId = "HullNone";
 	CHECK_FALSE(read().shielded);
 }
+
+
+TEST_CASE("A ship's rescue is told as its air runs low, while it is towed and once it has cost")
+{
+	Manifest::Content::ContentSet content;
+	content.tuning.lifeSupport.oxygenKilogramsPerOccupantDay = 1.0;
+	content.tuning.rescue.dockingFees = 50;
+	content.tuning.charges.padClasses = {{"skiff", 100, 0}};
+	content.dockHulls["hull-plain"].berthClass = "skiff";
+	Manifest::Content::ShipClassSpec hull;
+	hull.hullId = "HullPlain";
+	hull.occupants = 1;
+	content.hulls.push_back(hull);
+
+	Manifest::Query::ShipView ship;
+	ship.hullId = "HullPlain";
+	ship.lifeSupport.tanks = {10.0};
+	ship.lifeSupport.cartridges = {30.0};
+	const auto read = [&]
+	{
+		HelmReadout readout;
+		ReadRescue(ship, content, readout);
+		return readout;
+	};
+	CHECK(read() == HelmReadout{});
+
+	// On the less of its oxygen and its scrubbing.
+	ship.lifeSupport.cartridges = {4.0};
+	CHECK(read().rescue == "low");
+	CHECK(read().airDays == doctest::Approx(4.0));
+	CHECK(read().rescueFee == 5'000);
+
+	ship.journey.emplace();
+	ship.journey->venueId = "VenueNear";
+	ship.journey->rescueFee = 7'000;
+	CHECK(read().rescue == "tow");
+	CHECK(read().towedTo == "VenueNear");
+	CHECK(read().rescueFee == 7'000);
+	ship.journey->leg = Manifest::World::Leg::Arrived;
+	CHECK(read().rescue == "paid");
+	CHECK(read().rescueFee == 7'000);
+	ship.hullId = "HullNone";
+	CHECK(read() == HelmReadout{});
+}

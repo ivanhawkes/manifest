@@ -179,6 +179,7 @@ manifest:
     insureAlways: "Immer"
     claim: "Der Versicherer schuldet dir {{ship.claim | thousands}} Credits."
     claimButton: "Einfordern"
+    airShort: "Zu wenig Luft"
     raidRisk: "Überfallrisiko"
     premium: "Versicherung"
   helm:
@@ -209,6 +210,9 @@ manifest:
     contact: "Harter Kontakt mit {{helm.contactSpeed | decimal(1)}} m/s: {{helm.contactBill | thousands}} Credits an Reparaturen."
     repairs: "Am nächsten Dock zu zahlende Reparaturen: {{helm.repairs | thousands}} Credits."
     owed: "Hier vor dem Ablegen zu zahlen: {{helm.owed | thousands}} Credits."
+    airLow: "Das Schiff hat Luft für {{helm.airDays | decimal(1)}} Tage. Geht sie im All aus, bringt ein Schlepper es für {{helm.rescueFee | thousands}} Credits zur nächsten Station."
+    tow: "Ohne Luft wird das Schiff nach {{helm.towedTo}} geschleppt. Das kostet beim Andocken {{helm.rescueFee | thousands}} Credits."
+    rescued: "Dem Schiff ging die Luft aus, und es wurde hierher geschleppt. Das hat {{helm.rescueFee | thousands}} Credits gekostet."
   hud:
     speed: "Gegenüber {{helm.reference}}"
     closing: "näher"

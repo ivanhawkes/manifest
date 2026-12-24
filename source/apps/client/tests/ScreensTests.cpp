@@ -1673,7 +1673,18 @@ TEST_CASE("The helm's panel shows the ship's speed and berth while the player ho
 	registry.emplace<Manifest::World::Damage>(ship, 900);
 	registry.emplace<Manifest::World::Arrears>(ship, 16'000);
 	registry.emplace<Manifest::World::HardContact>(ship, session->World().Clock().Step(), 6.0, 16'000);
+
+	// And, on the travel screen, that its air is running out and what a rescue would cost (D-209).
+	CHECK_FALSE(shown("travel-air"));
+	std::vector<double> &tanks = registry.get<Manifest::World::LifeSupport>(ship).tanks;
+	const std::vector<double> full = tanks;
+	std::ranges::fill(tanks, 0.0);
+	tanks.front() = 2.0;
 	redraw();
+	CHECK(
+	    ui.ElementText(travel, "travel-air") ==
+	    "The ship has air for 2.0 days. If it runs out in space, a tug takes the ship to the nearest "
+	    "station for 5,000 credits.");
 	CHECK(
 	    ui.ElementText(helm, "helm-contact") == "Hard contact at 6.0 m/s: 16,000 credits of repairs.");
 	CHECK(ui.ElementText(helm, "helm-repairs") == "Repairs to pay at the next dock: 900 credits.");
@@ -1687,7 +1698,7 @@ TEST_CASE("The helm's panel shows the ship's speed and berth while the player ho
 		ui.Update(0.0);
 		for (const std::string_view id :
 		     {"helm-contact", "helm-repairs", "helm-owed", "travel-contact", "travel-repairs",
-		      "travel-owed"})
+		      "travel-owed", "travel-air"})
 		{
 			CAPTURE(id);
 			CHECK(shown(id));
@@ -1701,8 +1712,9 @@ TEST_CASE("The helm's panel shows the ship's speed and berth while the player ho
 	ui.SetSize(kWidth, kHeight);
 	registry.remove<Manifest::World::Damage, Manifest::World::Arrears, Manifest::World::HardContact>(
 	    ship);
+	tanks = full;
 	redraw();
-	for (const std::string_view id : {"helm-contact", "helm-repairs", "helm-owed"})
+	for (const std::string_view id : {"helm-contact", "helm-repairs", "helm-owed", "travel-air"})
 		CHECK_FALSE(shown(id));
 
 	// Let go of its pad, then the helm left: the HUD goes with it.

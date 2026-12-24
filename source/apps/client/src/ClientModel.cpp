@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <exception>
+#include <limits>
 #include <map>
 #include <numeric>
 #include <span>
@@ -40,6 +41,7 @@
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
+#include <manifest/world/LifeSupport.h>
 #include <manifest/world/State.h>
 
 #include "ClientLog.h"
@@ -374,7 +376,11 @@ void RegisterTypes()
 		    .Field<&HelmReadout::contactSpeed>("contactSpeed", kSaved)
 		    .Field<&HelmReadout::contactBill>("contactBill", kSaved)
 		    .Field<&HelmReadout::repairs>("repairs", kSaved)
-		    .Field<&HelmReadout::owed>("owed", kSaved);
+		    .Field<&HelmReadout::owed>("owed", kSaved)
+		    .Field<&HelmReadout::rescue>("rescue", kSaved)
+		    .Field<&HelmReadout::airDays>("airDays", kSaved)
+		    .Field<&HelmReadout::towedTo>("towedTo", kSaved)
+		    .Field<&HelmReadout::rescueFee>("rescueFee", kSaved);
 		RegisterType<HudMark>("Manifest.Client.HudMark")
 		    .Field<&HudMark::shown>("shown", kSaved)
 		    .Field<&HudMark::edge>("edge", kSaved)
@@ -707,6 +713,7 @@ void RegisterTypes()
 		    .Field<&RouteRow::charges>("charges", kSaved)
 		    .Field<&RouteRow::fuelPercent>("fuelPercent", kSaved)
 		    .Field<&RouteRow::hours>("hours", kSaved)
+		    .Field<&RouteRow::airShort>("airShort", kSaved)
 		    .Field<&RouteRow::raidPercent>("raidPercent", kSaved)
 		    .Field<&RouteRow::premium>("premium", kSaved)
 		    .Field<&RouteRow::insured>("insured", kSaved);
@@ -1185,10 +1192,14 @@ void ClientModel::MakeReadout()
 	m_readout.autoDocking = m_autoDocking;
 	const auto readHull = [this]
 	{
-		if (const Query::ShipView *pShip = Ship())
-			ReadHull(
-			    *pShip, m_snapshot.step, m_pWorld != nullptr ? m_pWorld->FixedStep() : Host::kFixedStep,
-			    m_readout);
+		const Query::ShipView *pShip = Ship();
+		if (pShip == nullptr)
+			return;
+		ReadHull(
+		    *pShip, m_snapshot.step, m_pWorld != nullptr ? m_pWorld->FixedStep() : Host::kFixedStep,
+		    m_readout);
+		if (const Content::ContentSet *pContent = Loaded())
+			ReadRescue(*pShip, *pContent, m_readout);
 	};
 	readHull();
 	if ((m_pWorld == nullptr && !m_pPrediction) || m_screen.ships.empty())
@@ -1966,6 +1977,13 @@ void ClientModel::MakeRoutes()
 	const auto share = [](double needed, double most)
 	{ return most > 0.0 ? static_cast<std::int64_t>(std::ceil(needed / most * kFullPercent)) : 0; };
 
+	const Content::ShipClassSpec *pHull =
+	    pContent != nullptr ? Content::FindHull(*pContent, pShip->hullId) : nullptr;
+	const double airSeconds =
+	    pHull != nullptr ? World::AirOf(*pContent, *pHull, pShip->systems, pShip->lifeSupport).Days() *
+	                           Jettison::Time::kSecondsPerDay
+	                     : std::numeric_limits<double>::infinity();
+
 	// Each with how it is ordered: how far off it is, whether no way leads there, and its lanes.
 	using Order = std::tuple<Manifest::Travel::Reach, bool, std::uint32_t>;
 	std::map<std::pair<std::string, std::string>, std::pair<Order, RouteGroup>> places;
@@ -1995,6 +2013,7 @@ void ClientModel::MakeRoutes()
 		    share(trip.needed.reactionMass, pShip->fuelTanks.reactionMass),
 		    share(trip.needed.pellets, pShip->fuelTanks.pellets));
 		row.hours = trip.seconds / kSecondsPerHour;
+		row.airShort = trip.result == Result::Succeeded && trip.seconds > airSeconds;
 		row.raidPercent = static_cast<double>(trip.raidBps) / kBpsPerPercent;
 		row.premium = trip.premium;
 		row.insured = trip.insured;

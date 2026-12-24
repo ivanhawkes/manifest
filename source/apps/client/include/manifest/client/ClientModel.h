@@ -617,6 +617,9 @@ struct RouteRow
 	std::int64_t fuelPercent{0};
 	double hours{0.0};
 
+	// Whether that is longer than the ship's air lasts, so that it is rescued on the way (D-209).
+	bool airShort{false};
+
 	// The chance raiders take cargo on the way, in percent; what insuring it costs, in whole credits;
 	// and whether it will be insured, as the ship is set and the company can pay.
 	double raidPercent{0.0};

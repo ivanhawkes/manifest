@@ -250,15 +250,18 @@ std::string Describe(const World::Insurance &insurance)
 
 std::string Describe(const World::Journey &journey, std::uint64_t step)
 {
+	const std::string rescue =
+	    journey.rescueFee > 0 ? std::format(", rescued out of air for {} credits", journey.rescueFee)
+	                          : std::string{};
 	if (journey.leg == World::Leg::Failed)
 		return std::format(
 		    ", journey to {} failed: {}", journey.venueId,
 		    Jettison::Reflect::EnumName(journey.failure));
 	if (journey.Ended())
-		return "";
+		return rescue;
 	return std::format(
-	    ", {} to {}, {:.2f} days out", Jettison::Reflect::EnumName(journey.leg), journey.venueId,
-	    Days(step - journey.started));
+	    ", {} to {}, {:.2f} days out{}", Jettison::Reflect::EnumName(journey.leg), journey.venueId,
+	    Days(step - journey.started), rescue);
 }
 
 

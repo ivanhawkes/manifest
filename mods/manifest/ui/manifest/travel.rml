@@ -37,6 +37,9 @@
 		<p id="travel-contact" data-if="helm.contact" class="warning">[[manifest.hull.contact]]</p>
 		<p id="travel-repairs" data-if="helm.repairs > 0" class="warning">[[manifest.hull.repairs]]</p>
 		<p id="travel-owed" data-if="helm.owed > 0" class="warning">[[manifest.hull.owed]]</p>
+		<p id="travel-air" data-if="helm.rescue == 'low'" class="warning">[[manifest.hull.airLow]]</p>
+		<p id="travel-tow" data-if="helm.rescue == 'tow'" class="warning">[[manifest.hull.tow]]</p>
+		<p id="travel-rescued" data-if="helm.rescue == 'paid'" class="warning">[[manifest.hull.rescued]]</p>
 		<h2>[[manifest.travel.byHand]]</h2>
 		<p>[[manifest.travel.byHandIntro]]
 			<button id="take-helm" data-event-click="takeHelm()">[[manifest.travel.takeHelm]]</button>
@@ -75,7 +78,7 @@
 						<td class="number"><span data-if="route.fuelPercent > 0">{{route.fuelPercent}}%</span></td>
 						<td class="number"><span data-if="route.raidPercent > 0">{{route.raidPercent | decimal(1)}}%</span></td>
 					<td class="number"><span data-if="route.premium > 0" data-class-faint="!route.insured">{{route.premium | thousands}}</span></td>
-					<td class="route"><button data-attr-id="'travel-' + g + '-' + i" data-if="route.refusal == ''" data-event-click="travel(route.venueId)">[[manifest.travel.go]]</button><span data-attr-id="'refused-' + g + '-' + i" data-if="route.refusal != ''">{{route.reason}}</span></td>
+					<td class="route"><button data-attr-id="'travel-' + g + '-' + i" data-if="route.refusal == ''" data-event-click="travel(route.venueId)">[[manifest.travel.go]]</button><span data-attr-id="'air-' + g + '-' + i" data-if="route.airShort" class="warning"> [[manifest.travel.airShort]]</span><span data-attr-id="'refused-' + g + '-' + i" data-if="route.refusal != ''">{{route.reason}}</span></td>
 					</tr>
 				</table>
 			</div>

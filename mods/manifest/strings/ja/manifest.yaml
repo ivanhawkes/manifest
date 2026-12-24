@@ -179,6 +179,7 @@ manifest:
     insureAlways: "常に"
     claim: "保険会社の未払い金は{{ship.claim | thousands}}クレジットです。"
     claimButton: "請求する"
+    airShort: "空気不足"
     raidRisk: "略奪の危険"
     premium: "保険料"
   helm:
@@ -209,6 +210,9 @@ manifest:
     contact: "{{helm.contactSpeed | decimal(1)}} m/s で強く接触：修理費 {{helm.contactBill | thousands}} クレジット。"
     repairs: "次のドックで支払う修理費：{{helm.repairs | thousands}} クレジット。"
     owed: "出港前にここで支払う額：{{helm.owed | thousands}} クレジット。"
+    airLow: "船の空気は残り{{helm.airDays | decimal(1)}}日分です。宇宙で尽きると、曳航船が最寄りのステーションまで運び、{{helm.rescueFee | thousands}}クレジットかかります。"
+    tow: "空気が尽き、船は{{helm.towedTo}}へ曳航中です。ドック時に{{helm.rescueFee | thousands}}クレジットかかります。"
+    rescued: "船は空気が尽き、ここまで曳航されました。費用は{{helm.rescueFee | thousands}}クレジットでした。"
   hud:
     speed: "{{helm.reference}} に対して"
     closing: "接近"

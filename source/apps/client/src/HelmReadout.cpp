@@ -17,6 +17,7 @@
 #include <jettison/sim/Snapshot.h>
 
 #include <manifest/content/Content.h>
+#include <manifest/travel/Travel.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/State.h>
@@ -285,12 +286,10 @@ void ReadStores(const Query::ShipView &ship, const Content::ContentSet &content,
 	const Content::ShipClassSpec *pHull = Content::FindHull(content, ship.hullId);
 	if (pHull == nullptr)
 		return;
-	const double daily = static_cast<double>(pHull->occupants.value_or(0)) *
-	                     content.tuning.lifeSupport.oxygenKilogramsPerOccupantDay *
-	                     World::DrawShare(content, ship.systems);
-	if (daily > 0.0)
+	if (pHull->occupants.value_or(0) > 0)
 	{
-		readout.oxygenDays = sum(ship.lifeSupport.tanks) / daily;
+		readout.oxygenDays =
+		    sum({World::AirOf(content, *pHull, ship.systems, ship.lifeSupport).Days()});
 		readout.oxygenLow = readout.oxygenDays < kLowOxygenDays;
 	}
 	const auto rating = [pHull](Core::EffectStat stat)
@@ -321,5 +320,32 @@ void ReadHull(const Query::ShipView &ship, std::uint64_t step, double fixedStep,
 		return;
 	readout.contactSpeed = contact.speed;
 	readout.contactBill = contact.bill;
+}
+
+
+void ReadRescue(const Query::ShipView &ship, const Content::ContentSet &content, HelmReadout &readout)
+{
+	const Content::ShipClassSpec *pHull = Content::FindHull(content, ship.hullId);
+	if (pHull == nullptr)
+		return;
+	const double days = World::AirOf(content, *pHull, ship.systems, ship.lifeSupport).Days();
+	if (ship.journey && ship.journey->Towed())
+	{
+		readout.rescue = "tow";
+		readout.towedTo = ship.journey->venueId;
+	}
+	else if (ship.journey && ship.journey->rescueFee > 0 && ship.journey->leg == World::Leg::Arrived)
+		readout.rescue = "paid";
+	else if (days < kLowOxygenDays)
+	{
+		readout.rescue = "low";
+		readout.airDays = std::max(days, 0.0);
+	}
+	else
+		return;
+	readout.rescueFee = std::min(
+	    readout.rescue == "low" ? Manifest::Travel::RescueFee(content, ship.hullId)
+	                            : ship.journey->rescueFee,
+	    Core::kMaxCredits);
 }
 } // namespace Manifest::Client

@@ -180,6 +180,7 @@ manifest:
     insureAlways: "Always"
     claim: "The insurer owes you {{ship.claim | thousands}} credits."
     claimButton: "Claim"
+    airShort: "Not enough air"
     raidRisk: "Raid risk"
     premium: "Insurance"
   helm:
@@ -210,6 +211,9 @@ manifest:
     contact: "Hard contact at {{helm.contactSpeed | decimal(1)}} m/s: {{helm.contactBill | thousands}} credits of repairs."
     repairs: "Repairs to pay at the next dock: {{helm.repairs | thousands}} credits."
     owed: "To pay here before the ship leaves: {{helm.owed | thousands}} credits."
+    airLow: "The ship has air for {{helm.airDays | decimal(1)}} days. If it runs out in space, a tug takes the ship to the nearest station for {{helm.rescueFee | thousands}} credits."
+    tow: "Out of air, the ship is under tow to {{helm.towedTo}}. That costs {{helm.rescueFee | thousands}} credits as it docks."
+    rescued: "The ship ran out of air and was towed here. That cost {{helm.rescueFee | thousands}} credits."
   hud:
     speed: "Against {{helm.reference}}"
     closing: "closing"

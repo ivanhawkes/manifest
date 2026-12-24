@@ -90,8 +90,9 @@ struct HelmReadout
 	bool low{false};
 
 	// Its stores: reaction mass and fuel pellets in whole kilograms, and the days its occupants can
-	// breathe, each with whether it is low (kLowShare, kLowOxygenDays). Its hull's shields, each way's
-	// rating in MW, shown for a hull that has any: nothing drains them.
+	// breathe, on the less of its oxygen and its scrubbing, each with whether it is low (kLowShare,
+	// kLowOxygenDays). Its hull's shields, each way's rating in MW, shown for a hull that has any:
+	// nothing drains them.
 	std::int64_t reactionMass{0};
 	std::int64_t pellets{0};
 	double oxygenDays{0.0};
@@ -121,6 +122,15 @@ struct HelmReadout
 	std::int64_t repairs{0};
 	std::int64_t owed{0};
 
+	// Its air and what running out of it costs (D-209), read at the helm or away from it: "low" under
+	// kLowOxygenDays of it, with the days left; "tow" under tow, with the station it is towed to;
+	// "paid" docked after one, until it next sets out; and each with the rescue's credits. Empty for
+	// none.
+	std::string rescue;
+	double airDays{0.0};
+	std::string towedTo;
+	std::int64_t rescueFee{0};
+
 	bool operator==(const HelmReadout &) const = default;
 };
 
@@ -134,7 +144,7 @@ inline constexpr double kContactSoonSeconds = 10.0;
 inline constexpr double kHeightMetres = 250.0;
 inline constexpr double kLowMetres = 30.0;
 
-// The share of its tanks a ship's reaction mass or pellets are low at, and the days of oxygen.
+// The share of its tanks a ship's reaction mass or pellets are low at, and the days of air.
 inline constexpr double kLowShare = 0.2;
 inline constexpr double kLowOxygenDays = 5.0;
 
@@ -158,4 +168,8 @@ void ReadStores(const Query::ShipView &ship, const Content::ContentSet &content,
 // seconds, put in the readout: the same over a connection, whose server's numbers are kept to what one
 // could be, so a contact still to come, or one with no speed or no bill, is not told.
 void ReadHull(const Query::ShipView &ship, std::uint64_t step, double fixedStep, HelmReadout &readout);
+
+// The ship's rescue (HelmReadout::rescue), from the snapshot and the content: none for a hull the
+// content has not.
+void ReadRescue(const Query::ShipView &ship, const Content::ContentSet &content, HelmReadout &readout);
 } // namespace Manifest::Client
