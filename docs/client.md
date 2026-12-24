@@ -119,7 +119,7 @@ Font License 1.1, from the repository's own `LICENSE`; it travels with the pack,
 `share/doc/manifest/notosansjp/LICENSE` in the [bundle](host.md#the-distribution). `client_screens`
 fails on a character no face has, which the UI logs and counts as a problem.
 
-The translations are first drafts. They stress the layout now, with German's long words, French's
+German addresses the player as "du". The translations are first drafts. They stress the layout now, with German's long words, French's
 diacritics and Japanese kanji, and native translators replace them before release
 ([scope](scope.md)). A new screen adds its keys to all four tables as it is built; `client_strings`
 fails on any it lacks. The [terminal UI](console.md) prints English outside the tables, as the
