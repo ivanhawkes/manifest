@@ -707,6 +707,10 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    [](ClientModel &model, Arguments arguments) { model.QueueProject(Text(arguments)); });
 	act("cancelProject",
 	    [](ClientModel &model, Arguments arguments) { model.CancelProject(Text(arguments)); });
+	act("setDevelopment",
+	    [](ClientModel &model, Arguments arguments) { model.SetDevelopment(Flag(arguments)); });
+	act("adjustSpendingLimit", [](ClientModel &model, Arguments arguments)
+	    { model.AdjustSpendingLimit(Number(arguments).value_or(0)); });
 
 	// The freight screen's post form, sent only with every number whole, and a contract's actions.
 	act("postFreight",

@@ -631,10 +631,22 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 	font-size: 16dp;
 }
 
-/* The region's queue, under the node pressed. */
+/* The region's queue, under the node pressed, its development policy over its projects. */
 #tree-queued {
 	margin-top: 16dp;
 	border-top: 1dp #45475a; /* Subtle, surface1 */
+}
+
+#tree-limit button {
+	float: right;
+}
+
+#tree-policy {
+	margin-bottom: 12dp;
+}
+
+#tree-policy button {
+	margin-right: 8dp;
 }
 
 .queued {

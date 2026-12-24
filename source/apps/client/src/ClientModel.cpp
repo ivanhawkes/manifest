@@ -85,6 +85,14 @@ constexpr std::int64_t kPriceRoomPercent = 1;
 constexpr std::int64_t kIncomeStep = 50;
 constexpr std::int64_t kMostIncome = 1'000'000;
 
+// A development policy's spending limit where none has been set: some eleven of a project's lots of
+// 45,000 credits (projects' lotCredits) out at once, and half a governance region's treasury. A best
+// guess. What a press moves it by, and so the least the screen goes to, is a lot and a little over:
+// under one nothing would be bought. The most is past any treasury.
+constexpr std::int64_t kDevelopmentLimit = 500'000;
+constexpr std::int64_t kLimitStep = 50'000;
+constexpr std::int64_t kMostLimit = 100'000'000;
+
 // What a press moves a region's fine by, in basis points, and the most the screen goes to; the world
 // refuses one past its tuning's.
 constexpr int kFineStepBps = 10 * static_cast<int>(kBpsPerPercent);
@@ -850,6 +858,8 @@ void RegisterTypes()
 		    .Field<&TreeScreen::known>("known", kSaved)
 		    .Field<&TreeScreen::treasury>("treasury", kSaved)
 		    .Field<&TreeScreen::tendering>("tendering", kSaved)
+		    .Field<&TreeScreen::spendingLimit>("spendingLimit", kSaved)
+		    .Field<&TreeScreen::limitEdited>("limitEdited", kSaved)
 		    .Field<&TreeScreen::queue>("queue", kSaved)
 		    .Field<&TreeScreen::nodes>("nodes", kSaved)
 		    .Field<&TreeScreen::links>("links", kSaved)
@@ -1048,17 +1058,40 @@ void ClientModel::MakeRegionTrees(const Content::ContentSet &content)
 	if (!m_trees.known)
 		return;
 	m_trees.treasury = pRegion->treasury.value_or(0);
-	m_trees.tendering = "off";
-	if (pRegion->development && pRegion->development->tender)
-		m_trees.tendering = pRegion->development->wait == World::DevelopmentWait::None
-		                        ? "on"
-		                        : Jettison::Reflect::EnumName(pRegion->development->wait);
+	const World::Development policy = pRegion->development.value_or(World::Development{});
+	if (const auto draft = m_limitDrafts.find(pRegion->regionId);
+	    draft != m_limitDrafts.end() && draft->second == policy.limit)
+		m_limitDrafts.erase(draft);
+	m_trees.spendingLimit = SpendingLimit(*pRegion);
+	m_trees.limitEdited = policy.tender && m_trees.spendingLimit != policy.limit;
 	const auto [tree, added] = m_regionTrees.try_emplace(pRegion->restorable);
 	if (added)
 		tree->second = MakeRegionTree(content, pRegion->restorable);
 	ShowRegionTree(
 	    m_trees, tree->second, content, *pRegion, m_snapshot.ports,
 	    m_pWorld != nullptr ? m_pWorld->FixedStep() : Host::kFixedStep, m_treeNode);
+
+	// The policy keeps why it last waited until it tenders again, which no project past gathering its
+	// goods waits on.
+	const bool gathering =
+	    std::ranges::find(
+	        m_trees.queue, Jettison::Reflect::EnumName(World::ProjectPhase::Tendering),
+	        &TreeProject::phase) != m_trees.queue.end();
+	if (!policy.tender)
+		m_trees.tendering = "off";
+	else if (policy.wait == World::DevelopmentWait::None || !gathering)
+		m_trees.tendering = "on";
+	else
+		m_trees.tendering = Jettison::Reflect::EnumName(policy.wait);
+}
+
+
+std::int64_t ClientModel::SpendingLimit(const Query::RegionView &region) const
+{
+	if (const auto draft = m_limitDrafts.find(region.regionId); draft != m_limitDrafts.end())
+		return draft->second;
+	return region.development && region.development->limit > 0 ? region.development->limit
+	                                                           : kDevelopmentLimit;
 }
 
 
@@ -1118,6 +1151,26 @@ Receipt ClientModel::CancelProject(const std::string &projectId)
 	return Send(
 	    Procurement::kCancelProject, Procurement::kVersion,
 	    Procurement::CancelProject{pRegion->regionId, projectId});
+}
+
+
+Receipt ClientModel::SetDevelopment(bool tender)
+{
+	const Query::RegionView *pRegion = TreeRegion();
+	if (pRegion == nullptr)
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Procurement::kSetDevelopment, Procurement::kVersion,
+	    Procurement::SetDevelopment{pRegion->regionId, tender, SpendingLimit(*pRegion)});
+}
+
+
+void ClientModel::AdjustSpendingLimit(std::int64_t steps)
+{
+	const Query::RegionView *pRegion = TreeRegion();
+	if (pRegion != nullptr && pRegion->treasury)
+		m_limitDrafts[pRegion->regionId] =
+		    std::clamp(SpendingLimit(*pRegion) + steps * kLimitStep, kLimitStep, kMostLimit);
 }
 
 

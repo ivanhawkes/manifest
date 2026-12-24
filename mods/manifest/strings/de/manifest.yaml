@@ -384,9 +384,13 @@ manifest:
       working: "In Arbeit: {{project.percent}} % fertig"
       paused: "Pausiert bei {{project.percent}} %: Es fehlt, womit daran gearbeitet wird"
     tendering:
+      on: "Die Region kauft die Güter für ihre Warteschlange: Ihre Entwicklungspolitik ist an."
       off: "Die Region kauft keine Güter für ihre Warteschlange: Ihre Entwicklungspolitik ist aus."
       limit: "Die Region hat ihr Ausgabenlimit erreicht und wartet mit weiteren Käufen."
       funds: "Die Kasse kann die nächsten Güter nicht bezahlen."
+      spending: "Ausgabenlimit: {{trees.spendingLimit | thousands}} Credits gleichzeitig in Ausschreibungen"
+      turnOn: "Güter kaufen lassen"
+      turnOff: "Kauf beenden"
     name:
       SkillShipShieldsFront: "Bugschilde"
       SkillShipShieldsSide: "Seitenschilde"

@@ -385,9 +385,13 @@ manifest:
       working: "At work: {{project.percent}}% done"
       paused: "Paused at {{project.percent}}%: it lacks what it is worked with"
     tendering:
+      on: "The region is buying its queue’s goods: its development policy is on."
       off: "The region is not buying goods for its queue: its development policy is off."
       limit: "The region has reached its spending limit and waits to buy more goods."
       funds: "The treasury cannot pay for the next goods."
+      spending: "Spending limit: {{trees.spendingLimit | thousands}} credits in tenders at once"
+      turnOn: "Buy the queue’s goods"
+      turnOff: "Stop buying"
     name:
       SkillShipShieldsFront: "Forward Shield Bank"
       SkillShipShieldsSide: "Beam Shield Bank"

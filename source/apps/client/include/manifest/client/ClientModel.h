@@ -915,6 +915,12 @@ class ClientModel
 	Command::Receipt QueueProject(const std::string &projectId);
 	Command::Receipt CancelProject(const std::string &projectId);
 
+	// The goods its queue needs tendered for, or no longer, up to the spending limit its window shows
+	// (Procurement::SetDevelopment): its policy's, or a default where none has been set. Steps
+	// move the limit on the screen alone until it is sent.
+	Command::Receipt SetDevelopment(bool tender);
+	void AdjustSpendingLimit(std::int64_t steps);
+
 	// The snapshot and the screen made from it again, and the last request's answer taken if it has
 	// come.
 	void Refresh();
@@ -1351,6 +1357,9 @@ class ClientModel
 	const Query::ShipView *TreeShip() const;
 	const Query::RegionView *TreeRegion() const;
 
+	// The spending limit shown for the region.
+	std::int64_t SpendingLimit(const Query::RegionView &region) const;
+
 	// The routes, made from the snapshot's trips.
 	void MakeRoutes();
 
@@ -1376,6 +1385,9 @@ class ClientModel
 
 	// The basic incomes, by region, likewise.
 	std::map<std::string, Trade::SetBasicIncome> m_incomeDrafts;
+
+	// The development policies' spending limits, by region, likewise.
+	std::map<std::string, std::int64_t> m_limitDrafts;
 
 	// And their fines, likewise; the region's draft, made from what it fines now.
 	std::map<std::string, Manifest::Travel::SetFines> m_fineDrafts;

@@ -86,17 +86,20 @@
 			<p id="tree-had" data-if="trees.kind == 'regions' &amp;&amp; trees.detail.state == 'complete'">[[manifest.trees.had]]</p>
 			<div id="tree-queued" data-if="trees.kind == 'regions'">
 				<h3>[[manifest.trees.theQueue]]</h3>
+				<div id="tree-tendering" data-class-warning="trees.tendering != 'on' &amp;&amp; trees.queue.size &gt; 0">
+					<p data-if="trees.tendering == 'on'">[[manifest.trees.tendering.on]]</p>
+					<p data-if="trees.tendering == 'off'">[[manifest.trees.tendering.off]]</p>
+					<p data-if="trees.tendering == 'SpendingLimit'">[[manifest.trees.tendering.limit]]</p>
+					<p data-if="trees.tendering == 'InsufficientFunds'">[[manifest.trees.tendering.funds]]</p>
+				</div>
+				<p id="tree-limit"><button id="limit-more" data-event-click="adjustSpendingLimit(1)">+</button><button id="limit-less" data-event-click="adjustSpendingLimit(-1)">-</button>[[manifest.trees.tendering.spending]]</p>
+				<p id="tree-policy"><button id="tendering-on" class="act" data-if="trees.tendering == 'off'" data-event-click="setDevelopment(true)">[[manifest.trees.tendering.turnOn]]</button><button id="tendering-off" class="act" data-if="trees.tendering != 'off'" data-event-click="setDevelopment(false)">[[manifest.trees.tendering.turnOff]]</button><button id="limit-apply" class="act" data-if="trees.limitEdited" data-event-click="setDevelopment(true)">[[manifest.autopilot.apply]]</button></p>
 				<p data-if="trees.queue.size == 0">[[manifest.trees.empty]]</p>
 				<div data-for="project, i : trees.queue"><div class="queued">
 					<button data-attr-id="'cancel-' + i" data-if="project.cancellable" data-event-click="cancelProject(project.projectId)">[[manifest.trees.cancel]]</button>
 					<p data-attr-id="'queued-' + i">{{i + 1}}. <span data-if="project.rank &gt; 0">[[manifest.trees.projectRank]]</span><span data-if="project.rank == 0">{{project.name}}</span></p>
 					<p class="muted"><span data-if="project.phase == 'Queued'">[[manifest.trees.phase.queued]]</span><span data-if="project.phase == 'Tendering'">[[manifest.trees.phase.gathering]]</span><span data-if="project.phase == 'Working'">[[manifest.trees.phase.working]]</span><span data-if="project.phase == 'Paused'">[[manifest.trees.phase.paused]]</span></p>
 				</div></div>
-				<div id="tree-tendering" class="warning" data-if="trees.queue.size &gt; 0">
-					<p data-if="trees.tendering == 'off'">[[manifest.trees.tendering.off]]</p>
-					<p data-if="trees.tendering == 'SpendingLimit'">[[manifest.trees.tendering.limit]]</p>
-					<p data-if="trees.tendering == 'InsufficientFunds'">[[manifest.trees.tendering.funds]]</p>
-				</div>
 			</div>
 		</div>
 		<div id="trees-foot">

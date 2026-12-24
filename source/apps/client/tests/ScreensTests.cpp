@@ -2385,6 +2385,47 @@ TEST_CASE("The regions' trees queue and cancel for a governor, and keep another'
 	REQUIRE(game.Press("cancel-1"));
 	frame();
 	CHECK(game.Model()->Trees().queue.size() == 1);
+
+	// Its development policy, turned on and off and its limit changed where the window warns of it.
+	const auto press = [&](const char *pButton)
+	{
+		REQUIRE(game.Press(pButton));
+		frame();
+		return text("status");
+	};
+	const auto warned = [&ui]
+	{ return ui.Context().GetRootElement()->GetElementById("tree-tendering")->IsClassSet("warning"); };
+	CHECK(text("tree-tendering").find("policy is off") != std::string::npos);
+	CHECK(warned());
+	CHECK_FALSE(game.Press("tendering-off"));
+	CHECK(press("tendering-on") == "Done.");
+	CHECK(text("tree-tendering").find("policy is on") != std::string::npos);
+	CHECK_FALSE(warned());
+	CHECK_FALSE(game.Press("limit-apply"));
+	press("limit-more");
+	CHECK(text("tree-limit").find("550,000 credits") != std::string::npos);
+	CHECK(press("limit-apply") == "Done.");
+	CHECK_FALSE(game.Press("limit-apply"));
+	press("limit-less");
+
+	// Fixture state: the region's government another's, as the player presses, so the command refuses.
+	entt::registry &registry = world.Registry();
+	std::string &director =
+	    registry
+	        .get<Manifest::World::Organisation>(
+	            Manifest::Host::HostedServices(*session).identities.Require(
+	                Manifest::World::Kind::Organisation,
+	                registry
+	                    .get<Manifest::World::Region>(
+	                        Manifest::Host::HostedServices(*session).identities.Require(
+	                            Manifest::World::Kind::Region, "RegionGlaukosEast"))
+	                    .governorId))
+	        .principalId;
+	const std::string player = std::exchange(director, "Another");
+	CHECK(press("limit-apply") == "Not allowed.");
+	director = player;
+	frame();
+	CHECK(press("tendering-off") == "Done.");
 	CHECK(ui.Problems() == 0);
 	for (const std::string_view language : {"en", "fr", "de", "ja"})
 	{

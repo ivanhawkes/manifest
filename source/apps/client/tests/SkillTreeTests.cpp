@@ -13,6 +13,7 @@
 #include <doctest/doctest.h>
 
 #include <jettison/host/Session.h>
+#include <jettison/reflect/Reflect.h>
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/client/ClientModel.h>
@@ -356,6 +357,9 @@ TEST_CASE("A region's tree shows its governor what it knows, builds and can queu
 	CHECK(model.Trees().queue.empty());
 	CHECK(model.Trees().treasury == 0);
 	CHECK(answer(model.QueueProject("ProjectSmelting2")) == Result::NotAuthorised);
+	model.AdjustSpendingLimit(1);
+	CHECK(answer(model.SetDevelopment(true)) == Result::NotAuthorised);
+	CHECK(model.Trees().spendingLimit == 0);
 
 	registry
 	    .get<Manifest::World::Account>(
@@ -365,7 +369,30 @@ TEST_CASE("A region's tree shows its governor what it knows, builds and can queu
 	REQUIRE(answer(model.BuyRegion(kEast)) == Result::Succeeded);
 	REQUIRE(model.Trees().known);
 	CHECK(model.Trees().treasury > 0);
+
+	// Its development policy, off, with a limit filled in: set, changed on the screen until it is sent,
+	// never to one that buys nothing, and turned off with its limit kept.
 	CHECK(model.Trees().tendering == "off");
+	CHECK(model.Trees().spendingLimit == 500'000);
+	const auto adjust = [&model](std::int64_t steps)
+	{
+		model.AdjustSpendingLimit(steps);
+		model.Refresh();
+	};
+	adjust(1);
+	CHECK(model.Trees().spendingLimit == 550'000);
+	CHECK_FALSE(model.Trees().limitEdited);
+	REQUIRE(answer(model.SetDevelopment(true)) == Result::Succeeded);
+	CHECK(model.Trees().tendering == "on");
+	CHECK_FALSE(model.Trees().limitEdited);
+	adjust(-100);
+	CHECK(model.Trees().spendingLimit == 50'000);
+	CHECK(model.Trees().limitEdited);
+	REQUIRE(answer(model.SetDevelopment(true)) == Result::Succeeded);
+	CHECK_FALSE(model.Trees().limitEdited);
+	REQUIRE(answer(model.SetDevelopment(false)) == Result::Succeeded);
+	CHECK(model.Trees().tendering == "off");
+	CHECK(model.Trees().spendingLimit == 50'000);
 	const entt::entity region = services.identities.Require(Manifest::World::Kind::Region, kEast);
 
 	// The project it had, still first.
@@ -428,15 +455,24 @@ TEST_CASE("A region's tree shows its governor what it knows, builds and can queu
 	CHECK(NodeOf(model, "FacilityCoalPlant").state == "partial");
 	CHECK_FALSE(choose("FacilityCoalPlant").projectId.empty());
 	CHECK(choose("SkillPowerGeneration").needs.back().met);
+	for (const auto wait :
+	     {Manifest::World::DevelopmentWait::SpendingLimit,
+	      Manifest::World::DevelopmentWait::InsufficientFunds})
+	{
+		registry.emplace_or_replace<Manifest::World::Development>(region, true, 1, wait);
+		model.Refresh();
+		CHECK(model.Trees().tendering == Jettison::Reflect::EnumName(wait));
+	}
 	auto &project = registry.get<Manifest::World::Project>(services.identities.Require(
 	    Manifest::World::Kind::Project, Manifest::World::ProjectId(kEast, "ProjectBronzeMetallurgy")));
 	project.phase = Manifest::World::ProjectPhase::Working;
 	project.worked = Manifest::Procurement::Steps(7, world.FixedStep()) / 2;
-	registry.emplace_or_replace<Manifest::World::Development>(region, true, 1);
 	model.Refresh();
 	CHECK(model.Trees().queue.front().percent == 50);
 	CHECK_FALSE(model.Trees().queue.front().cancellable);
 	CHECK(NodeOf(model, "ProjectBronzeMetallurgy").progress == 50);
+
+	// Its goods all in, nothing waits on the policy.
 	CHECK(model.Trees().tendering == "on");
 }
 
@@ -544,6 +580,8 @@ TEST_CASE("Over a server a region's governor queues and cancels, and another pla
 	REQUIRE(until([&] { return ada.Trees().queue.size() == 2; }));
 	(void)ada.CancelProject(projectId);
 	CHECK(until([&] { return ada.Trees().queue.size() == 1; }));
+	(void)ada.SetDevelopment(true);
+	CHECK(until([&] { return !ada.Trees().tendering.empty() && ada.Trees().tendering != "off"; }));
 
 	REQUIRE(until(
 	    [&]
@@ -556,4 +594,5 @@ TEST_CASE("Over a server a region's governor queues and cancels, and another pla
 	CHECK_FALSE(bea.Trees().known);
 	CHECK(bea.Trees().nodes.empty());
 	CHECK(bea.Trees().queue.empty());
+	CHECK(bea.Trees().tendering.empty());
 }

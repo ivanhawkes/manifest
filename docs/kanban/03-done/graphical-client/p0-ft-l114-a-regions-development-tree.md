@@ -31,9 +31,14 @@ region than they may today.
 - The items' names and descriptions in the four string tables.
 - Pictures for bronze metallurgy, an axe in its mould and then hafted, and the public port, a control tower and its ships, which
   [L116](p0-ft-l116-icons-for-the-tech-trees.md) had not: its `data` check now takes its items from the trees themselves.
+- The region's [development policy](../../../governance.md#unattended-development), which buys the queue's goods, turned on and off
+  over the queue with its spending limit, and what it waits for said there.
 
 ## Decided
 
+- The spending limit is 500,000 credits until the governor sets one, moved by 50,000 a press and never under it, since a
+  project's lots are about 45,000: best guesses.
+- Why the policy waits is shown only while a project gathers its goods, as the world keeps the last reason until it tenders again.
 - What a region knows and its facilities are shown to its governor and the Administrator alone, as its queue and treasury are
   ([D-205](../../../decision-ledger.md#d-205)). For another's region the window gives the lines every player has today.
 - A project is offered only where all it needs is there or before it in the queue. The command takes one that is not, which would
@@ -46,6 +51,3 @@ region than they may today.
 refusal, alone; and queues and cancels over an in-process server, where another player's model has none of it. `client_screens`
 does so from the buttons, in four languages; `query` and `remote` hold what each actor is sent. Looked at on lavapipe at 1920 x 1080
 and 2560 x 1440, in English and German.
-
-**Left open:** the client cannot set a region's development policy, so nothing buys its queue's goods until the console does
-(`development`); the window says so.

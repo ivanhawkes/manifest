@@ -476,8 +476,8 @@ or a project holding what it does not take ([what a load refuses](world.md#what-
 The console and the TUI send each command: `found`, `buy`, `project queue` and `cancel`, `development`, `tax`,
 and `tender publish`, `cancel`, `bid`, `withdraw`, `deliver` and `abandon` ([the console](console.md#the-commands)),
 `tenders <venue>` lists a venue's tenders, and `observe` prints the player's own tenders and the regions from the snapshot. A client or a test sends them
-through `Command::Requests`. The graphical client queues and cancels a region's projects in
-[its skill tree](client.md#the-skill-trees).
+through `Command::Requests`. The graphical client queues and cancels a region's projects, and sets
+its development policy, in [its skill tree](client.md#the-skill-trees).
 
 A project and its recipe, from `data/tuning/balance.yaml`:
 

@@ -384,9 +384,13 @@ manifest:
       working: "作業中: {{project.percent}}% 完了"
       paused: "{{project.percent}}% で中断: 作業に必要なものがありません"
     tendering:
+      on: "開発方針が入っており、地域は予定のための物資を買っています。"
       off: "開発方針が切られているため、地域は予定のための物資を買っていません。"
       limit: "地域は支出の上限に達し、次の物資の購入を待っています。"
       funds: "財政は次の物資の代金を払えません。"
+      spending: "支出の上限：同時の入札に{{trees.spendingLimit | thousands}}クレジットまで"
+      turnOn: "予定の物資を買う"
+      turnOff: "購入をやめる"
     name:
       SkillShipShieldsFront: "前方シールド"
       SkillShipShieldsSide: "側面シールド"

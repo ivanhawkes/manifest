@@ -214,7 +214,8 @@ struct TreeSubject
 // The skill trees' window: the trees of its kind, and the one chosen. A region's is known, with its
 // treasury and queue, to its governor alone; of another's the window says what any player may see. Its
 // tendering is whether its development policy has its queue's goods tendered for: "on", "off", or why
-// it waits, Manifest.World.DevelopmentWait's name.
+// the project gathering its goods waits, Manifest.World.DevelopmentWait's name; with the spending limit
+// as the player has it, and whether a policy that is on has another.
 struct TreeScreen
 {
 	std::string kind;
@@ -223,6 +224,8 @@ struct TreeScreen
 	bool known{true};
 	std::int64_t treasury{0};
 	std::string tendering;
+	std::int64_t spendingLimit{0};
+	bool limitEdited{false};
 	std::vector<TreeProject> queue;
 	std::vector<TreeNode> nodes;
 	std::vector<TreeLink> links;

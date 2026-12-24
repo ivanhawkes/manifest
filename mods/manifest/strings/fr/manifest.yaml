@@ -384,9 +384,13 @@ manifest:
       working: "En travaux : {{project.percent}} % faits"
       paused: "En pause à {{project.percent}} % : il manque de quoi y travailler"
     tendering:
+      on: "La région achète les biens de sa file : sa politique de développement est active."
       off: "La région n’achète pas de biens pour sa file : sa politique de développement est inactive."
       limit: "La région a atteint sa limite de dépenses et attend pour acheter d’autres biens."
       funds: "Le trésor ne peut pas payer les prochains biens."
+      spending: "Limite de dépenses : {{trees.spendingLimit | thousands}} crédits en appels d’offres à la fois"
+      turnOn: "Acheter les biens de la file"
+      turnOff: "Cesser d’acheter"
     name:
       SkillShipShieldsFront: "Boucliers avant"
       SkillShipShieldsSide: "Boucliers latéraux"
