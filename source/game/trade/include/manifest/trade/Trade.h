@@ -59,8 +59,9 @@ struct BuyReport
 // cancels it, which gives the totes back as available to load. Place's checks and matching apply to a
 // sell, its order marked World::Order::consigned; and, before anything is written, that the totes are
 // within what the market's warehouse still lists (market.consignmentMarketTotes) and the company's
-// share of it (market.consignmentCompanyTotes), the whole refused CapacityExceeded. While it rests each
-// tote pays market.consignmentFeePerToteDay to the venue on each day's last step (Storage).
+// share of it (market.consignmentCompanyTotes), each again for every tier of warehousing the station
+// has (L115, D-206), the whole refused CapacityExceeded. While it rests each tote pays
+// market.consignmentFeePerToteDay to the venue on each day's last step (Storage).
 struct Consign
 {
 	std::string venueId;
@@ -128,8 +129,8 @@ struct CollectWarrant
 // contract's. Refused, writing nothing, for a sender who directs no company (NotAuthorised), a venue or
 // an item its market does not list (UnknownTarget), a port site not yet built (WrongVenue), a licensed
 // item, which only its venue sells (NotAuthorised), no totes or more than
-// market.consignmentCompanyTotes, the most one receipt holds (InvalidQuantity), a price below 1 or,
-// with its fee, past an account's (InvalidPrice), days below 1 or past market.forwardMostDays
+// a company's consignment share there, the most one receipt holds (InvalidQuantity), a price below 1
+// or, with its fee, past an account's (InvalidPrice), days below 1 or past market.forwardMostDays
 // (InvalidQuantity), a company already a side of procurement.maxOpenTenders contracts (LimitReached)
 // and too few credits for the margin (InsufficientFunds). Unaccepted by its due step, it lapses and the
 // margin returns.

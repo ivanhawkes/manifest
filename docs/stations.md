@@ -443,6 +443,8 @@ What they do:
 - **Refit Docks** sell them `stations.refitDiscountBps`, a tenth, cheaper; the operator's share is of the lower price.
 - **Dry Dock** does nothing yet: selling whole ships is
   [L48](kanban/01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)'s.
+- **Warehousing**, a tier, adds a market's [consignment storage](trading.md#consignment) again: 2,000 totes in all and
+  200 for each company, their storage fees paid to the station as ever.
 
 What a station may hold is one rule, `Content::StationFits`: yard skills of the game mode, each once, within its
 `maxTiers` and with what it requires held too. A scenario's venues, a purchase and a save are all held to it. Modular Hull Production is not for sale.
@@ -680,7 +682,7 @@ How these were built is recorded in
 
 | Where | What |
 | --- | --- |
-| `source/game/company/include/manifest/company/Company.h` | `Service`, `SetFees`, `Provision`; `kLifeSupportSystem`, `kPricingSystem`, `kBerthSystem` |
+| `source/game/company/include/manifest/company/Company.h` | `Service`, `SetFees`, `UpgradeStation`, `UpgradePrice`, `Provision`; `kLifeSupportSystem`, `kPricingSystem`, `kBerthSystem` |
 | `source/game/company/src/Company.cpp` | Connections and draw (`Breathe`), `Refilled`, `Replaced`, `Exchanged`, `FeesSet`, `Price`, `Berth`, `Accrue` |
 | `source/game/company/src/Ports.cpp` | `StartPort`, `DeliverPort`, `AbandonPort`, `kPortSystem` (`Advance`, `Build`, `Close`) |
 | `source/game/travel/src/Travel.cpp` | The docking fee and arrears paid as a journey starts; `SetTerms`, `Book`, `CancelBooking`, the docks' admission and rank (`Admit`, `Rank`), a visit's start, docking fee and queue window |

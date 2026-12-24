@@ -1076,6 +1076,43 @@ TEST_CASE("A forward contract defaulted on is settled by its margins, and one un
 }
 
 
+TEST_CASE(
+    "Each tier of a station's warehousing adds the consignment caps again, for all that they bound")
+{
+	Hosted hosted{false, Capped()};
+	Unfunded(hosted);
+	hosted.Give("CompanyA", 9);
+	hosted.Give("CompanyB", 9);
+	const auto fit = [&](std::string_view venueId, int tier)
+	{
+		hosted.world.Registry().emplace_or_replace<World::Systems>(
+		    hosted.identities.Require(Kind::Market, venueId),
+		    std::vector<World::Fitting>{{"SkillYardOutfitting", 1}, {"SkillYardWarehousing", tier}});
+	};
+
+	// Three totes a company and five in all; another station's warehousing adds nothing here.
+	fit("VenueBreidablik", 3);
+	CHECK(Listed(hosted, kAda, 4, Credits(100)) == Result::CapacityExceeded);
+	CHECK(Promised(hosted, kBea, 4, 1'000, 1, true) == Result::InvalidQuantity);
+
+	// One tier: six a company, ten in all.
+	fit(kPhestos, 1);
+	CHECK(Promised(hosted, kBea, 7, 1'000, 1, true) == Result::InvalidQuantity);
+	CHECK(Promised(hosted, kBea, 6, 1'000, 1, true) == Result::Succeeded);
+	CHECK(Listed(hosted, kAda, 7, Credits(100)) == Result::CapacityExceeded);
+	REQUIRE(Listed(hosted, kAda, 6, Credits(100)) == Result::Succeeded);
+	CHECK(Issued(hosted, kBea, 5) == Result::CapacityExceeded);
+	REQUIRE(Issued(hosted, kBea, 3) == Result::Succeeded);
+
+	// Bea's receipt, bought, would pass Ada's six; a second tier's nine take it.
+	const std::string bea = HeldWarrant(hosted, "CompanyB")->first;
+	REQUIRE(Ran(hosted, kBea, kOfferWarrant, OfferWarrant{bea, 100}) == Result::Succeeded);
+	CHECK(Ran(hosted, kAda, kBuyWarrant, BuyWarrant{bea, 3, 100}) == Result::CapacityExceeded);
+	fit(kPhestos, 2);
+	CHECK(Ran(hosted, kAda, kBuyWarrant, BuyWarrant{bea, 3, 100}) == Result::Succeeded);
+}
+
+
 TEST_CASE("A forward contract is refused past its bounds, and writes nothing")
 {
 	Hosted hosted;

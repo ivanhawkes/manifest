@@ -18,9 +18,22 @@ A station's own tech tree, bought by whoever operates it, and its window among t
 
 ## What remains
 
-The user asked for a screen for it on 2026-12-24, but a station has nothing to upgrade in the hosted game: the shipyards' skills
-(`data/skill-tree/shipyards.yaml`: Dry Dock, Outfitting Lines, Refit Docks, Modular Hull Production) act in the
-[sandbox](../../../sandbox.md) alone. The mechanic comes first, then its window.
+The rules are built (below); the window is not. The Stations window goes third among the skill trees', with the stations the
+player operates and those their ships are docked at, each upgrade's goods as "have / need" and its refusals, and Warehousing's
+name and text in the four languages. The ship window shows the price at the docked station (`Company::UpgradePrice`) and says
+when it has no Outfitting Lines: until then a purchase elsewhere is only refused `WrongVenue`.
+
+## Built (2026-12-24)
+
+- A private port's takings, which nothing ever paid out, go to its company as each day ends
+  ([stations](../../../stations.md#port-construction)).
+- The yards' tree has Outfitting Lines at its root and the new Warehousing; four offers are a station's, priced in goods, and a
+  scenario's venue authors what its station starts with.
+- `Manifest.Company.UpgradeStation` buys a tier with goods the operator's company holds at the station; the upgrades are the
+  station's whoever runs it next, in the snapshot for every player, and in the console's `port upgrade` and `port sites`
+  ([station upgrades](../../../stations.md#station-upgrades), [D-206](../../../decision-ledger.md#d-206)).
+- Ships' upgrades are sold only at Outfitting Lines, a fifth of the price the operator's, a tenth cheaper at Refit Docks.
+- Each tier of Warehousing adds a market's consignment caps again.
 
 ## Settled (the user's, 2026-12-24)
 

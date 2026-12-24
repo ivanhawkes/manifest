@@ -160,7 +160,9 @@ Only limit orders exist. There is no market order and no immediate-or-cancel ord
 `Unload` first) as a sell [order](glossary.md#order) that never expires ([D-171](decision-ledger.md#d-171)),
 marked `consigned`. It is `Place`'s sell in every other way, its checks and matching, so a bid it crosses fills
 it at once; and it is refused `CapacityExceeded`, nothing written, when its totes with those already listed
-pass `market.consignmentMarketTotes` at the venue or `market.consignmentCompanyTotes` of the company's.
+pass `market.consignmentMarketTotes` at the venue or `market.consignmentCompanyTotes` of the company's. Each tier
+of a station's [Warehousing](stations.md#station-upgrades) adds both again there, for listings, receipts and forward
+contracts alike.
 
 The listing rests until it fills or the owner cancels it, which gives its totes back as available to load; a
 fill transfers title as any does. On each day's last step `manifest.economy` takes `market.consignmentFeePerToteDay`
@@ -207,8 +209,8 @@ and due step. The margins are held in a `BondAccount` of its ID.
   the last step of the day 1 to `market.forwardMostDays` days ahead, to every other company. The writer need not hold
   the goods. Its margin, `market.forwardMarginBps` of the price rounded up, leaves its account. It is refused
   `NotAuthorised` for no company or a licensed item, `UnknownTarget` for a venue or item its market does not list,
-  `WrongVenue` for a port not yet built, `InvalidQuantity` for no totes, more than `market.consignmentCompanyTotes`
-  (the most one receipt holds) or days out of range, `InvalidPrice`, `InsufficientFunds`, and `LimitReached` for a
+  `WrongVenue` for a port not yet built, `InvalidQuantity` for no totes, more than a company's consignment share
+  there (the most one receipt holds) or days out of range, `InvalidPrice`, `InsufficientFunds`, and `LimitReached` for a
   company already a side of `procurement.maxOpenTenders` contracts.
 - **Acceptance.** `AcceptForward` takes the other side, naming the totes, price and due step as its sender saw them
   (`InvalidPrice` when any differs), and puts up the same margin. Its writer cannot, and nobody can twice (`Closed`).

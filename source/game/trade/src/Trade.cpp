@@ -39,6 +39,7 @@
 #include <manifest/types/Pricing.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/FromContent.h>
+#include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/World.h>
@@ -1227,15 +1228,31 @@ Consigned ConsignedAt(
 }
 
 
-// Whether the venue's warehouse stores so many litres more within market.consignmentMarketTotes in all
-// and the company's share within market.consignmentCompanyTotes.
+// The most litres of consignments the venue's warehouse stores, in all and for one company:
+// market.consignmentMarketTotes and market.consignmentCompanyTotes, and each again for every tier of
+// warehousing its station has (D-206).
+Consigned MostConsigned(const entt::registry &registry, const Rules &rules, const std::string &venueId)
+{
+	const Content::MarketTuning &tuning = rules.pContent->tuning.market;
+	const auto *pUpgrades =
+	    registry.try_get<const World::Systems>(rules.identities.Require(Kind::Market, venueId));
+	const std::uint64_t litres =
+	    Core::kLitresPerTote *
+	    (1 + static_cast<std::uint64_t>(
+	             pUpgrades ? World::Added(
+	                             *rules.pContent, pUpgrades->fitted, Core::EffectStat::YardWarehouses)
+	                       : 0.0));
+	return {tuning.consignmentMarketTotes * litres, tuning.consignmentCompanyTotes * litres};
+}
+
+
+// Whether the venue's warehouse stores so many litres more within MostConsigned, in all and as the
+// company's share.
 bool WithinShare(
     const entt::registry &registry, const Rules &rules, const std::string &venueId,
     const std::string &companyId, std::uint64_t litres)
 {
-	const Content::MarketTuning &tuning = rules.pContent->tuning.market;
-	const std::uint64_t market = tuning.consignmentMarketTotes * Core::kLitresPerTote;
-	const std::uint64_t company = tuning.consignmentCompanyTotes * Core::kLitresPerTote;
+	const auto [market, company] = MostConsigned(registry, rules, venueId);
 	const Consigned listed = ConsignedAt(registry, rules, venueId, companyId);
 	return listed.market <= market && litres <= market - listed.market && listed.company <= company &&
 	       litres <= company - listed.company;
@@ -1426,8 +1443,7 @@ Result WarrantBought(SimWorld &world, const Rules &rules, const Actor &actor, co
 	    !ledger.Credit(Kind::VenueAccount, warrant.venueId, *fee) ||
 	    !ledger.Credit(Kind::VenueAccount, warrant.venueId, *fee))
 		return Result::InvalidQuantity;
-	const std::uint64_t share =
-	    rules.pContent->tuning.market.consignmentCompanyTotes * Core::kLitresPerTote;
+	const std::uint64_t share = MostConsigned(registry, rules, warrant.venueId).company;
 	const std::uint64_t held = ConsignedAt(registry, rules, warrant.venueId, buyer).company;
 	if (held > share || Litres(rules, warrant.itemId, warrant.totes) > share - held)
 		return Result::CapacityExceeded;
@@ -1549,7 +1565,7 @@ Result ForwardOffered(
 	const Content::MarketTuning &tuning = rules.pContent->tuning.market;
 	if (offer.totes == 0 ||
 	    Litres(rules, offer.itemId, offer.totes) >
-	        tuning.consignmentCompanyTotes * Core::kLitresPerTote ||
+	        MostConsigned(registry, rules, offer.venueId).company ||
 	    offer.days == 0 || offer.days > tuning.forwardMostDays)
 		return Result::InvalidQuantity;
 	if (offer.price < 1 || !SaleFee(rules, offer.price))
