@@ -1418,6 +1418,12 @@ TEST_CASE("A loan against a receipt is lent as asked and repaid with its interes
 	CHECK(hosted.Credits() == credits);
 	CHECK_FALSE(LoanBy(hosted, "Loan2"));
 	CHECK(
+	    hosted.world.Registry()
+	        .get<World::SocialScore>(hosted.identities.Find(Kind::Company, "CompanyB"))
+	        .marks ==
+	    std::vector<World::Mark>{
+	        {World::Conduct::LoanRepaid, 10, hosted.world.Clock().Step() - 1, "CompanyA"}});
+	CHECK(
 	    HeldWarrant(hosted, "CompanyB")->second ==
 	    World::Warrant{"CompanyB", "VenueKaupangr", "ItemFurs", 3, 0});
 }
@@ -1448,6 +1454,11 @@ TEST_CASE("A loan not repaid is taken from its borrower's account, or its goods 
 		    HeldWarrant(hosted, "CompanyA")->second ==
 		    World::Warrant{"CompanyA", "VenueKaupangr", "ItemFurs", 3, 0});
 		CHECK(Activities(hosted, "loan-default").size() == 2);
+		CHECK(
+		    hosted.world.Registry()
+		        .get<World::SocialScore>(hosted.identities.Find(Kind::Company, "CompanyB"))
+		        .marks ==
+		    std::vector<World::Mark>{{World::Conduct::LoanDefaulted, -50, kDue, "CompanyA"}});
 	}
 	SUBCASE("its storage goes unpaid before it is due")
 	{

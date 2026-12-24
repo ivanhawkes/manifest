@@ -463,6 +463,25 @@ rescue:
   accelerationMilliG: 250
   airDays: 10
 
+# A company's social score (L122, D-215), all best guesses: from 500 on a scale of 0 to 1,000, drifting a twentieth of
+# the way back to the start each day, so half of a mark is lived down in a fortnight. A good mark is
+# made once a week a kind and only for a deal of 1,000 credits, so the most arranged deals can hold is 25 points
+# a kind. Nothing reads the score yet.
+social:
+  start: 500
+  most: 1000
+  driftBps: 500
+  leastCredits: 1000
+  restDays: 7
+  smuggling: -60
+  freightFailed: -40
+  freightDelivered: 10
+  tenderFailed: -40
+  tenderDelivered: 10
+  loanDefaulted: -50
+  loanRepaid: 10
+  override: -40
+
 market:
   # What a venue takes from each side of a fill, in basis points of its gross (D-083).
   listingFeeBps: 40

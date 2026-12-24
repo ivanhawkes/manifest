@@ -465,6 +465,13 @@ std::any Identities::Prepare(
 				        "a fine is owed to '{}' of '{}', which the world does not hold", debt.id,
 				        debt.organisationId));
 	}
+	for (const auto [entity, social] : loaded.view<const SocialScore>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(social, m_social))
+			reader.Fail(*problem);
+		if (!loaded.all_of<Company>(entity))
+			reader.Fail("a social score is no company's");
+	}
 	for (const auto [entity, fines] : loaded.view<const Fines>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(fines))

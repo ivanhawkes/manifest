@@ -2267,6 +2267,10 @@ TEST_CASE(
 	CHECK(paying.Journey().fine == kFine);
 	CHECK_FALSE(paying.world.Registry().all_of<World::Debts>(company(paying)));
 	CHECK(
+	    paying.world.Registry().get<World::SocialScore>(company(paying)).marks ==
+	    std::vector<World::Mark>{
+	        {World::Conduct::Override, -40, paying.Journey().started, std::string{kBriseis}}});
+	CHECK(
 	    paying.world.Registry().get<World::Licences>(company(paying)).polities ==
 	    std::vector{authority});
 

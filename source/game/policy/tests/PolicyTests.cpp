@@ -2443,6 +2443,39 @@ TEST_CASE("Forty days on, no trader in the scenario has been rescued")
 }
 
 
+TEST_CASE("Nothing reads a social score: a world of other scores steps the same but for them")
+{
+	constexpr std::uint64_t kDays = 10;
+	const auto run = [](bool scored)
+	{
+		Hosted hosted;
+		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+		REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+		entt::registry &registry = hosted.world.Registry();
+		if (scored)
+		{
+			// The worst and the best in turn, each held there by a mark of the same step.
+			int score = 0;
+			for (const entt::entity company : registry.view<const World::Company>())
+			{
+				registry.emplace<World::SocialScore>(
+				    company, score, std::uint64_t{0},
+				    std::vector<World::Mark>{
+				        {World::Conduct::Smuggling, -1, hosted.world.Clock().Step(), "VenueKaupangr"}});
+				score = score == 0 ? 1000 : 0;
+			}
+		}
+		const std::uint64_t until = kDays * 24 * 60 * 60 * 60;
+		while (hosted.world.Clock().Step() < until)
+			if (hosted.world.FastForward(until) == 0)
+				hosted.world.Step();
+		registry.clear<World::SocialScore>();
+		return hosted.world.StateHash();
+	};
+	CHECK(run(false) == run(true));
+}
+
+
 TEST_CASE("The trading world's systems side by side reach the state they do in order, to the hash")
 {
 	// Every system the host registers, with the bots' traffic: stepped one after another, then side by

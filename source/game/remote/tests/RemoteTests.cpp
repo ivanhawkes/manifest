@@ -125,6 +125,7 @@ TEST_CASE(
 	company.companyId = "Company1";
 	company.ships = {ship};
 	company.bids = {{"Tender1/Company1", bid}};
+	company.marks = {{World::Conduct::LoanDefaulted, -50, 6, "Company2"}};
 	World::Tender tender;
 	tender.regionId = "RegionGlaukosEast";
 	tender.itemId = "ItemCopper";
@@ -165,7 +166,7 @@ TEST_CASE(
 
 	// A report the company bought (L20), not live.
 	snapshot.markets = {{World::Report{"VenueDyflinn", World::Source::Bought, 5, 1, {}}, false}};
-	snapshot.names = {{"Company2", "Bea Co"}};
+	snapshot.names = {{"Company2", "Bea Co", 440}, {"Ship2", "Wren"}};
 	Query::RegionView region;
 	region.regionId = "RegionPhestosVale";
 	region.overrideFineBps = 12'000;

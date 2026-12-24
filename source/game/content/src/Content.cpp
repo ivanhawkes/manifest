@@ -1123,6 +1123,28 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "rescue",
 		    "needs dockingFees in [1, 1000000], accelerationMilliG in [100, 1000] and airDays above 0 "
 		    "and at most 365");
+		const SocialTuning &social = tuning.social;
+		checker.Require(
+		    social.start > 0 && social.start < social.most && social.most <= 10'000 &&
+		        social.driftBps > 0 && social.driftBps <= Core::kWholeBps && social.leastCredits > 0 &&
+		        social.restDays > 0 && social.restDays <= 365,
+		    "social",
+		    "needs 0 < start < most <= 10000, driftBps in [1, 10000], leastCredits above 0 and "
+		    "restDays "
+		    "in [1, 365]");
+		const auto within = [&social](int points)
+		{ return points >= -social.most && points <= social.most; };
+		checker.Require(
+		    std::ranges::all_of(
+		        std::initializer_list<int>{
+		            social.smuggling, social.freightFailed, social.tenderFailed, social.loanDefaulted,
+		            social.override},
+		        [&](int points) { return points <= 0 && within(points); }) &&
+		        std::ranges::all_of(
+		            std::initializer_list<int>{
+		                social.freightDelivered, social.tenderDelivered, social.loanRepaid},
+		            [&](int points) { return points >= 0 && within(points); }),
+		    "social", "needs each bad mark in [-most, 0] and each good one in [0, most]");
 		const OverworkTuning &overwork = tuning.overwork;
 		checker.Require(
 		    overwork.maxBps > Core::kWholeBps && overwork.maxBps <= 100'000 &&

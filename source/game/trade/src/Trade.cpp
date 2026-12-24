@@ -42,6 +42,7 @@
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/Periods.h>
+#include <manifest/world/Social.h>
 #include <manifest/world/World.h>
 
 namespace Manifest::Trade
@@ -1820,6 +1821,9 @@ Result Repay(SimWorld &world, const Rules &rules, const std::string &loanId)
 	const World::Warrant &warrant = *FindWarrant(registry, rules, loan.warrantId);
 	LogLoan(world, "loan-repaid", loan.borrowerId, warrant, -debt);
 	LogLoan(world, "loan-repaid", loan.lenderId, warrant, debt);
+	World::Judge(
+	    world, rules.identities, loan.borrowerId, World::Conduct::LoanRepaid, loan.principal,
+	    loan.lenderId);
 	CloseLoan(registry, rules, loanId);
 	return Result::Succeeded;
 }
@@ -1833,6 +1837,9 @@ void Default(SimWorld &world, const Rules &rules, const std::string &loanId)
 	World::Warrant &warrant = *FindWarrant(registry, rules, loan.warrantId);
 	LogLoan(world, "loan-default", loan.borrowerId, warrant, 0);
 	LogLoan(world, "loan-default", loan.lenderId, warrant, 0);
+	World::Judge(
+	    world, rules.identities, loan.borrowerId, World::Conduct::LoanDefaulted, loan.principal,
+	    loan.lenderId);
 	warrant.holderId = loan.lenderId;
 	CloseLoan(registry, rules, loanId);
 }

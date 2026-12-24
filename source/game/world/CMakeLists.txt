@@ -9,6 +9,7 @@ manifest_add_module(world
 		include/manifest/world/LifeSupport.h
 		include/manifest/world/Markets.h
 		include/manifest/world/Periods.h
+		include/manifest/world/Social.h
 		include/manifest/world/State.h
 		include/manifest/world/World.h
 	SOURCES
@@ -16,6 +17,7 @@ manifest_add_module(world
 		src/LifeSupport.cpp
 		src/Markets.cpp
 		src/Periods.cpp
+		src/Social.cpp
 		src/State.cpp
 		src/World.cpp
 	TESTS

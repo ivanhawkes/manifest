@@ -79,7 +79,8 @@ void RegisterTypes()
 		    .Field<&Query::CompanyView::bids>("bids", kSaved)
 		    .Field<&Query::CompanyView::licences>("licences", kSaved)
 		    .Field<&Query::CompanyView::claims>("claims", kSaved)
-		    .Field<&Query::CompanyView::loose>("loose", kSaved);
+		    .Field<&Query::CompanyView::loose>("loose", kSaved)
+		    .Field<&Query::CompanyView::marks>("marks", kSaved);
 		RegisterType<Query::MarketView>("Manifest.Query.MarketView")
 		    .Field<&Query::MarketView::report>("report", kSaved)
 		    .Field<&Query::MarketView::live>("live", kSaved)
@@ -176,7 +177,8 @@ void RegisterTypes()
 		    .Field<&Query::Burn::shipId>("shipId", kSaved);
 		RegisterType<Query::NameView>("Manifest.Query.NameView")
 		    .Field<&Query::NameView::id>("id", kSaved)
-		    .Field<&Query::NameView::displayName>("displayName", kSaved);
+		    .Field<&Query::NameView::displayName>("displayName", kSaved)
+		    .Field<&Query::NameView::score>("score", kSaved);
 		RegisterType<Query::Snapshot>("Manifest.Query.Snapshot")
 		    .Field<&Query::Snapshot::step>("step", kSaved)
 		    .Field<&Query::Snapshot::companies>("companies", kSaved)

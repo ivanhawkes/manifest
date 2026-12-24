@@ -11,6 +11,7 @@
 #include <manifest/command/Request.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/world/Identities.h>
+#include <manifest/world/Social.h>
 #include <manifest/world/State.h>
 
 namespace Manifest::Query
@@ -110,6 +111,10 @@ struct CompanyView
 	// Its loose goods at every venue, by (venue, item): the oxygen of the tanks its ships exchanged
 	// (L07).
 	std::vector<World::Loose> loose{};
+
+	// Its social score's latest marks, oldest first, which no other player sees (L122); its score is
+	// with its name (Snapshot::names).
+	std::vector<World::Mark> marks{};
 
 	bool operator==(const CompanyView &) const = default;
 };
@@ -319,6 +324,9 @@ struct NameView
 {
 	std::string id;
 	std::string displayName;
+
+	// A company's social score (L122), and for an organisation a player directs their company's.
+	std::optional<int> score{};
 
 	bool operator==(const NameView &) const = default;
 };

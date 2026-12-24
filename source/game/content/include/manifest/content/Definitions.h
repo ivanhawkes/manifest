@@ -1144,6 +1144,27 @@ struct RescueTuning
 	double airDays{0.0};
 };
 
+// The companies' social scores (L122, D-215): the one every company starts at, on a scale from 0 to
+// most; the share of its way back to the start a score drifts each day, in basis points; the least
+// worth of a deal a good mark is made for, in whole credits, and the days between two of a kind; and
+// each kind of conduct's points, below 0 for a bad mark.
+struct SocialTuning
+{
+	int start{0};
+	int most{0};
+	int driftBps{0};
+	std::int64_t leastCredits{0};
+	std::uint32_t restDays{0};
+	int smuggling{0};
+	int freightFailed{0};
+	int freightDelivered{0};
+	int tenderFailed{0};
+	int tenderDelivered{0};
+	int loanDefaulted{0};
+	int loanRepaid{0};
+	int override{0};
+};
+
 // What driving people past the normal rate does (D-142). A governor's quota goes up to maxBps of it,
 // which takes the points of happiness given, and a lower one its share of them. The rest it takes by
 // how long it lasts: after wearyDays people are as worn down as their quota wears them, which at maxBps
@@ -1239,6 +1260,7 @@ struct TuningDefinition
 	GateFareTuning gateFares;
 	DamageTuning damage;
 	RescueTuning rescue;
+	SocialTuning social;
 	MarketTuning market;
 	ChargesTuning charges;
 	CreditTuning credit;

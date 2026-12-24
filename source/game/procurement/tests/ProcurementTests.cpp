@@ -319,6 +319,15 @@ struct Hosted
 	World::Identities &identities;
 	Manifest::Command::Requests &requests;
 };
+
+
+// The marks on the company's social score.
+std::vector<World::Mark> MarksOf(const Hosted &hosted, const std::string &company)
+{
+	const auto *pSocial = hosted.world.Registry().try_get<const World::SocialScore>(
+	    hosted.identities.Find(Kind::Company, company));
+	return pSocial != nullptr ? pSocial->marks : std::vector<World::Mark>{};
+}
 } // namespace
 
 
@@ -1539,6 +1548,10 @@ TEST_CASE("Deliveries are paid their share of the total, an excess stays aboard,
 	    std::vector<World::Holding>{{std::string{kGlaukos}, "ItemCopper", 9, 0}});
 	CHECK(hosted.Run(kDi, kDeliver, deliver) == Result::Closed);
 	CHECK(hosted.Run(kDi, kAbandon, Abandon{copper}) == Result::Closed);
+	CHECK(
+	    MarksOf(hosted, "Company1") ==
+	    std::vector<World::Mark>{
+	        {World::Conduct::TenderDelivered, 10, fulfilled.closed, std::string{kEast}}});
 
 	// Posted, its deliveries with it.
 	Manifest::Query::Snapshot seen =
@@ -1700,6 +1713,9 @@ TEST_CASE(
 	const World::Tender abandoned = hosted.TenderOf(copper);
 	CHECK(abandoned.state == TenderState::Defaulted);
 	CHECK(abandoned.closed == now);
+	CHECK(
+	    MarksOf(hosted, "Company1") ==
+	    std::vector<World::Mark>{{World::Conduct::TenderFailed, -40, now, std::string{kEast}}});
 	CHECK(hosted.Balance(Kind::CompanyAccount, "Company1") == credits);
 	std::vector<World::Tender> again;
 	for (const auto &[id, tender] : hosted.Tenders())
@@ -2306,6 +2322,34 @@ TEST_CASE("A posted load is carried by the winning bidder and paid on delivery")
 	CHECK(hosted.identities.Find(Kind::TenderAccount, id) == entt::null);
 	CHECK(hosted.identities.Find(Kind::BondAccount, id) == entt::null);
 	CHECK(shipping.Delivers(id, "Ship3") == Result::Closed);
+
+	// A fee of 600 is below the least a good mark is made for (L122).
+	CHECK(MarksOf(hosted, "Company3").empty());
+}
+
+
+TEST_CASE("Freight marks its carrier's social score, but a company's own freight never does")
+{
+	Shipping shipping;
+	Hosted &hosted = shipping.hosted;
+	const auto carried = [&](const Actor &actor, const std::string &company, const std::string &ship)
+	{
+		std::string id;
+		REQUIRE(shipping.Posts(6, 1'000, &id) == Result::Succeeded);
+		REQUIRE(shipping.BidsAt(id, actor, company, 1'000) == Result::Succeeded);
+		hosted.FastForwardTo(shipping.FreightOf(id).bidClose + 1);
+		hosted.Ship(ship).dockedAt = kGlaukos;
+		REQUIRE(shipping.Collects(id, ship, actor) == Result::Succeeded);
+		hosted.Ship(ship).dockedAt = kFar;
+		REQUIRE(shipping.Delivers(id, ship, actor) == Result::Succeeded);
+		return shipping.FreightOf(id).closed;
+	};
+	const std::uint64_t closed = carried(shipping.kGus, "Company3", "Ship3");
+	CHECK(
+	    MarksOf(hosted, "Company3") ==
+	    std::vector<World::Mark>{{World::Conduct::FreightDelivered, 10, closed, "Company1"}});
+	carried(shipping.kGil, "Company1", "Ship1");
+	CHECK(MarksOf(hosted, "Company1").empty());
 }
 
 
@@ -2418,6 +2462,11 @@ TEST_CASE("The carrier may abandon its contract at once; the shipper cannot")
 	CHECK(hosted.Balance(Kind::CompanyAccount, "Company1") == shipper + 600 + 60);
 	CHECK(hosted.Balance(Kind::CompanyAccount, "Company3") == carrier);
 	CHECK(shipping.Held(kGlaukos) == 12);
+	CHECK(
+	    MarksOf(hosted, "Company3") ==
+	    std::vector<World::Mark>{
+	        {World::Conduct::FreightFailed, -40, shipping.FreightOf(id).closed, "Company1"}});
+	CHECK(MarksOf(hosted, "Company1").empty());
 	CHECK(hosted.Run(shipping.kGus, Fr::kAbandon, Fr::Abandon{id}) == Result::Closed);
 	CHECK(hosted.Run(shipping.kFay, Fr::kAbandon, Fr::Abandon{"Freight1"}) == Result::NotAuthorised);
 }

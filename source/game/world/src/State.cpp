@@ -11,6 +11,7 @@
 #include <jettison/reflect/Reflect.h>
 
 #include <manifest/world/Identities.h>
+#include <manifest/world/Social.h>
 
 namespace Manifest::World
 {
@@ -1748,6 +1749,7 @@ void RegisterTypes()
 		    .Field<&Bid::influence>("influence", kSaved);
 		RegisterType<IdentityCounters>("Manifest.World.IdentityCounters")
 		    .Field<&IdentityCounters::issued>("issued", kSaved);
+		RegisterSocialTypes();
 		return true;
 	}();
 	(void)registered;

@@ -14,6 +14,7 @@
 #include <manifest/content/Content.h>
 #include <manifest/world/FromContent.h>
 #include <manifest/world/Periods.h>
+#include <manifest/world/Social.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::World;
@@ -343,6 +344,69 @@ TEST_CASE("A world's hour, day and turn are whole steps, and a period's last ste
 	CHECK(LastStepOf(10, 10) == 19);
 	CHECK(EndsPeriod(9, 10));
 	CHECK_FALSE(EndsPeriod(10, 10));
+}
+
+
+TEST_CASE("A social score is marked, drifts back day by day, and good marks are rare")
+{
+	Hosted hosted;
+	const Manifest::Content::SocialTuning tuning = Trading().tuning.social;
+	constexpr std::uint64_t kDay = 10;
+	const entt::entity company =
+	    hosted.identities.Create(hosted.world.Registry(), Kind::Company, "CompanyA");
+	hosted.world.Registry().emplace<Company>(company, "Ada", "Ada Co");
+	const auto score = [&](std::uint64_t step)
+	{ return ScoreOf(hosted.world.Registry(), hosted.identities, company, step); };
+	const auto judge = [&](Conduct conduct, std::int64_t worth)
+	{ Judge(hosted.world, hosted.identities, "CompanyA", conduct, worth, "CompanyB"); };
+
+	// A world with no rules for them keeps none.
+	judge(Conduct::Smuggling, 1);
+	CHECK_FALSE(score(0));
+	CHECK_FALSE(hosted.world.Registry().all_of<SocialScore>(company));
+
+	hosted.identities.SetSocial({tuning, kDay});
+	CHECK(score(0) == 500);
+	judge(Conduct::LoanRepaid, tuning.leastCredits - 1);
+	CHECK(score(0) == 500);
+	judge(Conduct::Smuggling, 1);
+	CHECK(score(0) == 440);
+
+	// A twentieth of the way each whole day, rounded up, and no further than the start.
+	CHECK(score(9) == 440);
+	CHECK(score(10) == 443);
+	CHECK(score(20) == 446);
+	CHECK(score(1'000) == 500);
+
+	// One good mark of a kind in a week, and none lost for another kind.
+	judge(Conduct::LoanRepaid, 1'000'000);
+	judge(Conduct::LoanRepaid, 1'000'000);
+	CHECK(score(0) == 450);
+	judge(Conduct::FreightDelivered, 1'000'000);
+	CHECK(score(0) == 460);
+	for (std::uint64_t step = 0; step < 7 * kDay; ++step)
+		hosted.world.Step();
+	judge(Conduct::LoanRepaid, 1'000'000);
+	const SocialScore &kept = hosted.world.Registry().get<const SocialScore>(company);
+	CHECK(kept.marks.size() == 4);
+	CHECK(kept.marks.back() == Mark{Conduct::LoanRepaid, 10, 70, "CompanyB"});
+
+	// Never below 0, a mark saying what it moved, and the last twelve kept.
+	for (int at = 0; at < 20; ++at)
+		judge(Conduct::Smuggling, 1);
+	CHECK(score(70) == 0);
+	CHECK(kept.marks.size() == kMostMarks);
+	CHECK(kept.marks.back().points == 0);
+
+	// Kept by a save, which refuses one off its scale.
+	Hosted loaded;
+	loaded.identities.SetSocial({tuning, kDay});
+	loaded.world.Load(hosted.world.Save());
+	CHECK(
+	    loaded.world.Registry().get<const SocialScore>(
+	        loaded.identities.Find(Kind::Company, "CompanyA")) == kept);
+	hosted.world.Registry().get<SocialScore>(company).score = 1'001;
+	CHECK_THROWS_AS(loaded.world.Load(hosted.world.Save()), Jettison::Serialise::FormatError);
 }
 
 

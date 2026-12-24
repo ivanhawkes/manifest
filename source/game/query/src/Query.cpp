@@ -3,11 +3,15 @@
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Lanes.h>
 #include <manifest/world/Markets.h>
+#include <manifest/world/Social.h>
 #include <manifest/world/World.h>
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <map>
 #include <set>
+#include <string_view>
 #include <tuple>
 
 #include <jettison/core/Assert.h>
@@ -48,10 +52,16 @@ Snapshot Observe(
 {
 	const entt::registry &registry = world.Registry();
 	Snapshot snapshot{world.Clock().Step(), {}};
+
+	// Each player's company's score, by its principal, for the organisations they direct.
+	std::map<std::string_view, std::optional<int>, std::less<>> scores;
 	for (const auto &[entity, identity, company] :
 	     registry.view<const World::Identity, const World::Company>().each())
 	{
-		snapshot.names.push_back({identity.id, company.displayName});
+		const std::optional<int> score =
+		    World::ScoreOf(registry, identities, entity, world.Clock().Step());
+		snapshot.names.push_back({identity.id, company.displayName, score});
+		scores.emplace(company.principalId, score);
 		if (actor.kind != Command::ActorKind::Administrator && company.principalId != actor.id)
 			continue;
 		const entt::entity account = identities.Require(World::Kind::CompanyAccount, identity.id);
@@ -65,7 +75,10 @@ Snapshot Observe(
 		     {},
 		     Copied(registry.try_get<World::Licences>(entity)).value_or(World::Licences{}).polities,
 		     Copied(registry.try_get<World::Claims>(entity)).value_or(World::Claims{}).grants,
-		     registry.get<World::Stock>(entity).loose});
+		     registry.get<World::Stock>(entity).loose,
+		     Copied(registry.try_get<World::SocialScore>(entity))
+		         .value_or(World::SocialScore{})
+		         .marks});
 	}
 	std::ranges::sort(snapshot.companies, {}, &CompanyView::companyId);
 
@@ -367,7 +380,12 @@ Snapshot Observe(
 	for (const auto &[entity, identity, organisation] :
 	     registry.view<const World::Identity, const World::Organisation>().each())
 		if (!organisation.principalId.empty())
-			snapshot.names.push_back({identity.id, organisation.displayName});
+		{
+			const auto score = scores.find(organisation.principalId);
+			snapshot.names.push_back(
+			    {identity.id, organisation.displayName,
+			     score != scores.end() ? score->second : std::nullopt});
+		}
 	const auto nameShip = [&](const std::string &shipId)
 	{
 		if (const entt::entity ship = identities.Find(World::Kind::Ship, shipId); ship != entt::null)

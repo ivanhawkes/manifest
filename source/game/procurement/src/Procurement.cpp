@@ -31,6 +31,7 @@
 #include <manifest/types/Units.h>
 #include <manifest/world/FromContent.h>
 #include <manifest/world/Periods.h>
+#include <manifest/world/Social.h>
 #include <manifest/world/World.h>
 
 namespace Manifest::Procurement
@@ -743,6 +744,18 @@ void Settle(SimWorld &world, const Rules &rules, entt::entity entity)
 	        .placeId = tender.venueId,
 	        .credits = held - forfeit});
 	rules.pIdentities->Destroy(registry, bond);
+
+	// A player's own government's calls say nothing of their company.
+	const std::optional<std::string_view> director = World::DirectorOf(
+	    registry, *rules.pIdentities,
+	    registry.get<const World::Region>(rules.pIdentities->Require(Kind::Region, tender.regionId)));
+	const World::Company &supplier =
+	    registry.get<const World::Company>(rules.pIdentities->Require(Kind::Company, tender.companyId));
+	if (director != supplier.principalId)
+		World::Judge(
+		    world, *rules.pIdentities, tender.companyId,
+		    missing == 0 ? World::Conduct::TenderDelivered : World::Conduct::TenderFailed, tender.price,
+		    tender.regionId);
 	Close(world, rules, entity, missing == 0 ? TenderState::Fulfilled : TenderState::Defaulted);
 }
 

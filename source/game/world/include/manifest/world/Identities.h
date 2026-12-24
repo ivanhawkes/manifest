@@ -19,6 +19,7 @@
 
 #include <manifest/content/Content.h>
 #include <manifest/content/Growth.h>
+#include <manifest/world/Social.h>
 #include <manifest/world/State.h>
 
 namespace Manifest::World
@@ -202,6 +203,17 @@ class Identities final : public Jettison::Sim::WorldService
 		return m_corruptionBands;
 	}
 
+	// What the companies' social scores run on (L122); unset, the world keeps none.
+	void SetSocial(SocialRules rules)
+	{
+		m_social = std::move(rules);
+	}
+
+	const std::optional<SocialRules> &Social() const
+	{
+		return m_social;
+	}
+
 	void Save(Jettison::Serialise::BinaryWriter &writer) const override;
 
 	// Fails the save for two entities of one kind and ID, an empty ID, a Stock, Cargo, Order, Region,
@@ -291,5 +303,6 @@ class Identities final : public Jettison::Sim::WorldService
 	FuelTanksOf m_fuelTanks;
 	std::optional<Content::RegionPriceTuning> m_regionPrice;
 	std::optional<Content::CorruptionBandTuning> m_corruptionBands;
+	std::optional<SocialRules> m_social;
 };
 } // namespace Manifest::World

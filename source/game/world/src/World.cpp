@@ -101,6 +101,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<Auction>();
 	world.RegisterComponent<Loan>();
 	world.RegisterComponent<Borrowing>();
+	world.RegisterComponent<SocialScore>();
 	auto identities = std::make_unique<Identities>();
 	Identities &added = *identities;
 	world.AddService("Manifest.Identities", std::move(identities));

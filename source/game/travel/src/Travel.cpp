@@ -49,6 +49,7 @@
 #include <manifest/travel/Raids.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/LifeSupport.h>
+#include <manifest/world/Social.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
 
@@ -1235,6 +1236,9 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		Inflict(
 		    world, rules, record.companyId, *Content::DriveOf(rules.content, record.hullId)->override,
 		    *overridden, finePaid);
+	if (fine > 0)
+		World::Judge(
+		    world, rules.identities, record.companyId, World::Conduct::Override, fine, travel.venueId);
 	if (pMode)
 	{
 		registry.get<Space::CruiseDrive>(ship) = std::move(burning.drive);

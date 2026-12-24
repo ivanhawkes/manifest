@@ -2259,6 +2259,9 @@ void RegisterCommands(
 	const Content::LifeSupportTuning &lifeSupport = content.tuning.lifeSupport;
 	identities.SetRegionPrice(content.tuning.company.regionPrice);
 	identities.SetCorruptionBands(content.tuning.procurement.corruptionBands);
+	identities.SetSocial(
+	    {content.tuning.social,
+	     World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds).daySteps});
 
 	// Content holds both to items of the game mode traded in their units.
 	const auto perTote = [&content](const std::string &itemId)

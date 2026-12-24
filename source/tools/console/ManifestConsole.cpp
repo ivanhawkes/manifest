@@ -631,6 +631,28 @@ std::string Describe(const Query::RegionView &region)
 }
 
 
+// The social scores the actor sees, a company's or a player's government's to a line, and the marks of
+// the companies it sees whole (L122).
+std::string DescribeScores(const Query::Snapshot &snapshot)
+{
+	std::string text;
+	for (const Query::NameView &named : snapshot.names)
+	{
+		if (!named.score)
+			continue;
+		text += std::format("\n  {} '{}' {}", named.id, named.displayName, *named.score);
+		const auto own =
+		    std::ranges::find(snapshot.companies, named.id, &Query::CompanyView::companyId);
+		if (own != snapshot.companies.end())
+			for (const World::Mark &mark : own->marks)
+				text += std::format(
+				    "\n    {:+} {}, {}, at step {}", mark.points,
+				    Jettison::Reflect::EnumName(mark.conduct), mark.otherId, mark.step);
+	}
+	return text.empty() ? text : "\nsocial scores:" + text;
+}
+
+
 std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 {
 	std::ostringstream view;
@@ -693,6 +715,7 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 		for (const Query::BidView &bid : company.bids)
 			view << Describe(bid);
 	}
+	view << DescribeScores(snapshot);
 	if (!snapshot.markets.empty())
 		view << "\nmarkets (any other is unknown):";
 	for (const Query::MarketView &market : snapshot.markets)

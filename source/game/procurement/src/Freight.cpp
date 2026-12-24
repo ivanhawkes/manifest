@@ -21,6 +21,7 @@
 #include <manifest/procurement/Procurement.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/world/Periods.h>
+#include <manifest/world/Social.h>
 #include <manifest/world/World.h>
 
 namespace Manifest::Freight
@@ -177,6 +178,15 @@ void Settle(SimWorld &world, const Rules &rules, entt::entity entity)
 	        .credits = held - forfeit});
 	rules.pIdentities->Destroy(registry, bond);
 	const std::string shipper = freight.companyId;
+
+	// A company's own freight says nothing of it, nor does a contract short only by what was taken from
+	// it.
+	if (freight.carrierId != shipper &&
+	    (missing == 0 || missing > static_cast<std::int64_t>(freight.raided)))
+		World::Judge(
+		    world, *rules.pIdentities, freight.carrierId,
+		    missing == 0 ? World::Conduct::FreightDelivered : World::Conduct::FreightFailed,
+		    freight.price, shipper);
 	Close(world, rules, entity, missing == 0 ? TenderState::Fulfilled : TenderState::Defaulted);
 	Prune(world, rules, shipper);
 }
