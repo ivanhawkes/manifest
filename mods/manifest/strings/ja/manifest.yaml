@@ -14,6 +14,7 @@ manifest:
     frontier: "辺境"
     expeditions: "遠征"
     freight: "貨物"
+    trees: 'スキルツリー <key action="shell.skill_trees"/>'
     admin: "管理"
     controls: "操作"
   admin:

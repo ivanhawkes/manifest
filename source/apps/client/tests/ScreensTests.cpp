@@ -2211,6 +2211,26 @@ TEST_CASE("The skill trees open and close by their key over the screens, and fit
 	CHECK_FALSE(shown(ClientGame::kTrees));
 	CHECK(shown(ClientGame::kMarket));
 
+	// Every screen's navigation has a button to it, named with its key as Close is.
+	for (const std::string_view screen :
+	     {ClientGame::kCompany, ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService,
+	      ClientGame::kAutopilot, ClientGame::kRegions, ClientGame::kStations, ClientGame::kPorts,
+	      ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kFreight, ClientGame::kControls})
+	{
+		CAPTURE(screen);
+		game.Show(screen);
+		ui.Update(0.0);
+		CHECK(ui.ElementText(game.Document(screen), "nav-trees").starts_with("Skill trees"));
+		REQUIRE(game.Press("nav-trees"));
+		frame();
+		CHECK(shown(ClientGame::kTrees));
+		CHECK_FALSE(shown(screen));
+		REQUIRE(game.Press("trees-close"));
+		frame();
+		CHECK(shown(screen));
+	}
+	game.Show(ClientGame::kMarket);
+
 	// Another screen asked for closes it, and its own button does.
 	tap(Character('k'));
 	game.Show(ClientGame::kCompany);

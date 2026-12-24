@@ -14,6 +14,7 @@ manifest:
     frontier: "Frontière"
     expeditions: "Expéditions"
     freight: "Fret"
+    trees: 'Arbres de compétences <key action="shell.skill_trees"/>'
     admin: "Admin"
     controls: "Commandes"
   admin:

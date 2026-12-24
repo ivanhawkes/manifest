@@ -19,7 +19,7 @@ life support and the algae recycler.
 
 The user's, 2026-12-24: the skill trees in windows apart from the main one, on a key of their own.
 
-**Done when** a player buys each offered system from the window, alone and on a server, and the main screens are as they were.
+**Done when** a player buys each offered system from the window, alone and on a server, and the main screens are as they were but for the button that opens it.
 
 ## Built (2026-12-24)
 
@@ -39,7 +39,8 @@ The user's, 2026-12-24: the skill trees in windows apart from the main one, on a
   its colour and has no padlock, its price under its name, so the few that can be bought stand out; the padlock is for one
   not sold or lacking what it needs first.
 - The items' words are in the string tables, not the content's English names, since the client is in four languages.
-- No button on the main screens opens it: they are as they were.
+- A button in the screens' navigation opens it too, labelled with its key, for a player who has not met the key. The admin's
+  screen, whose navigation is a short one, has none.
 - Icons of 48dp, all of it larger by quarters, to twice, where the frame has room: 72dp at 1440p. Then the rows spread.
 
 **Exit criterion met:** `client_model` buys each of the four systems from the model alone and one over an in-process server, and
