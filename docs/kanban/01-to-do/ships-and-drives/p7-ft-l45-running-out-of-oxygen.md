@@ -17,8 +17,9 @@ Running out of oxygen: a ship whose oxygen or scrubbing is exhausted suffers not
 **Done when** an exhausted ship meets the chosen consequence, through the fast-forward and a save
 alike.
 
-## Must complete first
+## Settled (the user's, 2026-12-24)
 
-Settle what an exhausted ship suffers.
+A rescue: the ship is towed to the nearest station, and its company pays a large fee but keeps the ship and its cargo, so it
+hurts without wiping a player out.
 
 **Plan:** [Stations](../../../stations.md), [D-094](../../../decision-ledger.md#d-094)
