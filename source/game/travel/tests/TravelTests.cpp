@@ -1859,6 +1859,8 @@ TEST_CASE("A trip is quoted as Travel answers it: the way, the charges and the f
 			if (trip.result != Result::Succeeded)
 				continue;
 			CHECK(trip.seconds > 0.0);
+			CHECK(trip.gates == hosted.Journey().route);
+			CHECK(trip.gates.size() == trip.jumps);
 			if (!each.refuels)
 				CHECK(
 				    hosted.Balance() ==

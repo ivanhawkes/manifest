@@ -15,6 +15,7 @@ manifest:
     frontier: "辺境"
     expeditions: "遠征"
     freight: "貨物"
+    galaxy: '銀河 <key action="shell.galaxy_map"/>'
     trees: 'スキルツリー <key action="shell.skill_trees"/>'
     admin: "管理"
     controls: "操作"
@@ -307,6 +308,7 @@ manifest:
       view: "視点切り替え"
       dock: "自動ドッキング"
       hud: "飛行表示"
+      galaxy: "銀河図"
       trees: "スキルツリー"
       quickSave: "クイックセーブ"
       quickLoad: "クイックロード"
@@ -329,6 +331,30 @@ manifest:
     fastForwardOn: "早送り：オン"
     fastForwardOff: "早送り：オフ"
   # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
+  galaxy:
+    title: "銀河図"
+    close: '閉じる <key action="shell.galaxy_map"/>'
+    whole: "全体図"
+    hint: "星系を選ぶとステーションが、ステーションを選ぶとそこへの航路が表示されます。地図はドラッグで動かし、ホイールで拡大します。"
+    lightYears: "船から{{galaxy.lightYears | decimal(1)}}光年"
+    here: "{{galaxy.originId | name}}：船はここにいます"
+    noStations: "ここに開いているステーションはありません。"
+    noGate: "ここへ通じるゲートはありません。"
+    journey: "{{galaxy.venueId | name}}への航路"
+    cannot: "船はこの航路を飛べません。"
+    thrust: "推力 {{screen.thrustPercent}}%"
+    air: "必要な空気"
+    airDays: "{{galaxy.days | decimal(1)}}日分（船内{{screen.airDays | decimal(1)}}日分）"
+    airShort: "途中で船の空気が尽きます。"
+    insured: "保険付き"
+    setOut: "出発"
+    scale: "星系の位置は縮尺どおり、惑星は拡大して描いています。"
+    legend:
+      ship: "あなたの船"
+      way: "選んだ航路"
+      lane: "スターゲート航路"
+      within: "ムーンゲート航路"
+      closed: "ゲートまたはステーションなし"
   trees:
     title: "スキルツリー"
     close: '閉じる <key action="shell.skill_trees"/>'

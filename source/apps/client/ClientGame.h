@@ -28,6 +28,7 @@
 #include <manifest/client/ServerPicker.h>
 
 #include "CabinScreens.h"
+#include "GalaxyPanel.h"
 #include "HelmView.h"
 
 namespace Manifest::Client
@@ -60,6 +61,10 @@ class ClientGame final : public Jettison::App::Game
 	static constexpr std::string_view kServers = "servers";
 	static constexpr std::string_view kControls = "controls";
 	static constexpr std::string_view kFreight = "freight";
+
+	// The galaxy panel, a screen over the frame's whole width that its own key opens and closes too
+	// (TurnGalaxy).
+	static constexpr std::string_view kGalaxy = "galaxy";
 
 	// The skill trees' window, apart from the screens: over them while it is shown (TurnTrees).
 	static constexpr std::string_view kTrees = "trees";
@@ -182,6 +187,10 @@ class ClientGame final : public Jettison::App::Game
 	// button's.
 	void TurnTrees();
 
+	// The galaxy panel shown, or the screen before it shown again; at the helm, the view. The key's,
+	// its navigation button's and its own button's.
+	void TurnGalaxy();
+
 	const std::string &Shown() const
 	{
 		return m_shown;
@@ -199,6 +208,11 @@ class ClientGame final : public Jettison::App::Game
 
 	// The screen shown put away, so the view is clear, or shown again.
 	void TurnScreen();
+
+	// Whether the galaxy panel is what the player sees.
+	bool GalaxyShown() const;
+
+	void PresentGalaxy();
 
 	// The skill trees' screen with its words and pictures, while it is shown; and the node's picture by
 	// its path from the documents, its full one once it is complete, empty for one the package has not.
@@ -305,6 +319,11 @@ class ClientGame final : public Jettison::App::Game
 	bool m_underTrees{false};
 	TreeScreen m_trees;
 	std::map<std::string, bool> m_pictures;
+
+	// The galaxy panel: its input's action and the screen it was opened over.
+	std::optional<Jettison::Input::ActionId> m_galaxyAction;
+	std::string m_underGalaxy{kCompany};
+	GalaxyPanel m_galaxy;
 
 	// The helm: its HUD's data as the model reads it, its input (once the shell has registered it),
 	// the flight assist the pilot has chosen, whether the helm's input context is on, and its view.

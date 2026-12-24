@@ -16,6 +16,7 @@ manifest:
     frontier: "Frontier"
     expeditions: "Expeditions"
     freight: "Freight"
+    galaxy: 'Galaxy <key action="shell.galaxy_map"/>'
     trees: 'Skill trees <key action="shell.skill_trees"/>'
     admin: "Admin"
     controls: "Controls"
@@ -308,6 +309,7 @@ manifest:
       view: "Change view"
       dock: "Auto-dock"
       hud: "Flight display"
+      galaxy: "Galaxy map"
       trees: "Skill trees"
       quickSave: "Quick save"
       quickLoad: "Quick load"
@@ -330,6 +332,30 @@ manifest:
     fastForwardOn: "Fast-forward: on"
     fastForwardOff: "Fast-forward: off"
   # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
+  galaxy:
+    title: "Galaxy map"
+    close: 'Close <key action="shell.galaxy_map"/>'
+    whole: "Whole map"
+    hint: "Choose a star system to see its stations, then a station to see the journey there. Drag the map to move it, and turn the wheel to zoom."
+    lightYears: "{{galaxy.lightYears | decimal(1)}} light years from the ship"
+    here: "{{galaxy.originId | name}}: your ship is here"
+    noStations: "No station here is open."
+    noGate: "No gate leads here."
+    journey: "Journey to {{galaxy.venueId | name}}"
+    cannot: "The ship cannot make this journey."
+    thrust: "Thrust {{screen.thrustPercent}}%"
+    air: "Air needed"
+    airDays: "{{galaxy.days | decimal(1)}} of {{screen.airDays | decimal(1)}} days aboard"
+    airShort: "The ship’s air would run out on the way."
+    insured: "insured"
+    setOut: "Set out"
+    scale: "Star systems are to scale; their planets are drawn larger."
+    legend:
+      ship: "Your ship"
+      way: "Journey"
+      lane: "Stargate lane"
+      within: "Moongate lane"
+      closed: "No gate, or no station"
   trees:
     title: "Skill trees"
     close: 'Close <key action="shell.skill_trees"/>'

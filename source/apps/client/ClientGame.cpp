@@ -58,12 +58,12 @@ namespace
 using Arguments = std::span<const Rml::Variant>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 19> kScreens{
+constexpr std::array<std::string_view, 20> kScreens{
     ClientGame::kStart,    ClientGame::kCompany,     ClientGame::kMarket,   ClientGame::kTravel,
     ClientGame::kService,  ClientGame::kAutopilot,   ClientGame::kFlight,   ClientGame::kHelm,
     ClientGame::kServers,  ClientGame::kRegions,     ClientGame::kStations, ClientGame::kPorts,
     ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kAdmin,    ClientGame::kControls,
-    ClientGame::kFreight,  ClientGame::kHud,         ClientGame::kTrees};
+    ClientGame::kFreight,  ClientGame::kHud,         ClientGame::kTrees,    ClientGame::kGalaxy};
 
 // Those laid beside the screen shown, not shown as one.
 constexpr std::array<std::string_view, 3> kPanels{
@@ -343,6 +343,7 @@ void ClientGame::UseInput(Jettison::Input::InputSystem &input)
 	m_pInput = &input;
 	m_pilotInput.emplace(input);
 	m_treesAction = DefineSkillTrees(input);
+	m_galaxyAction = DefineGalaxyMap(input);
 }
 
 
@@ -390,6 +391,8 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui, const Jettison::Vfs::Fi
 	m_pData->Bind("controls", &m_controls);
 	m_pData->Bind("bindings", &m_bindings);
 	m_pData->Bind("trees", &m_trees);
+	m_galaxy.Bind(*m_pData);
+	GalaxyPanel::RegisterElement();
 	for (auto &[field, text] : m_form)
 		m_pData->Bind("form_" + field, &text);
 	BindEvents(*m_pData);
@@ -737,6 +740,7 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("placeBid", [](ClientModel &model, Arguments arguments) { model.PlaceBid(Text(arguments)); });
 	act("exchange", [](ClientModel &model, Arguments) { model.ExchangeTank(); });
 	data.BindEvent("turnTrees", [this](Arguments) { TurnTrees(); });
+	data.BindEvent("turnGalaxy", [this](Arguments) { TurnGalaxy(); });
 	act("chooseTree",
 	    [](ClientModel &model, Arguments arguments) { model.ChooseTree(Text(arguments)); });
 	act("chooseNode",
@@ -1051,6 +1055,8 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 	HearBinding();
 	if (m_treesAction && input.WasPressedThisFrame(*m_treesAction))
 		TurnTrees();
+	if (m_galaxyAction && input.WasPressedThisFrame(*m_galaxyAction))
+		TurnGalaxy();
 	const auto now = std::chrono::steady_clock::now();
 	const double seconds =
 	    m_polledAt
@@ -1294,7 +1300,7 @@ void ClientGame::Present()
 	if (!m_model || m_pUi == nullptr)
 		return;
 	m_model->WatchMarket(m_shown == kMarket || m_shown == kFreight);
-	m_model->WatchRoutes(m_shown == kTravel);
+	m_model->WatchRoutes(m_shown == kTravel || m_shown == kGalaxy);
 	m_model->WatchTrees(m_treesShown);
 	Screen screen = m_model->View();
 	if (!screen.provisioned)
@@ -1348,6 +1354,7 @@ void ClientGame::Present()
 
 	ListBindings();
 	PresentTrees();
+	PresentGalaxy();
 
 	// The start screen gives way to the company's once the player has a company.
 	if (m_screen.provisioned && m_shown == kStart)
@@ -1361,7 +1368,10 @@ void ClientGame::Present()
 		else
 			m_pUi->Hide(Document(panel));
 	};
-	show(kFlight, !m_treesShown && !m_screen.ships.empty() && m_screen.ships.front().underWay);
+
+	// The skill trees and the galaxy panel take the whole frame.
+	const bool covered = m_treesShown || GalaxyShown();
+	show(kFlight, !covered && !m_screen.ships.empty() && m_screen.ships.front().underWay);
 
 	// The helm's HUD, while the player holds a helm.
 	HelmReadout readout = m_model->Readout();
@@ -1388,7 +1398,7 @@ void ClientGame::Present()
 		else
 			show(m_shown, !m_viewClear);
 	}
-	show(kHelm, m_helm.held && !m_treesShown);
+	show(kHelm, m_helm.held && !m_treesShown && !GalaxyShown());
 
 	// The HUD, unless a screen is over the view: the panel has the readings then.
 	const bool hud =
@@ -1542,6 +1552,44 @@ void ClientGame::TurnTrees()
 	m_treesShown = !m_treesShown;
 	if (m_model)
 		m_model->WatchTrees(m_treesShown);
+}
+
+
+bool ClientGame::GalaxyShown() const
+{
+	return m_shown == kGalaxy && !m_treesShown && m_pUi->IsShown(Document(kGalaxy));
+}
+
+
+void ClientGame::TurnGalaxy()
+{
+	if (m_pUi == nullptr || !m_screen.provisioned || m_shown == kStart || m_shown == kServers)
+		return;
+	if (!GalaxyShown())
+	{
+		if (m_shown != kGalaxy)
+			m_underGalaxy = m_shown;
+		Show(kGalaxy);
+	}
+	else if (m_helm.held)
+		TurnScreen();
+	else
+		Show(m_underGalaxy);
+}
+
+
+void ClientGame::PresentGalaxy()
+{
+	if (!GalaxyShown())
+		return;
+	const std::string source = ScreenPath(kGalaxy);
+	Rml::Context &context = m_pUi->Context();
+	for (int at = 0; at < context.GetNumDocuments(); ++at)
+		if (Rml::ElementDocument *pDocument = context.GetDocument(at);
+		    pDocument->GetSourceURL() == source)
+			m_galaxy.Present(
+			    *pDocument, m_model->Map(), m_screen, m_pUi->Strings().Language(),
+			    [this](const std::string &id) { return Named(id); });
 }
 
 
@@ -1983,6 +2031,11 @@ bool ClientGame::Back(Jettison::App::Shell & /*shell*/)
 	if (m_treesShown)
 	{
 		TurnTrees();
+		return true;
+	}
+	if (GalaxyShown())
+	{
+		TurnGalaxy();
 		return true;
 	}
 	if (m_helm.held)

@@ -22,6 +22,7 @@
 			<button id="nav-frontier" data-event-click="show('frontier')">[[manifest.nav.frontier]]</button>
 			<button id="nav-expeditions" data-event-click="show('expeditions')">[[manifest.nav.expeditions]]</button>
 			<button id="nav-freight" data-event-click="show('freight')">[[manifest.nav.freight]]</button>
+			<button id="nav-galaxy" data-event-click="turnGalaxy">[[manifest.nav.galaxy]]</button>
 			<button id="nav-trees" data-event-click="turnTrees">[[manifest.nav.trees]]</button>
 			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
 			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
@@ -71,7 +72,7 @@
 					<td class="number"><span data-if="screen.raiders">[[manifest.travel.premium]]</span></td>
 						<td class="route"></td>
 					</tr>
-					<tr data-for="route, i : group.venues" data-class-faint="route.refusal != ''">
+					<tbody data-for="route, i : group.venues"><tr data-class-faint="route.refusal != ''">
 						<td data-attr-id="'route-' + g + '-' + i">{{route.venueId | name}}</td>
 						<td class="number"><span data-if="route.hours > 0 && route.hours < 48">[[manifest.travel.hours]]</span><span data-if="route.hours >= 48">[[manifest.travel.days]]</span></td>
 						<td class="number"><span data-if="route.hours > 0">{{route.charges | thousands}}</span></td>
@@ -79,7 +80,7 @@
 						<td class="number"><span data-if="route.raidPercent > 0">{{route.raidPercent | decimal(1)}}%</span></td>
 					<td class="number"><span data-if="route.premium > 0" data-class-faint="!route.insured">{{route.premium | thousands}}</span></td>
 					<td class="route"><button data-attr-id="'travel-' + g + '-' + i" data-if="route.refusal == ''" data-event-click="travel(route.venueId)">[[manifest.travel.go]]</button><span data-attr-id="'air-' + g + '-' + i" data-if="route.airShort" class="warning"> [[manifest.travel.airShort]]</span><span data-attr-id="'refused-' + g + '-' + i" data-if="route.refusal != ''">{{route.reason}}</span></td>
-					</tr>
+					</tr></tbody>
 				</table>
 			</div>
 		</div>

@@ -28,6 +28,8 @@
 
 namespace Manifest::Client
 {
+struct GalaxyMap;
+
 // One good of the market where the ship is docked, as the market screen shows it: its best bid and
 // ask in credits, which the screen writes in the language's form, and as the raw prices an order is
 // placed at, 0 for a side with none; each side's mean over every market the company has a report of,
@@ -625,6 +627,9 @@ struct RouteRow
 	// Whether that is longer than the ship's air lasts, so that it is rescued on the way (D-209).
 	bool airShort{false};
 
+	// The gates it enters by, in order (Travel::Trip::gates).
+	std::vector<std::string> gates;
+
 	// The chance raiders take cargo on the way, in percent; what insuring it costs, in whole credits;
 	// and whether it will be insured, as the ship is set and the company can pay.
 	double raidPercent{0.0};
@@ -674,6 +679,9 @@ struct Screen
 	// Where the ship could travel at those settings: the planets, the one it is at first, then its star
 	// system's others, then those of other systems by the lanes to them.
 	std::vector<RouteGroup> routes;
+
+	// How many days the ship's air lasts, known with the routes; 0 for a hull with no one aboard.
+	double airDays{0.0};
 
 	// Whether raiders, and an insurer, are in this world (Content::ScenarioDefinition::raids).
 	bool raiders{false};
@@ -888,6 +896,11 @@ class ClientModel
 	{
 		m_routesShown = shown;
 	}
+
+	// The galaxy panel's map, as the player knows the galaxy: the content's systems and lanes, the
+	// pairs open to all, and the stations among the routes, with the ship's own (docs/client.md, "The
+	// galaxy panel"). None before the content or the ship is there. The routes are watched for it.
+	GalaxyMap Map();
 
 	// Whether the skill trees' window is shown: its screen is made then, and only then.
 	void WatchTrees(bool shown)

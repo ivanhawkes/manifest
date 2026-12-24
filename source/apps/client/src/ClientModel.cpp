@@ -23,6 +23,7 @@
 #include <jettison/time/FixedStep.h>
 
 #include <manifest/client/Bindings.h>
+#include <manifest/client/GalaxyMap.h>
 #include <manifest/client/HelmSettings.h>
 #include <manifest/client/HudMarks.h>
 #include <manifest/client/LeftScreen.h>
@@ -725,6 +726,7 @@ void RegisterTypes()
 		    .Field<&RouteRow::fuelPercent>("fuelPercent", kSaved)
 		    .Field<&RouteRow::hours>("hours", kSaved)
 		    .Field<&RouteRow::airShort>("airShort", kSaved)
+		    .Field<&RouteRow::gates>("gates", kSaved)
 		    .Field<&RouteRow::raidPercent>("raidPercent", kSaved)
 		    .Field<&RouteRow::premium>("premium", kSaved)
 		    .Field<&RouteRow::insured>("insured", kSaved);
@@ -749,6 +751,7 @@ void RegisterTypes()
 		    .Field<&Screen::tenders>("tenders", kSaved)
 		    .Field<&Screen::freight>("freight", kSaved)
 		    .Field<&Screen::routes>("routes", kSaved)
+		    .Field<&Screen::airDays>("airDays", kSaved)
 		    .Field<&Screen::raiders>("raiders", kSaved)
 		    .Field<&Screen::reports>("reports", kSaved)
 		    .Field<&Screen::reportPrice>("reportPrice", kSaved)
@@ -930,6 +933,7 @@ void RegisterTypes()
 		    .Field<&ClientState::thrustPercent>("thrustPercent", kSaved)
 		    .Field<&ClientState::accelerationTenths>("accelerationTenths", kSaved)
 		    .Field<&ClientState::fastForward>("fastForward", kSaved);
+		RegisterGalaxyTypes();
 		return true;
 	}();
 	(void)registered;
@@ -1401,6 +1405,7 @@ void ClientModel::MakeScreen()
 	screen.tenders.clear();
 	screen.freight.clear();
 	screen.routes.clear();
+	screen.airDays = 0.0;
 	screen.raiders = false;
 	screen.reports.clear();
 	screen.readId.clear();
@@ -2187,6 +2192,9 @@ void ClientModel::MakeRoutes()
 	                           Jettison::Time::kSecondsPerDay
 	                     : std::numeric_limits<double>::infinity();
 
+	if (pHull != nullptr && pHull->occupants.value_or(0) > 0 && std::isfinite(airSeconds))
+		m_screen.airDays = airSeconds / Jettison::Time::kSecondsPerDay;
+
 	// Each with how it is ordered: how far off it is, whether no way leads there, and its lanes.
 	using Order = std::tuple<Manifest::Travel::Reach, bool, std::uint32_t>;
 	std::map<std::pair<std::string, std::string>, std::pair<Order, RouteGroup>> places;
@@ -2211,6 +2219,7 @@ void ClientModel::MakeRoutes()
 		row.fuelPercent = std::max(
 		    share(trip.needed.reactionMass, pShip->fuelTanks.reactionMass),
 		    share(trip.needed.pellets, pShip->fuelTanks.pellets));
+		row.gates = trip.gates;
 		row.hours = trip.seconds / kSecondsPerHour;
 		row.airShort = trip.result == Result::Succeeded && trip.seconds > airSeconds;
 		row.raidPercent = static_cast<double>(trip.raidBps) / kBpsPerPercent;
@@ -2227,6 +2236,21 @@ void ClientModel::MakeRoutes()
 		std::ranges::sort(group.venues, {}, &RouteRow::venueId);
 		m_screen.routes.push_back(std::move(group));
 	}
+}
+
+
+GalaxyMap ClientModel::Map()
+{
+	const Content::ContentSet *pContent = Loaded();
+	const Query::ShipView *pShip = Ship();
+	if (pContent == nullptr || pShip == nullptr)
+		return {};
+	std::vector<std::string> open;
+	for (const Manifest::Travel::Trip &trip : m_snapshot.trips)
+		open.push_back(trip.venueId);
+	if (!pShip->dockedAt.empty())
+		open.push_back(pShip->dockedAt);
+	return MakeGalaxyMap(*pContent, open, m_snapshot.expeditions, pShip);
 }
 
 

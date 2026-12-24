@@ -15,6 +15,7 @@ manifest:
     frontier: "Grenze"
     expeditions: "Expeditionen"
     freight: "Fracht"
+    galaxy: 'Galaxie <key action="shell.galaxy_map"/>'
     trees: 'Fähigkeitenbäume <key action="shell.skill_trees"/>'
     admin: "Admin"
     controls: "Steuerung"
@@ -307,6 +308,7 @@ manifest:
       view: "Ansicht wechseln"
       dock: "Automatisch andocken"
       hud: "Fluganzeige"
+      galaxy: "Galaxiekarte"
       trees: "Fähigkeitenbäume"
       quickSave: "Schnellspeichern"
       quickLoad: "Schnellladen"
@@ -329,6 +331,30 @@ manifest:
     fastForwardOn: "Zeitraffer: an"
     fastForwardOff: "Zeitraffer: aus"
   # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
+  galaxy:
+    title: "Galaxiekarte"
+    close: 'Schließen <key action="shell.galaxy_map"/>'
+    whole: "Ganze Karte"
+    hint: "Wähle ein Sternsystem, um seine Stationen zu sehen, dann eine Station, um die Reise dorthin zu sehen. Ziehe die Karte, um sie zu verschieben, und drehe das Mausrad zum Vergrößern."
+    lightYears: "{{galaxy.lightYears | decimal(1)}} Lichtjahre vom Schiff"
+    here: "{{galaxy.originId | name}}: Dein Schiff ist hier"
+    noStations: "Hier ist keine Station geöffnet."
+    noGate: "Kein Tor führt hierher."
+    journey: "Reise nach {{galaxy.venueId | name}}"
+    cannot: "Das Schiff kann diese Reise nicht machen."
+    thrust: "Schub {{screen.thrustPercent}}%"
+    air: "Benötigte Luft"
+    airDays: "{{galaxy.days | decimal(1)}} von {{screen.airDays | decimal(1)}} Tagen an Bord"
+    airShort: "Die Luft des Schiffs ginge unterwegs aus."
+    insured: "versichert"
+    setOut: "Aufbrechen"
+    scale: "Die Sternsysteme sind maßstabsgetreu, ihre Planeten größer gezeichnet."
+    legend:
+      ship: "Dein Schiff"
+      way: "Reise"
+      lane: "Sternentorverbindung"
+      within: "Mondtorverbindung"
+      closed: "Kein Tor oder keine Station"
   trees:
     title: "Fähigkeitenbäume"
     close: 'Schließen <key action="shell.skill_trees"/>'

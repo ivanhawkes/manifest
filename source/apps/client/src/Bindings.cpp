@@ -56,6 +56,7 @@ constexpr std::array kControls{
     PlayerControl{"cameraNext", ControlGroup::Camera, "camera_next"},
     PlayerControl{"back", ControlGroup::Game, "back", 0, 0, true},
     PlayerControl{"trees", ControlGroup::Game, kSkillTreesAction},
+    PlayerControl{"galaxy", ControlGroup::Game, kGalaxyMapAction},
     PlayerControl{"quickSave", ControlGroup::Game, "quicksave"},
     PlayerControl{"quickLoad", ControlGroup::Game, "quickload"},
     PlayerControl{"saves", ControlGroup::Game, "toggle_saves"},
@@ -146,6 +147,16 @@ Jettison::Input::ActionId DefineSkillTrees(InputSystem &input)
 	    input.DefineAction(std::string{kSkillTreesAction}, Jettison::Input::ActionType::Button);
 	for (const InputCode code :
 	     {Jettison::Input::Keys::Character('k'), Jettison::Input::Gamepad::Start})
+		input.Bind(kShellContexts.front(), action, Binding{code});
+	return action;
+}
+
+
+Jettison::Input::ActionId DefineGalaxyMap(InputSystem &input)
+{
+	const Jettison::Input::ActionId action =
+	    input.DefineAction(std::string{kGalaxyMapAction}, Jettison::Input::ActionType::Button);
+	for (const InputCode code : {Jettison::Input::Keys::Character('m'), Jettison::Input::Gamepad::A})
 		input.Bind(kShellContexts.front(), action, Binding{code});
 	return action;
 }

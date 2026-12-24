@@ -47,6 +47,7 @@ struct Fixture
 	{
 		Jettison::Input::DefineShellActions(input);
 		(void)Manifest::Client::DefineSkillTrees(input);
+		(void)Manifest::Client::DefineGalaxyMap(input);
 	}
 
 	const PlayerControl &Row(std::string_view id)

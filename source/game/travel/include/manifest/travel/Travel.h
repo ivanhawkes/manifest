@@ -467,9 +467,9 @@ inline constexpr std::size_t kReachCount = 3;
 
 // A venue as a ship would travel to it now (Trips): its star system and planet, the planet empty for
 // one in open space, and how far off it is; what Travel would answer, Succeeded for a journey it would
-// start; the lanes it takes; what is paid as it starts, in whole credits, but for the fuel; the fuel
-// its tanks must hold, and the seconds its cruises and lanes last. The last four as far as they were
-// reckoned before a refusal.
+// start; the lanes it takes, and the gates it enters them by, in order; what is paid as it starts, in
+// whole credits, but for the fuel; the fuel its tanks must hold, and the seconds its cruises and lanes
+// last. The last four as far as they were reckoned before a refusal.
 struct Trip
 {
 	std::string venueId;
@@ -478,6 +478,7 @@ struct Trip
 	Reach reach{Reach::Planet};
 	Command::Result result{Command::Result::Succeeded};
 	std::uint32_t jumps{0};
+	std::vector<std::string> gates{};
 	std::int64_t charges{0};
 	World::Fuel needed{};
 	double seconds{0.0};

@@ -24,6 +24,11 @@ inline constexpr std::string_view kSkillTreesAction = "skill_trees";
 
 Jettison::Input::ActionId DefineSkillTrees(Jettison::Input::InputSystem &input);
 
+// And the one that opens and closes the galaxy panel, likewise: M, or a gamepad's A.
+inline constexpr std::string_view kGalaxyMapAction = "galaxy_map";
+
+Jettison::Input::ActionId DefineGalaxyMap(Jettison::Input::InputSystem &input);
+
 // The table's columns, each one kind of device's inputs.
 enum class InputColumn : std::uint8_t
 {

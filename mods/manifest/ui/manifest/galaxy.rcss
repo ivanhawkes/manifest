@@ -1,0 +1,271 @@
+/* The galaxy panel (galaxy.rml), over the frame's whole width: the map at the left, and the system and the
+   journey chosen at the side. The colours are the palette's roles, as manifest.rcss has them, and those of the
+   lines and the marks are GalaxyPanel.cpp's. */
+
+#galaxy {
+	position: absolute;
+	left: 20dp;
+	right: 20dp;
+	top: 20dp;
+	bottom: 20dp;
+	border-width: 1dp;
+	border-radius: 4dp;
+}
+
+#galaxy-head {
+	position: absolute;
+	left: 16dp;
+	right: 16dp;
+	top: 12dp;
+}
+
+#galaxy-head h1 {
+	display: inline-block;
+	margin-right: 16dp;
+	vertical-align: middle;
+}
+
+#galaxy-close {
+	float: right;
+}
+
+#galaxy-credits {
+	float: right;
+	margin: 4dp 16dp 0 0;
+}
+
+#galaxy-map {
+	position: absolute;
+	left: 16dp;
+	right: 396dp;
+	top: 56dp;
+	bottom: 76dp;
+	overflow: hidden;
+	clip: always; /* Its marks are placed, not in its flow, which alone RmlUi would clip. */
+	background-color: #11111b; /* crust */
+	drag: drag;
+}
+
+#galaxy-lines {
+	display: block;
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+/* A mark's button lies about its middle, with nothing to be seen but the name beside it. */
+.place {
+	position: absolute;
+	width: 24dp;
+	height: 24dp;
+	margin: -12dp 0 0 -12dp;
+	padding: 0;
+	border-width: 1dp;
+	border-color: transparent;
+	background-color: transparent;
+	box-sizing: border-box;
+}
+
+.place:hover, .place:focus-visible {
+	border-color: #cdd6f4; /* Foreground, text */
+	background-color: transparent;
+}
+
+.place:active {
+	background-color: transparent;
+	color: #cdd6f4;
+}
+
+.place .name {
+	position: absolute;
+	margin: 11dp 0 0 11dp;
+	white-space: nowrap;
+	font-effect: outline(2dp #11111b);
+}
+
+/* The names' types, which the hidden words have too, so that each is measured as it is drawn. */
+.system {
+	font-size: 20dp;
+}
+
+.planet {
+	font-size: 15dp;
+	color: #bac2de; /* subtext1 */
+}
+
+.station {
+	font-size: 14dp;
+	color: #f5e0dc; /* rosewater */
+}
+
+.large .system {
+	font-size: 25dp;
+}
+
+.large .planet {
+	font-size: 19dp;
+}
+
+.large .station {
+	font-size: 18dp;
+}
+
+.place.dim {
+	color: #9399b2; /* overlay2 */
+}
+
+.place.chosen {
+	color: #89b4fa; /* Primary, blue */
+}
+
+#galaxy-types {
+	position: absolute;
+	left: 0;
+	top: 0;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+#galaxy-side {
+	position: absolute;
+	right: 16dp;
+	top: 56dp;
+	bottom: 44dp;
+	width: 348dp;
+	padding-left: 15dp;
+	border-left: 1dp #45475a; /* Subtle, surface1 */
+	overflow-y: auto;
+}
+
+.unspaced #galaxy-side {
+	word-break: break-word;
+}
+
+#galaxy-side h2 {
+	margin-top: 0;
+}
+
+#galaxy-side h3 {
+	margin: 8dp 0 3dp 0;
+	font-size: 15dp;
+	font-weight: bold;
+}
+
+.stop {
+	display: block;
+	width: 320dp;
+	margin: 0 0 3dp 0;
+	box-sizing: border-box;
+	text-align: left;
+}
+
+.stop .time {
+	float: right;
+}
+
+.stop.refused {
+	color: #a6adc8; /* subtext0 */
+}
+
+.stop.selected {
+	background-color: #89b4fa; /* Primary, blue */
+	color: #11111b;            /* OnPrimary, crust */
+}
+
+#galaxy-journey {
+	margin-top: 14dp;
+	padding-top: 10dp;
+	border-top: 1dp #45475a; /* Subtle, surface1 */
+}
+
+/* A figure of the journey against the right edge, with what it is at the left. */
+.fact {
+	width: 320dp;
+	margin-bottom: 5dp;
+}
+
+.fact .figure {
+	float: right;
+}
+
+#galaxy-refused {
+	margin-bottom: 8dp;
+}
+
+#galaxy-thrust {
+	margin-top: 10dp;
+}
+
+#galaxy-set-out {
+	margin: 8dp 0 0 0;
+	padding: 6dp 16dp;
+	font-size: 16dp;
+}
+
+.large #galaxy-side, .large #galaxy-side h3, .large #galaxy-legend {
+	font-size: 17dp;
+}
+
+.large #galaxy-side h2 {
+	font-size: 22dp;
+}
+
+#galaxy-legend {
+	position: absolute;
+	left: 16dp;
+	right: 396dp;
+	bottom: 44dp;
+}
+
+#galaxy-legend .key {
+	margin-right: 18dp;
+}
+
+#galaxy-legend .key span {
+	display: inline-block;
+	margin-right: 7dp;
+	vertical-align: middle;
+}
+
+#galaxy-legend .line {
+	width: 24dp;
+	height: 2dp;
+}
+
+#galaxy-legend .way {
+	height: 4dp;
+	background-color: #89b4fa; /* Primary, blue */
+}
+
+#galaxy-legend .lane {
+	background-color: #7f849c; /* overlay1 */
+}
+
+#galaxy-legend .within {
+	background-color: #585b70; /* Hover, surface2 */
+}
+
+#galaxy-legend .ship, #galaxy-legend .closed {
+	width: 10dp;
+	height: 10dp;
+	border: 2dp #94e2d5; /* teal */
+	border-radius: 7dp;
+}
+
+#galaxy-legend .closed {
+	border-color: #7f849c; /* overlay1 */
+}
+
+#galaxy-foot {
+	position: absolute;
+	left: 16dp;
+	right: 16dp;
+	bottom: 12dp;
+}
+
+#galaxy-foot #status {
+	margin-left: 24dp;
+}

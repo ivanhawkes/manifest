@@ -1,0 +1,75 @@
+<rml>
+<head>
+	<title>[[manifest.galaxy.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+	<link type="text/rcss" href="galaxy.rcss"/>
+</head>
+<!-- The galaxy panel (docs/client.md, "The galaxy panel"): the star systems on a flat map, with their planets,
+     their stations and the lanes between their gates, and at the side the system chosen, its stations and the
+     journey to the one chosen, which is the travel screen's row for it. GalaxyPanel gives each mark's place and
+     its name's, in the map's dp, and draws the lines and the marks in <starlines>; the hidden words at the foot
+     have each kind of name's type, which it measures them by. What a row's data turns on or off is in an element
+     inside the one repeated: on that one, it is read once more after its row is gone. -->
+<body data-model="manifest">
+	<div id="galaxy" class="panel" data-class-large="galaxy.large">
+		<div id="galaxy-head">
+			<h1>[[manifest.galaxy.title]]</h1>
+			<button id="galaxy-whole" data-event-click="wholeGalaxy">[[manifest.galaxy.whole]]</button>
+			<button id="galaxy-in" data-event-click="zoomGalaxy(1)">+</button>
+			<button id="galaxy-out" data-event-click="zoomGalaxy(-1)">-</button>
+			<button id="galaxy-close" data-event-click="turnGalaxy">[[manifest.galaxy.close]]</button>
+			<span id="galaxy-credits">[[manifest.company.credits]] {{screen.credits | thousands}}</span>
+		</div>
+		<div id="galaxy-map" data-event-mousescroll="wheelGalaxy(ev.wheel_delta_y, ev.mouse_x, ev.mouse_y)" data-event-dragstart="dragGalaxy(ev.mouse_x, ev.mouse_y)" data-event-drag="dragGalaxy(ev.mouse_x, ev.mouse_y)" data-event-dragend="dropGalaxy">
+			<starlines id="galaxy-lines"/>
+			<div data-for="place : galaxy.places"><button class="place" data-attr-id="'place-' + place.id" data-class-system="place.kind == 'system'" data-class-planet="place.kind == 'planet'" data-class-station="place.kind == 'station'" data-class-chosen="place.chosen" data-class-dim="place.faint" data-style-left="place.left + 'dp'" data-style-top="place.top + 'dp'" data-event-click="choosePlace(place.id)">
+				<span class="name" data-if="place.named" data-style-left="place.nameLeft + 'dp'" data-style-top="place.nameTop + 'dp'">{{place.id | name}}</span>
+			</button></div>
+		</div>
+		<div id="galaxy-side">
+			<p id="galaxy-hint" class="muted" data-if="galaxy.systemId == ''">[[manifest.galaxy.hint]]</p>
+			<div data-if="galaxy.systemId != ''">
+				<h2 id="galaxy-system">{{galaxy.systemId | name}}</h2>
+				<p class="muted" data-if="galaxy.lightYears > 0">[[manifest.galaxy.lightYears]]</p>
+				<p id="galaxy-here" data-if="galaxy.here">[[manifest.galaxy.here]]</p>
+				<p id="galaxy-gateless" class="warning" data-if="!galaxy.gated">[[manifest.galaxy.noGate]]</p>
+				<p id="galaxy-stationless" class="muted" data-if="!galaxy.here &amp;&amp; galaxy.groups.size == 0">[[manifest.galaxy.noStations]]</p>
+			</div>
+			<div data-for="group : galaxy.groups"><div class="around">
+				<h3><span data-if="group.planet != ''">{{group.planet | name}}</span><span data-if="group.planet == ''">[[manifest.travel.openSpace]]</span></h3>
+				<div data-for="route : group.venues"><button class="stop" data-attr-id="'station-' + route.venueId" data-class-selected="route.venueId == galaxy.venueId" data-class-refused="route.refusal != ''" data-event-click="choosePlace(route.venueId)">
+					<span class="time"><span data-if="route.hours > 0 &amp;&amp; route.hours &lt; 48">[[manifest.travel.hours]]</span><span data-if="route.hours >= 48">[[manifest.travel.days]]</span></span>{{route.venueId | name}}
+				</button></div>
+			</div></div>
+			<div data-for="route : galaxy.journey"><div id="galaxy-journey">
+				<h2>[[manifest.galaxy.journey]]</h2>
+				<div id="galaxy-refused" class="warning" data-if="route.refusal != ''"><p>[[manifest.galaxy.cannot]]</p><p id="galaxy-reason">{{route.reason}}</p></div>
+				<p id="galaxy-short" class="warning" data-if="route.airShort">[[manifest.galaxy.airShort]]</p>
+				<div class="fact" data-if="route.hours > 0"><span class="figure" id="galaxy-time"><span data-if="route.hours &lt; 48">[[manifest.travel.hours]]</span><span data-if="route.hours >= 48">[[manifest.travel.days]]</span></span>[[manifest.travel.time]]</div>
+				<div class="fact" data-if="route.fuelPercent > 0" data-class-warning="route.fuelPercent > 100"><span class="figure" id="galaxy-fuel">{{route.fuelPercent}}%</span>[[manifest.travel.fuel]]</div>
+				<div class="fact" data-if="route.hours > 0"><span class="figure" id="galaxy-charges">{{route.charges | thousands}}</span>[[manifest.travel.charges]]</div>
+				<div class="fact" data-if="route.hours > 0 &amp;&amp; screen.airDays > 0" data-class-warning="galaxy.days > screen.airDays"><span class="figure" id="galaxy-air">[[manifest.galaxy.airDays]]</span>[[manifest.galaxy.air]]</div>
+				<div class="fact" data-if="route.raidPercent > 0"><span class="figure">{{route.raidPercent | decimal(1)}}%</span>[[manifest.travel.raidRisk]]</div>
+				<div class="fact" data-if="route.premium > 0 &amp;&amp; route.insured"><span class="figure">{{route.premium | thousands}}</span>[[manifest.travel.premium]]</div>
+				<p id="galaxy-thrust">[[manifest.galaxy.thrust]]</p>
+				<input type="range" id="galaxy-thrust-slider" min="1" max="100" step="1" data-attr-value="screen.thrustPercent" data-event-change="thrust(ev.value)"/>
+				<p><button id="galaxy-set-out" class="act" data-if="route.refusal == ''" data-event-click="travel(route.venueId)">[[manifest.galaxy.setOut]]</button></p>
+			</div></div>
+		</div>
+		<div id="galaxy-legend">
+			<span class="key"><span class="ship"></span>[[manifest.galaxy.legend.ship]]</span>
+			<span class="key"><span class="line way"></span>[[manifest.galaxy.legend.way]]</span>
+			<span class="key"><span class="line lane"></span>[[manifest.galaxy.legend.lane]]</span>
+			<span class="key"><span class="line within"></span>[[manifest.galaxy.legend.within]]</span>
+			<span class="key"><span class="closed"></span>[[manifest.galaxy.legend.closed]]</span>
+			<span class="muted">[[manifest.galaxy.scale]]</span>
+		</div>
+		<div id="galaxy-foot">
+			<span id="clock">[[manifest.clock.dayAndTime]]</span>
+			<span id="status" class="warning">{{screen.status}}</span>
+		</div>
+		<div id="galaxy-types"><div id="galaxy-type-system" class="system">A</div><div id="galaxy-type-planet" class="planet">A</div><div id="galaxy-type-station" class="station">A</div></div>
+	</div>
+</body>
+</rml>

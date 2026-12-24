@@ -174,7 +174,7 @@ TEST_CASE("No screen of the stargates world shows an ID, in any language, and it
 		     {ClientGame::kCompany, ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService,
 		      ClientGame::kAutopilot, ClientGame::kRegions, ClientGame::kStations, ClientGame::kPorts,
 		      ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kFreight,
-		      ClientGame::kTrees})
+		      ClientGame::kGalaxy, ClientGame::kTrees})
 		{
 			CAPTURE(screen);
 			game.Show(screen);
@@ -2300,6 +2300,130 @@ TEST_CASE("A world loaded carries no edit made before the load")
 	REQUIRE(game.Model()->View().provisioned);
 	CHECK(game.Model()->View().thrustPercent == 40);
 	CHECK_FALSE(game.Model()->View().ships.front().edited);
+}
+
+
+// The galaxy panel: M opens it over the screen shown and closes it, a system and then a station chosen
+// on it, and the ship sent there.
+TEST_CASE("The galaxy panel opens and closes by its key, and sends the ship where its map is pressed")
+{
+	using Jettison::Input::Keys::Character;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "stargates"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	Jettison::Input::InputSystem input;
+	Jettison::Input::DefineShellActions(input);
+	input.PushContext("shell");
+	ClientGame game{session->GetGame()};
+	game.UseInput(input);
+	ui.SetInput(input);
+	game.OpenScreens(ui);
+	game.Attach(world);
+	Manifest::Test::TestShell shell{world};
+	const auto frame = [&]
+	{
+		input.Poll();
+		game.PollInput(input, shell);
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	const auto tap = [&](Jettison::Input::InputCode code)
+	{
+		input.SetButton(code, true);
+		frame();
+		input.SetButton(code, false);
+		frame();
+	};
+	const auto shown = [&](std::string_view screen) { return ui.IsShown(game.Document(screen)); };
+	const auto text = [&](std::string_view element)
+	{ return ui.ElementText(game.Document(ClientGame::kGalaxy), element); };
+	frame();
+	tap(Character('m'));
+	CHECK(shown(ClientGame::kStart));
+	REQUIRE(game.Press("provision"));
+	frame();
+
+	game.Show(ClientGame::kMarket);
+	tap(Character('m'));
+	CHECK(shown(ClientGame::kGalaxy));
+	CHECK_FALSE(shown(ClientGame::kMarket));
+	tap(Character('m'));
+	CHECK(shown(ClientGame::kMarket));
+	REQUIRE(game.Press("nav-galaxy"));
+	frame();
+	CHECK(game.Back(shell));
+	CHECK(shown(ClientGame::kMarket));
+	tap(Character('k'));
+	tap(Character('m'));
+	CHECK(shown(ClientGame::kGalaxy));
+	CHECK_FALSE(shown(ClientGame::kTrees));
+	frame();
+
+	// Dragged, the map goes with the pointer, and the press's release on a mark chooses nothing; the
+	// wheel turned over a mark, that mark stays where it is as the others part from it.
+	const auto middle = [&ui](const std::string &element)
+	{
+		Rml::Element *pElement = ui.Context().GetRootElement()->GetElementById(element);
+		REQUIRE(pElement != nullptr);
+		return pElement->GetAbsoluteOffset(Rml::BoxArea::Border) +
+		       (pElement->GetBox().GetSize(Rml::BoxArea::Border) / 2.0f);
+	};
+	const auto point = [&ui](const Rml::Vector2f &at)
+	{ ui.Context().ProcessMouseMove(static_cast<int>(at.x), static_cast<int>(at.y), 0); };
+	constexpr float kNear = 2.0f;
+	const Rml::Vector2f dragged{-120.0f, -90.0f};
+	const Rml::Vector2f from = middle("place-SystemTiryns");
+	point(from);
+	ui.Context().ProcessMouseButtonDown(0, 0);
+	point(from + (dragged / 2.0f));
+	point(from + dragged);
+	frame();
+	ui.Context().ProcessMouseButtonUp(0, 0);
+	frame();
+	CHECK((middle("place-SystemTiryns") - (from + dragged)).Magnitude() < kNear);
+	CHECK(text("galaxy-system").empty());
+	const Rml::Vector2f held = middle("place-SystemTiryns");
+	const float apart = (middle("place-SystemUndina") - held).Magnitude();
+	point(held);
+	ui.Context().ProcessMouseWheel(-1.0f, 0);
+	for (int settling = 0; settling < 20; ++settling)
+	{
+		std::this_thread::sleep_for(std::chrono::milliseconds{50});
+		frame();
+	}
+	CHECK((middle("place-SystemTiryns") - held).Magnitude() < kNear);
+	CHECK((middle("place-SystemUndina") - middle("place-SystemTiryns")).Magnitude() > 1.2f * apart);
+	REQUIRE(game.Press("galaxy-whole"));
+	frame();
+
+	// Every system is named, and one no gate leads to says so.
+	for (const char *pSystem : {"SystemAlba", "SystemTiryns", "SystemUndina", "SystemPylos"})
+		CHECK_FALSE(text(std::string{"place-"} + pSystem).empty());
+	REQUIRE(game.Press("place-SystemPylos"));
+	frame();
+	CHECK(text("galaxy-gateless") == "No gate leads here.");
+
+	REQUIRE(game.Press("place-SystemAlba"));
+	frame();
+	frame();
+	CHECK(text("galaxy-system") == "Alba");
+	REQUIRE(game.Press("station-VenueBreidablik"));
+	frame();
+	frame();
+	CHECK_FALSE(text("galaxy-time").empty());
+	CHECK_FALSE(text("galaxy-air").empty());
+	REQUIRE(game.Press("galaxy-set-out"));
+	frame();
+	frame();
+	CHECK(game.Model()->View().ships.front().destination == "VenueBreidablik");
+	CHECK(text("galaxy-reason") == "The ship is under way.");
+	CHECK_FALSE(shown(ClientGame::kFlight));
+	CHECK(ui.Problems() == 0);
 }
 
 

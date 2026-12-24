@@ -2918,7 +2918,10 @@ std::vector<Trip> Trips(
 		trip.jumps = static_cast<std::uint32_t>(reckoned.jumps.size());
 		trip.charges = reckoned.fee + reckoned.owed + reckoned.toll + reckoned.Fine();
 		for (const Content::Jump &jump : reckoned.jumps)
+		{
+			trip.gates.push_back(jump.gate);
 			trip.seconds += jump.transitSeconds;
+		}
 
 		// One short of its charges is still told what it would burn.
 		if ((trip.result != Result::Succeeded && trip.result != Result::InsufficientFunds) ||

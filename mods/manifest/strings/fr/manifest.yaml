@@ -15,6 +15,7 @@ manifest:
     frontier: "Frontière"
     expeditions: "Expéditions"
     freight: "Fret"
+    galaxy: 'Galaxie <key action="shell.galaxy_map"/>'
     trees: 'Arbres de compétences <key action="shell.skill_trees"/>'
     admin: "Admin"
     controls: "Commandes"
@@ -307,6 +308,7 @@ manifest:
       view: "Changer de vue"
       dock: "Amarrage automatique"
       hud: "Affichage de vol"
+      galaxy: "Carte de la galaxie"
       trees: "Arbres de compétences"
       quickSave: "Sauvegarde rapide"
       quickLoad: "Chargement rapide"
@@ -329,6 +331,30 @@ manifest:
     fastForwardOn: "Avance rapide : activée"
     fastForwardOff: "Avance rapide : désactivée"
   # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
+  galaxy:
+    title: "Carte de la galaxie"
+    close: 'Fermer <key action="shell.galaxy_map"/>'
+    whole: "Toute la carte"
+    hint: "Choisissez un système stellaire pour voir ses stations, puis une station pour voir le trajet. Faites glisser la carte pour la déplacer, et tournez la molette pour zoomer."
+    lightYears: "à {{galaxy.lightYears | decimal(1)}} années-lumière du vaisseau"
+    here: "{{galaxy.originId | name}} : votre vaisseau est ici"
+    noStations: "Aucune station n’est ouverte ici."
+    noGate: "Aucune porte ne mène ici."
+    journey: "Trajet vers {{galaxy.venueId | name}}"
+    cannot: "Le vaisseau ne peut pas faire ce trajet."
+    thrust: "Poussée {{screen.thrustPercent}} %"
+    air: "Air nécessaire"
+    airDays: "{{galaxy.days | decimal(1)}} des {{screen.airDays | decimal(1)}} jours à bord"
+    airShort: "L’air du vaisseau s’épuiserait en route."
+    insured: "assuré"
+    setOut: "Partir"
+    scale: "Les systèmes stellaires sont à l’échelle ; leurs planètes sont agrandies."
+    legend:
+      ship: "Votre vaisseau"
+      way: "Trajet"
+      lane: "Couloir de porte stellaire"
+      within: "Couloir de porte lunaire"
+      closed: "Sans porte, ou sans station"
   trees:
     title: "Arbres de compétences"
     close: 'Fermer <key action="shell.skill_trees"/>'
