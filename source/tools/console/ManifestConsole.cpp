@@ -998,10 +998,10 @@ void ManifestConsole::RegisterCommands()
 	    3, 4, [this](Arguments arguments) { return CommandFit(arguments); });
 	RegisterCommand(
 	    "ship",
-	    "ship buy [principal] <venue> <hull>: queues a player's purchase of a ship for their company "
-	    "at "
-	    "a station with a dry dock, at its price as it stands; the principal only when not connected",
-	    3, 4, [this](Arguments arguments) { return CommandShip(arguments); });
+	    "ship buy|sell [principal] <operands>: queues a player's purchase of a ship for their company "
+	    "at a station with a dry dock, at its price as it stands (buy <venue> <hull>), or the sale of "
+	    "one docked there (sell <ship>); the principal only when not connected",
+	    2, 4, [this](Arguments arguments) { return CommandShip(arguments); });
 	RegisterCommand(
 	    "policy",
 	    "policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%] "
@@ -1871,8 +1871,17 @@ std::int64_t ManifestConsole::HullQuote(
 std::string ManifestConsole::CommandShip(Arguments arguments)
 {
 	const std::string &verb = arguments[0];
+	if (verb == "sell")
+	{
+		constexpr std::array<std::string_view, 1> kShip{"ship"};
+		return Queue(
+		    arguments, 1, Company::kSellShip, Company::kVersion,
+		    Encode(
+		        Company::SellShip{Operands(arguments, 1, "ship sell", kShip, 0)[0]},
+		        Company::kVersion));
+	}
 	if (verb != "buy")
-		throw std::runtime_error{std::format("expected buy, got '{}'", verb)};
+		throw std::runtime_error{std::format("expected buy or sell, got '{}'", verb)};
 	constexpr std::array<std::string_view, 2> kNames{"venue", "hull"};
 	const Arguments o = Operands(arguments, 1, "ship buy", kNames, 0);
 	return Queue(

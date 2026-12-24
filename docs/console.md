@@ -112,6 +112,7 @@ sequenceDiagram
 | `service refill`, `service replace`, `service exchange` | `Manifest.Company.Refill`, `Manifest.Company.Replace`, `Manifest.Company.Exchange` |
 | `fit` | `Manifest.Company.Upgrade` |
 | `ship buy` | `Manifest.Company.BuyShip` (`ship buy <principal> <venue> <hull>`), a [ship](companies.md#buying-a-ship) at a dry dock, at its price as the snapshot shows it |
+| `ship sell` | `Manifest.Company.SellShip` (`ship sell <principal> <ship>`), one [sold back](companies.md#selling-a-ship) there |
 | `policy` | `Manifest.Policy.Set` |
 | `refuel` | `Manifest.Company.SetRefuel` |
 | `insure` | `Manifest.Travel.SetInsurance`, `Manifest.Travel.ClaimInsurance` |

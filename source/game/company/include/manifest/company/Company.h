@@ -141,6 +141,22 @@ struct BuyShip
 	std::int64_t price{0};
 };
 
+// The players' command that sells their company's ship, docked at a station with a dry dock (L48,
+// D-208), for ResalePrice, credits no one pays, always below what buying it burned. The ship leaves the
+// world with what it is fitted with, the fuel and air aboard and any tote opened for them, and the
+// return it holds through a stargate pair is given back (Travel::ReleaseReturn). A record that names it
+// afterwards, a closed freight's, keeps its ID, which no other ship is given. It checks before it
+// writes: the ship (UnknownTarget), that the sender's company owns it (NotAuthorised), that it is
+// docked (NotDocked), which one on its way or under tow is not, not setting out (Travelling), no tank
+// of its oxygen being exchanged (InService), a dry dock (WrongVenue), a hull with a price and another
+// ship of the company's (NotForSale), and nothing of its own left to settle: cargo or freight aboard,
+// arrears, a repair bill, a booking or a freight contract still open, or a raid's claim unpaid
+// (Encumbered).
+struct SellShip
+{
+	std::string shipId;
+};
+
 // The command by which the principal directing a venue's operator organisation (World::Broker's
 // operatorId, Organisation::principalId) posts its venue's whole World::Fees (D-100), charged from the
 // next charge: a docking fee paid and an hour charged stay as they were. It checks before it writes:
@@ -590,6 +606,13 @@ UpgradeCharge UpgradePrice(
 UpgradeCharge HullPrice(
     const Content::ContentSet &content, const Content::ShipClassSpec &hull, int shareBps);
 
+// What a dry dock pays for a ship of a hull for sale with the systems fitted: stations.resaleBps of the
+// list price of its hull and of each tier an offer sells, each rounded down, whatever the station's
+// share. What SellShip pays.
+std::int64_t ResalePrice(
+    const Content::ContentSet &content, const Content::ShipClassSpec &hull,
+    std::span<const World::Fitting> fitted);
+
 inline constexpr std::string_view kClaim = "Manifest.Company.Claim";
 inline constexpr std::string_view kProvision = "Manifest.Company.Provision";
 inline constexpr std::string_view kApply = "Manifest.Company.Apply";
@@ -605,6 +628,7 @@ inline constexpr std::string_view kExchange = "Manifest.Company.Exchange";
 inline constexpr std::string_view kUpgrade = "Manifest.Company.Upgrade";
 inline constexpr std::string_view kUpgradeStation = "Manifest.Company.UpgradeStation";
 inline constexpr std::string_view kBuyShip = "Manifest.Company.BuyShip";
+inline constexpr std::string_view kSellShip = "Manifest.Company.SellShip";
 inline constexpr std::string_view kSetFees = "Manifest.Company.SetFees";
 inline constexpr std::string_view kSetRefuel = "Manifest.Company.SetRefuel";
 inline constexpr std::string_view kStartPort = "Manifest.Company.StartPort";

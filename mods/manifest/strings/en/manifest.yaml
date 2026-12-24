@@ -846,7 +846,7 @@ manifest:
     NameEmpty: "A name cannot be empty."
     NameTooLong: "A name can be at most {0} characters long."
     NameNotPrintable: "A name cannot hold control characters."
-    NotForSale: "That region is not for sale: only a region the AI runs is."
+    NotForSale: "That is not for sale: only a region the AI runs is, a ship a dry dock lists, and any ship but your last."
     AlreadyBooked: "The ship holds a booking already."
     NotBookable: "That station takes no bookings: only a private one does."
     SiteTaken: "That port site is taken: another company holds it, or a port is built there."
@@ -856,6 +856,7 @@ manifest:
     AlreadyLicensed: "Your company holds that licence already."
     AlreadyClaimed: "You have claimed that already."
     InService: "The ship is being serviced."
+    Encumbered: "The ship still has something of its own to settle: cargo, a debt, a booking, a freight contract or an insurance claim."
   closed:
     closed: "The server closed the connection, or stopped answering."
     unknownProtocol: "That server does not run Manifest."

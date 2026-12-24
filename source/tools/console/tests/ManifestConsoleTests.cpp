@@ -1076,7 +1076,8 @@ TEST_CASE("Manifest console: a ship's hold and systems in the view, and an upgra
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, "Company1 'Ada Co': 25000 credits");
 
 	// Nor do they buy a ship, at the yard's price (L48); the highport has no dry dock.
-	for (const std::string command : {"ship buy Ada VenueVingolf", "ship rent Ada VenueVingolf Ship1"})
+	for (const std::string command :
+	     {"ship buy Ada VenueVingolf", "ship sell Ada", "ship rent Ada Ship1"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
@@ -1086,6 +1087,8 @@ TEST_CASE("Manifest console: a ship's hold and systems in the view, and an upgra
 	    Execute(session, "step").text, "Manifest.Company.BuyShip: InsufficientFunds");
 	Execute(session, "ship buy Ada VenueKaupangr HullLoneTraderStarter");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.BuyShip: WrongVenue");
+	Execute(session, "ship sell Ada Ship1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.SellShip: WrongVenue");
 }
 
 

@@ -28,6 +28,7 @@ manifest_add_module(company
 		tests/ConcessionTests.cpp
 		tests/ExpeditionTests.cpp
 		tests/PortTests.cpp
+		tests/ShipyardTests.cpp
 	SHARDS 12
 	TEST_ARGUMENTS
 		"--source-file-exclude=${MANIFEST_COMPANY_EXPEDITIONS}"

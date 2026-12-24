@@ -232,7 +232,8 @@ class Identities final : public Jettison::Sim::WorldService
 	// the world holds (L87); a Lobbied on no region, of no company the world holds or for no quota
 	// above the normal rate (L14); an Expedition that breaks its rules, of no company the world holds,
 	// or with a Stock other than while Preparing (L09); and a Freight that breaks its rules, of a
-	// company, venue, carrier or ship the world does not hold, or open without its fee in its account,
+	// company, venue or carrier the world does not hold, or a ship while it is awarded, since a closed
+	// one keeps the ID of a ship sold since, or open without its fee in its account,
 	// awarded without its price less what it paid there or its bond in its BondAccount, or closed with
 	// either (L18); and a Warrant that breaks its rules, or held by a company or at a venue the world
 	// does not hold (L19); and a Forward that breaks its rules, between companies or at a venue the

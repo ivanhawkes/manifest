@@ -64,6 +64,7 @@ void RegisterTypes()
 		    .Value<Result::NotBookable>("NotBookable")
 		    .Value<Result::SiteTaken>("SiteTaken")
 		    .Value<Result::InService>("InService")
+		    .Value<Result::Encumbered>("Encumbered")
 		    .ExpectCount(static_cast<std::size_t>(Result::Count));
 		RegisterEnum<ActorKind>("Manifest.Command.ActorKind")
 		    .Value<ActorKind::Principal>("Principal")

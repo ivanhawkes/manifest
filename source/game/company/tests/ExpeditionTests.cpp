@@ -1390,6 +1390,39 @@ TEST_CASE("A ship that leaves a pair's far system another way has its held retur
 }
 
 
+TEST_CASE("A ship sold has its held return through a pair given back (L48)")
+{
+	// Fixture bootstrap: Bifrost with a dry dock, and Bea's second ship, bought there, holding a return
+	// into Pylos.
+	Hosted hosted;
+	hosted.OpenPylos();
+	hosted.Store("Company1", 3);
+	hosted.world.Registry()
+	    .get_or_emplace<World::Systems>(hosted.Find(Kind::Market, std::string{kOrigin}))
+	    .fitted = {{"SkillYardDrydock", 1}, {"SkillYardOutfitting", 1}};
+	REQUIRE(
+	    hosted.Run(
+	        kBea, Company::kBuyShip,
+	        Company::BuyShip{std::string{kOrigin}, "HullLoneTraderStarter", 60'000}) ==
+	    Result::Succeeded);
+	hosted.Expedition().returns.push_back({"Ship3", std::string{kOriginGate}, 500, 1});
+	const std::int64_t before = hosted.Balance("Company2");
+	REQUIRE(hosted.Run(kBea, Company::kSellShip, Company::SellShip{"Ship3"}) == Result::Succeeded);
+	CHECK(hosted.Balance("Company2") == before + 30'000 + 500);
+	CHECK(hosted.Expedition().returns.empty());
+	CHECK(hosted.Stored("Company1") == 4);
+	hosted.world.Step();
+
+	// A save names no return of a ship it has not.
+	const std::vector<std::byte> save = hosted.world.Save();
+	Hosted loaded;
+	loaded.world.Load(save);
+	loaded.world.Step();
+	hosted.world.Step();
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+}
+
+
 TEST_CASE(
     "A pair's owner bars only companies the world holds, and a save that breaks a pair's rules "
     "does not load")

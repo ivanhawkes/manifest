@@ -1240,6 +1240,31 @@ TEST_CASE(
 }
 
 
+TEST_CASE("A dry dock neither sells nor buys back a hull with no price")
+{
+	Manifest::Content::ContentSet content = Scenario("trading");
+	std::ranges::find(content.hulls, "HullLoneTraderStarter", &Manifest::Content::ShipClassSpec::hullId)
+	    ->price.reset();
+	std::erase(content.hullsForSale, "HullLoneTraderStarter");
+	std::ranges::find(
+	    content.scenarios.at("trading").venues, "VenueKaupangr",
+	    &Manifest::Content::VenueDefinition::venueId)
+	    ->upgrades.push_back({"SkillYardDrydock", 1});
+	Hosted hosted{content};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	Credits(hosted, "Company1").balance = 400'000;
+	REQUIRE(hosted.Run(kAda, kClaim, Claim{"GrantFreighterMedium"}) == Result::Succeeded);
+	CHECK(
+	    hosted.Run(kAda, kBuyShip, BuyShip{"VenueKaupangr", "HullLoneTraderStarter", 60'000}) ==
+	    Result::NotForSale);
+	CHECK(hosted.Run(kAda, kSellShip, SellShip{"Ship1"}) == Result::NotForSale);
+
+	// A grant's ship is sold as a bought one is.
+	CHECK(hosted.Run(kAda, kSellShip, SellShip{"Ship2"}) == Result::Succeeded);
+	CHECK(hosted.Seen(kAda).credits == 200'000);
+}
+
+
 TEST_CASE("A refused purchase of a ship pays nothing and makes none")
 {
 	// The highport with a dry dock, whose pads are small, and Phestos's yards a private port.

@@ -722,22 +722,12 @@ void Admit(entt::registry &registry, const Rules &rules, const Admission &admiss
 		return registry.get_or_emplace<World::Stock>(
 		    StoreOf(rules.identities, pair, registry.get<const World::Expedition>(pair)));
 	};
-	if (admission.returnPair != entt::null)
-	{
-		auto &expedition = registry.get<World::Expedition>(admission.returnPair);
-		const auto right = std::ranges::find(expedition.returns, shipId, &World::PairReturn::shipId);
-		if (!admission.back)
-		{
-			registry
-			    .get<World::Account>(rules.identities.Require(
-			        Kind::CompanyAccount, registry.get<const World::Ship>(ship).companyId))
-			    .balance += right->fee;
-			MoveTotes(
-			    storeOf(admission.returnPair), expedition.venueId, tuning.crossing.itemId, right->totes,
-			    true);
-		}
-		expedition.returns.erase(right);
-	}
+	if (admission.returnPair != entt::null && admission.back)
+		std::erase_if(
+		    registry.get<World::Expedition>(admission.returnPair).returns,
+		    [&](const World::PairReturn &right) { return right.shipId == shipId; });
+	else if (admission.returnPair != entt::null)
+		ReleaseReturn(registry, rules.identities, rules.content, ship);
 	for (const Admission::Taken &taken : admission.taken)
 	{
 		auto &expedition = registry.get<World::Expedition>(taken.pair);
@@ -1968,15 +1958,7 @@ void Rescue(SimWorld &world, const Rules &rules, entt::entity ship)
 			pDrive->keepouts.clear();
 		}
 		if (!tow.route.empty())
-		{
-			const std::string &shipId = registry.get<const World::Identity>(ship).id;
-			Admission leaving;
-			for (const auto [entity, expedition] : registry.view<const World::Expedition>().each())
-				if (std::ranges::find(expedition.returns, shipId, &World::PairReturn::shipId) !=
-				    expedition.returns.end())
-					leaving.returnPair = entity;
-			Admit(registry, rules, leaving, ship);
-		}
+			ReleaseReturn(registry, rules.identities, rules.content, ship);
 		pJourney = &registry.emplace_or_replace<World::Journey>(ship, std::move(tow));
 	}
 
@@ -2454,6 +2436,30 @@ std::uint64_t ExpireNext(const SimWorld &world)
 	return next;
 }
 } // namespace
+
+
+void ReleaseReturn(
+    entt::registry &registry, const World::Identities &identities, const Content::ContentSet &content,
+    entt::entity ship)
+{
+	const std::string &shipId = registry.get<const World::Identity>(ship).id;
+	for (const auto [pair, expedition] : registry.view<World::Expedition>().each())
+	{
+		const auto right = std::ranges::find(expedition.returns, shipId, &World::PairReturn::shipId);
+		if (right == expedition.returns.end())
+			continue;
+		const World::PairReturn released = *right;
+		expedition.returns.erase(right);
+		registry
+		    .get<World::Account>(identities.Require(
+		        Kind::CompanyAccount, registry.get<const World::Ship>(ship).companyId))
+		    .balance += released.fee;
+		MoveTotes(
+		    registry.get_or_emplace<World::Stock>(StoreOf(identities, pair, expedition)),
+		    expedition.venueId, content.tuning.expeditions.crossing.itemId, released.totes, true);
+		return;
+	}
+}
 
 
 std::int64_t RepairBill(const Content::DamageTuning &tuning, double kilograms, float closingSpeed)

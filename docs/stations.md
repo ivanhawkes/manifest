@@ -449,7 +449,8 @@ What they do:
   port's contractor's as its other takings are; 5,400 credits of a tier of cargo holds.
 - **Refit Docks** sell them `stations.refitDiscountBps`, a tenth, cheaper; the operator's share is of the lower price.
 - **Dry Dock** sells [whole ships](companies.md#buying-a-ship), its operator's posted share of each taken as an
-  upgrade's is: 12,000 credits of a starter, 1,200,000 of a pulse carrier.
+  upgrade's is: 12,000 credits of a starter, 1,200,000 of a pulse carrier. It
+  [buys them back](companies.md#selling-a-ship) for half, which its operator takes nothing of.
 - **Warehousing**, a tier, adds a market's [consignment storage](trading.md#consignment) again: 2,000 totes in all and
   200 for each company, their storage fees paid to the station as ever.
 

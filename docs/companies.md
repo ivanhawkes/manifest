@@ -63,6 +63,7 @@ command changes nothing.
 | `Manifest.Company.Load`, `Unload` | `Move` | the ship's owner | [Loading and unloading](#loading-and-unloading) |
 | `Manifest.Company.Upgrade` | `Upgrade` | the ship's owner | [Upgrades](#upgrades) |
 | `Manifest.Company.BuyShip` | `BuyShip` | any player with a company | [Buying a ship](#buying-a-ship) |
+| `Manifest.Company.SellShip` | `SellShip` | the ship's owner | [Selling a ship](#selling-a-ship) |
 | `Manifest.Company.Refill`, `Replace`, `Exchange` | `Service` | the ship's owner | [stations](stations.md) |
 | `Manifest.Company.SetRefuel` | `SetRefuel` | the ship's owner | [travel](travel.md) |
 | `Manifest.Company.SetFees` | `SetFees` | the venue operator's principal | [stations](stations.md) |
@@ -116,6 +117,30 @@ passed over. Checked in order, writing nothing when refused:
 | `NoPadFits`, `NoPadFree` | No pad there takes the hull, or none that does is free |
 | `InvalidPrice` | The price is not the station's now |
 | `InsufficientFunds` | The company's account holds less |
+
+### Selling a ship
+
+`SellShip{shipId}` sells a ship docked at a station with a Dry Dock ([D-208](decision-ledger.md#d-208)) for
+`Company::ResalePrice`: `stations.resaleBps`, half, of its hull's list price and of each tier fitted, whatever the
+station's share, so a starter fetches 30,000 and one with cargo holds 43,500. The credits are made, as buying burned
+more: content holds the resale below the least anyone can have paid, an operator who pays their share to themselves
+included. The station takes nothing of it.
+
+The ship leaves the world with its systems, its fuel and air, and what is left of a tote opened for them, which nothing
+unloads. Its helm and its policy go with it, a protected return it holds through a [stargate pair](travel.md#stargate-pairs)
+is given back as when a ship leaves another way, and its pad is free from the next step. A tender its company won is the
+company's still, for another of its ships to work. Its ID is given to no other ship, and a closed freight contract keeps
+it as a record. Checked in order, writing nothing when refused:
+
+| Result | When |
+| --- | --- |
+| `UnknownTarget`, `NotAuthorised` | No such ship, or another company's |
+| `NotDocked` | It is on its way, flown by hand or [under tow](travel.md#rescues) |
+| `Travelling` | It sets out in this step |
+| `InService` | A tank of its oxygen is being exchanged |
+| `WrongVenue` | The station has no Dry Dock |
+| `NotForSale` | Its hull has no price, or it is its company's last ship |
+| `Encumbered` | Something of its own is unsettled: cargo or freight aboard, arrears, a repair bill, a booking or a freight contract still open, a raid's insurance claim unpaid |
 
 ### Licences
 
@@ -428,7 +453,7 @@ hull take it, list the skill's effect in the hull's `fitableEffects`.
 
 - One company a player, and no command transfers a ship to another. The client flies the first of a company's ships
   alone; the rest trade by their policies.
-- No command refits or removes a system, and a system adds no mass.
+- No command refits or removes a system but with its whole ship, and a system adds no mass.
 - Only tier 1 of two systems is on sale; the long-haul trader's tiers are not offered.
 - The compact ship's purpose, price and scrubber are open ([L119](kanban/01-to-do/ships-and-drives/p9-ft-l119-the-compact-ships-role-and-price.md), [ships plan](ships-plan.md)).
 

@@ -1422,6 +1422,76 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 }
 
 
+// Whether something of the ship's own would go unsettled with it: cargo, which is its company's or
+// freight's, what it owes, a booking or a freight contract still open, or a raid's claim unpaid. An
+// opened tote is none: nothing unloads one.
+bool Encumbered(const entt::registry &registry, entt::entity ship)
+{
+	const auto *pArrears = registry.try_get<const World::Arrears>(ship);
+	const auto *pDamage = registry.try_get<const World::Damage>(ship);
+	const auto *pBooking = registry.try_get<const World::Booking>(ship);
+	const auto *pInsurance = registry.try_get<const World::Insurance>(ship);
+	const auto freights = registry.view<const World::Freight>();
+	const std::string &shipId = registry.get<const World::Identity>(ship).id;
+	return !registry.get<const World::Cargo>(ship).lots.empty() || (pArrears && pArrears->owed > 0) ||
+	       (pDamage && pDamage->bill > 0) || (pBooking && pBooking->Open()) ||
+	       (pInsurance && pInsurance->claim > 0) ||
+	       std::ranges::any_of(
+	           freights,
+	           [&](entt::entity entity)
+	           {
+		           const World::Freight &freight = freights.get<const World::Freight>(entity);
+		           return freight.state == World::TenderState::Awarded && freight.shipId == shipId;
+	           });
+}
+
+
+Result ShipSold(SimWorld &world, const Rules &rules, const Actor &actor, const SellShip &sell)
+{
+	entt::registry &registry = world.Registry();
+	const auto owned = Owned(registry, rules, actor, sell.shipId);
+	if (const Result *refused = std::get_if<Result>(&owned))
+		return *refused;
+	const entt::entity ship = std::get<entt::entity>(owned);
+	const World::Ship record = registry.get<const World::Ship>(ship);
+	if (record.dockedAt.empty())
+		return Result::NotDocked;
+	if (World::SettingOut(registry, ship))
+		return Result::Travelling;
+	if (const auto *pSupport = registry.try_get<const World::LifeSupport>(ship);
+	    pSupport && world.Clock().Step() < pSupport->servicedUntil)
+		return Result::InService;
+	if (!HasDryDock(registry, rules, record.dockedAt))
+		return Result::WrongVenue;
+	const auto hull = rules.hulls.find(record.hullId);
+	if (hull == rules.hulls.end() || !hull->second->price ||
+	    ShipNames(registry, record.companyId).size() < 2)
+		return Result::NotForSale;
+	if (Encumbered(registry, ship))
+		return Result::Encumbered;
+
+	const std::int64_t price = ResalePrice(rules.content, *hull->second, Fitted(registry, ship));
+	Travel::ReleaseReturn(registry, rules.identities, rules.content, ship);
+	std::int64_t &balance =
+	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, record.companyId))
+	        .balance;
+	balance += std::min(price, Core::kMaxCredits - balance);
+	for (const World::Opened &opened : registry.get<const World::Cargo>(ship).opened)
+		world.Events().Emit(Trade::Consumed{opened.itemId, 1});
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "ship-sold",
+	        .companyId = record.companyId,
+	        .shipId = sell.shipId,
+	        .placeId = record.dockedAt,
+	        .credits = price});
+
+	// The docks free its berth in their own step.
+	rules.identities.Destroy(registry, ship);
+	return Result::Succeeded;
+}
+
+
 // Draws the need from the reserve's tanks or cartridges in order, never more than they hold.
 double Draw(std::vector<double> &reserve, double need)
 {
@@ -1967,6 +2037,26 @@ UpgradeCharge HullPrice(
 }
 
 
+std::int64_t ResalePrice(
+    const Content::ContentSet &content, const Content::ShipClassSpec &hull,
+    std::span<const World::Fitting> fitted)
+{
+	JETTISON_VERIFY(hull.price.has_value());
+	const int bps = content.tuning.stations.resaleBps;
+	std::int64_t price = Part(*hull.price, bps, Round::Down);
+	for (const World::Fitting &fitting : fitted)
+		if (const auto offer = std::ranges::find_if(
+		        content.offers,
+		        [&](const Content::OfferDefinition &each)
+		        {
+			        return each.target == Content::OfferTarget::Ship && each.skillId == fitting.skillId;
+		        });
+		    offer != content.offers.end())
+			price += Part(offer->cost, bps, Round::Down) * fitting.tier;
+	return price;
+}
+
+
 std::string DefaultShipName(std::string_view companyName, std::size_t numeral)
 {
 	const std::string suffix = std::format(" {}", numeral);
@@ -2047,6 +2137,7 @@ void RegisterTypes()
 		    .Field<&BuyShip::venueId>("venueId", kSaved)
 		    .Field<&BuyShip::hullId>("hullId", kSaved)
 		    .Field<&BuyShip::price>("price", kSaved);
+		RegisterType<SellShip>("Manifest.Company.SellShip").Field<&SellShip::shipId>("shipId", kSaved);
 		RegisterType<SetFees>("Manifest.Company.SetFees")
 		    .Field<&SetFees::venueId>("venueId", kSaved)
 		    .Field<&SetFees::fees>("fees", kSaved);
@@ -2266,6 +2357,10 @@ void RegisterCommands(
 	    std::string{kBuyShip}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const BuyShip &buy)
 	    { return ShipBought(target, *rules, actor, buy); });
+	requests.Register<SellShip>(
+	    std::string{kSellShip}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const SellShip &sell)
+	    { return ShipSold(target, *rules, actor, sell); });
 	requests.Register<SetFees>(
 	    std::string{kSetFees}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetFees &set)

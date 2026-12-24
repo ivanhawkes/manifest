@@ -632,6 +632,13 @@ class Fleet
 	Revoker m_revoker;
 };
 
+// Gives back the return the ship holds through a stargate pair (World::PairReturn), if it holds one:
+// its fare to its company's account, and its supplies to the pair's store. What a journey out another
+// way, a tow and a sale (Company::SellShip) do.
+void ReleaseReturn(
+    entt::registry &registry, const World::Identities &identities, const Content::ContentSet &content,
+    entt::entity ship);
+
 // Every open venue but the one where the ship is docked, in the scenario's order, as the actor's Travel
 // of that ship at that burn would find it now, its venue ignored: by the same checks, writing nothing,
 // the refuelling a journey starts with estimated at the venue's asks. None for a ship the world does

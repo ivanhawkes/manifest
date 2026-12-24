@@ -1520,6 +1520,39 @@ TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight wh
 	const std::uint64_t handed = served.pSession->World().Clock().Step();
 	CHECK_FALSE(newestOf(first, handed).steers);
 	CHECK(newestOf(second, handed).steers);
+
+	// Sold from under its pilot at a dry dock (L48), it is flown and streamed no more, and the
+	// company's next ship is the one both sessions are shown and fly.
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
+	entt::registry &world = served.pSession->World().Registry();
+	using Manifest::World::Kind;
+	world.get<Manifest::World::Systems>(services.identities.Find(Kind::Market, "VenueKaupangr"))
+	    .fitted.push_back({"SkillYardDrydock", 1});
+	world.get<Manifest::World::Account>(services.identities.Find(Kind::CompanyAccount, "Company1"))
+	    .balance = 60'000;
+	CHECK(
+	    answer(
+	        second, Company::kBuyShip,
+	        Helmed(Company::BuyShip{"VenueKaupangr", "HullLoneTraderStarter", 60'000})) ==
+	    Result::Succeeded);
+	CHECK(answer(second, Company::kSellShip, Helmed(Company::SellShip{ship})) == Result::Succeeded);
+	const std::uint64_t sold = served.pSession->World().Clock().Step();
+	CHECK(answer(second, Travel::kFly, Helmed(ahead)) != Result::Succeeded);
+	const auto shown = [&first] { return first.Latest()->companies.at(0).ships; };
+	REQUIRE(served.Pump(
+	    first,
+	    [&]
+	    {
+		    served.Step();
+		    return shown().size() == 1 && shown().front().shipId != ship;
+	    }));
+	const std::string next = shown().front().shipId;
+	for (const Flight &flown : first.TakeFlights())
+		CHECK(flown.step < sold);
+	CHECK(answer(first, Travel::kHelm, Helmed(Travel::Helm{next, true})) == Result::Succeeded);
+	std::this_thread::sleep_for(std::chrono::milliseconds{60});
+	served.Step();
+	CHECK(newestOf(first, served.pSession->World().Clock().Step()).ship.shipId == next);
 }
 
 

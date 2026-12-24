@@ -845,7 +845,7 @@ manifest:
     NameEmpty: "Un nom ne peut pas être vide."
     NameTooLong: "Un nom compte au plus {0} caractères."
     NameNotPrintable: "Un nom ne peut pas contenir de caractères de contrôle."
-    NotForSale: "Cette région n'est pas à vendre : seule une région gérée par l'IA l'est."
+    NotForSale: "Cela n'est pas à vendre : seuls le sont une région gérée par l'IA, un vaisseau proposé par une cale sèche et tout vaisseau sauf votre dernier."
     AlreadyBooked: "Le vaisseau a déjà une réservation."
     NotBookable: "Cette station ne prend pas de réservations : seule une station privée en prend."
     SiteTaken: "Ce site portuaire est pris : une autre compagnie le détient, ou un port y est construit."
@@ -855,6 +855,7 @@ manifest:
     AlreadyLicensed: "Votre société détient déjà cette licence."
     AlreadyClaimed: "Vous l’avez déjà obtenu."
     InService: "Le vaisseau est en cours d’entretien."
+    Encumbered: "Le vaisseau a encore quelque chose à régler : une cargaison, une dette, une réservation, un contrat de fret ou une demande d'indemnisation."
   closed:
     closed: "Le serveur a fermé la connexion, ou ne répond plus."
     unknownProtocol: "Ce serveur ne fait pas tourner Manifest."

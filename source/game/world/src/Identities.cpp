@@ -596,8 +596,9 @@ std::any Identities::Prepare(
 		    (freight.carrierId.empty() ? !freight.shipId.empty()
 		                               : !index.contains({Kind::Company, freight.carrierId})) ||
 		    (!freight.shipId.empty() &&
-		     (ship == index.end() ||
-		      loaded.get<const Ship>(ship->second).companyId != freight.carrierId)))
+		     (ship == index.end()
+		          ? freight.state == TenderState::Awarded
+		          : loaded.get<const Ship>(ship->second).companyId != freight.carrierId)))
 			reader.Fail(
 			    std::format(
 			        "the freight '{}' is of a company, venue, carrier or ship the world does not hold",

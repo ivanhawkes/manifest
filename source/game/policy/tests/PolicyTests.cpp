@@ -1821,6 +1821,36 @@ TEST_CASE(
 }
 
 
+TEST_CASE("A contract won by a company whose ship is sold is worked by its next ship")
+{
+	Hosted hosted{Governed()};
+	Contracting(hosted);
+	hosted.world.Registry()
+	    .get<World::Systems>(hosted.Find(Kind::Market, std::string{kGlaukos}))
+	    .fitted.push_back({"SkillYardDrydock", 1});
+	hosted.Fund("Company2", 260'000);
+	namespace Company = Manifest::Company;
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Company::kBuyShip, Company::kVersion,
+	        Company::BuyShip{std::string{kGlaukos}, "HullLoneTraderStarter", 60'000}) ==
+	    Result::Succeeded);
+	const World::Tender &tender =
+	    hosted.world.Registry().get<World::Tender>(hosted.Find(Kind::Tender, kCopper));
+	hosted.PassTo(tender.bidClose + 1);
+	REQUIRE(tender.companyId == "Company2");
+	REQUIRE(hosted.Job("Ship2").totes == 0);
+	REQUIRE(
+	    hosted.Run(kAda, Company::kSellShip, Company::kVersion, Company::SellShip{"Ship2"}) ==
+	    Result::Succeeded);
+	CHECK(tender.state == World::TenderState::Awarded);
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship3", true, 0, 0, 0, true}) == Result::Succeeded);
+	hosted.PassTo(hosted.world.Clock().Step() + std::uint64_t{60} * 86'400);
+	CHECK(tender.state == World::TenderState::Fulfilled);
+	CHECK(tender.companyId == "Company2");
+}
+
+
 TEST_CASE("A job bids on a tender whose order and bond its account just covers, and not a credit short")
 {
 	constexpr std::int64_t kBondPercent = 7;

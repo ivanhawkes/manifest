@@ -81,7 +81,7 @@ enum class Result
 	NameTooLong,
 	NameNotPrintable,
 	// A region bought that no one governs or a player governs: only an AI-run region is for sale
-	// (D-147).
+	// (D-147). A hull no dry dock sells or buys, or a company's last ship sold (D-208).
 	NotForSale,
 	// A booking asked for a ship that holds an open one, or of a venue that takes none: a public one
 	// (L04).
@@ -91,6 +91,9 @@ enum class Result
 	SiteTaken,
 	// Travel or the helm for a ship whose oxygen tank is being exchanged (L07).
 	InService,
+	// A ship sold with cargo aboard, or with a debt, a booking, a freight contract or an insurance
+	// claim of its own still open (D-208).
+	Encumbered,
 
 	// Not a result: the number of them, which its registration and the ledger's test are held to.
 	Count
