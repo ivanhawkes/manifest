@@ -18,7 +18,7 @@ A Video screen beside Controls, where a player sets how the picture is drawn.
 Asked for by the user on 2026-12-24.
 
 **Must complete first:** Jettison's
-[J127](../../../../../jettison/docs/kanban/01-to-do/rendering/p0-ft-j127-display-settings-a-game-can-offer.md), which has the
+[J127](../../../../../jettison/docs/kanban/03-done/rendering/p0-ft-j127-display-settings-a-game-can-offer.md), which has the
 settings, their reasons and their keeping. This card is the screen alone, with no rule of its own.
 
 - **Presets** first: a few levels of quality, then the switches each sets, one by one. One changed by hand reads "custom".
