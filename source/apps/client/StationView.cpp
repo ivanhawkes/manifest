@@ -303,7 +303,7 @@ void MakePole(
 	    scene, node, head + glm::dvec3{0.0, width, 0.0}, glm::vec3{pad.lampRadius},
 	    LampOf(Shape::IcoSphere, PadSign::Unknown))));
 
-	// Across the pad, no pole in the light's way, since a local light casts no shadow.
+	// Across the pad, no pole in the light's way, since the light asks for no shadows.
 	const glm::dvec3 towards = glm::dvec3{0.0, 0.0, foot.z * kFloodAlong} - (foot + head);
 	const auto distance = static_cast<float>(glm::length(towards));
 	const entt::entity flood =

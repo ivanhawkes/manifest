@@ -94,10 +94,11 @@
     ktx-tools
     imagemagick
 
-    # Jettison's video (J123): dav1d, which the engine builds from source, builds only with Meson, and its x86
-    # assembly needs NASM.
+    # Video (J123): dav1d builds only with Meson, and its x86 assembly needs NASM; ffmpeg converts an author's
+    # MP4 or MKV to AV1 and Opus in WebM for the content build, and makes the test clips.
     meson
     nasm
+    ffmpeg-headless
   ];
 
   delta.enable = true;

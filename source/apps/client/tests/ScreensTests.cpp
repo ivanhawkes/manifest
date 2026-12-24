@@ -16,11 +16,13 @@
 #include <vector>
 
 #include <RmlUi/Core/Context.h>
+#include <RmlUi/Core/Core.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/ElementText.h>
 #include <RmlUi/Core/Elements/ElementFormControlSelect.h>
 #include <RmlUi/Core/Input.h>
+#include <RmlUi/Core/Plugin.h>
 
 #include <jettison/app/Fonts.h>
 #include <jettison/dock/Docks.h>
@@ -134,6 +136,36 @@ void CheckNamed(Jettison::Ui::UiSystem &ui)
 		CHECK_FALSE(std::regex_search(text, kId));
 	}
 }
+
+
+// Counts the elements RmlUi makes while it is registered.
+struct ElementCounter : Rml::Plugin
+{
+	int made{0};
+
+	ElementCounter()
+	{
+		Rml::RegisterPlugin(this);
+	}
+
+
+	~ElementCounter() override
+	{
+		Rml::UnregisterPlugin(this);
+	}
+
+
+	int GetEventClasses() override
+	{
+		return EVT_ELEMENT;
+	}
+
+
+	void OnElementCreate(Rml::Element *) override
+	{
+		++made;
+	}
+};
 
 
 std::string Shown(Jettison::Ui::UiSystem &ui, const std::string &field)
@@ -2395,9 +2427,10 @@ TEST_CASE("The server picker lists the servers saved, says why it refuses, and g
 }
 
 
-// A list that grew while a closed document was still there left its rows' names behind, for whatever
-// element was next made in their memory.
-TEST_CASE("A document closed for another language is gone before the lists it showed change")
+// A language chosen closes every document read before, which RmlUi keeps until its next update. Before
+// the engine's patch a list that grew there left its rows' names behind, for whatever element was next
+// made in their memory.
+TEST_CASE("A closed document's lists are not filled again as they grow")
 {
 	const std::unique_ptr<Jettison::Host::Session> session =
 	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
@@ -2407,18 +2440,26 @@ TEST_CASE("A document closed for another language is gone before the lists it sh
 	ClientGame game{session->GetGame()};
 	game.OpenScreens(ui);
 	game.Attach(session->World());
-	game.Present();
-	ui.Update(0.0);
-	for (const std::string_view language : {"de", "en"})
+	const auto present = [&]
 	{
-		CAPTURE(language);
-		const Rml::ObserverPtr<Rml::Element> closed = ui.Context().GetDocument(0)->GetObserverPtr();
-		ui.SetLanguage(language);
-		REQUIRE(closed);
+		game.Model()->Refresh();
 		game.Present();
-		CHECK_FALSE(closed);
-		ui.Update(0.0);
-	}
+	};
+	present();
+	ui.Update(0.0);
+	REQUIRE(game.Press("provision"));
+	session->World().Step();
+	present();
+	ui.Update(0.0);
+
+	// None is read in their place, so an element made is a closed one's.
+	while (ui.Context().GetNumDocuments() > 0)
+		ui.Context().GetDocument(0)->Close();
+	game.Model()->AddStop(game.Model()->View().ships.at(0).shipId);
+	present();
+	const ElementCounter elements;
+	ui.Update(0.0);
+	CHECK(elements.made == 0);
 	CHECK(ui.Problems() == 0);
 }
 

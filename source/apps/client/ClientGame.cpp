@@ -1396,7 +1396,6 @@ void ClientGame::Present()
 {
 	if (!m_model || m_pUi == nullptr)
 		return;
-	ReleaseClosed();
 	m_model->WatchMarket(m_shown == kMarket || m_shown == kFreight);
 	m_model->WatchRoutes(m_shown == kTravel || m_shown == kGalaxy);
 	m_model->WatchRegions(m_shown == kRegions);
@@ -1718,15 +1717,6 @@ Rml::ElementDocument *ClientGame::DocumentOf(std::string_view screen)
 		    pDocument->GetSourceURL() == source)
 			return pDocument;
 	return nullptr;
-}
-
-
-void ClientGame::ReleaseClosed()
-{
-	// The one read again is made before the one it replaces is closed, so it is never at its address.
-	Rml::ElementDocument *const pRead = DocumentOf(kCompany);
-	if (std::exchange(m_pRead, pRead) != pRead)
-		m_pUi->Context().Update();
 }
 
 

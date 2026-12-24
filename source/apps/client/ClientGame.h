@@ -224,12 +224,6 @@ class ClientGame final : public Jettison::App::Game
 	// The document shown for a screen, null before it is loaded.
 	Rml::ElementDocument *DocumentOf(std::string_view screen);
 
-	// The documents closed as another language, or a change on the disk, had them read again, let go
-	// before the lists change. RmlUi 6.3 still fills a closed document at its next update: each row it
-	// adds to a data-for there leaves its names behind by its address, where an element made later
-	// takes them for its own and shows, or acts on, another row.
-	void ReleaseClosed();
-
 	// The skill trees' screen with its words and pictures, while it is shown; and the node's picture by
 	// its path from the documents, its full one once it is complete, empty for one the package has not.
 	void PresentTrees();
@@ -324,9 +318,6 @@ class ClientGame final : public Jettison::App::Game
 	Jettison::Ui::UiSystem *m_pUi{nullptr};
 	Jettison::Ui::DataModel *m_pData{nullptr};
 	std::map<std::string, Jettison::Ui::DocumentHandle, std::less<>> m_documents;
-
-	// The company screen's document when last presented, by which ReleaseClosed knows of others.
-	Rml::ElementDocument *m_pRead{nullptr};
 	std::string m_shown;
 
 	// The market screen's tab, by market.rml's names, kept while another screen is shown.

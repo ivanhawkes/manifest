@@ -104,11 +104,6 @@ day from the model's minutes since midnight (`{{screen.minutes | time}}`, 3:05 P
 in German). The model holds numbers, never their text. The game keeps no calendar, so the day is a
 count from 1 and no date is written.
 
-**The documents read again.** A language chosen reads every document again and closes the one before, which
-RmlUi 6.3 keeps, and fills, until its next update. A row it added to a list there would leave its names (`venue`,
-`j`) behind by its address, and an element made there later could show, or act on, another row. So
-`ClientGame::Present` lets the closed ones go before it changes a list (`ReleaseClosed`).
-
 **Long words.** A name is never shortened to fit. In a table, a word wider than its column goes on to the
 next line (`word-break`, in `manifest.rcss`); Japanese, which has no spaces to break at, does so everywhere,
 by a class `ClientGame` gives its documents.
@@ -289,6 +284,12 @@ negative looking down and 0 by default, which the cockpit camera starts at and c
 three screens' frames end about 5% of the frame's height above its foot at 1080p and 1440p. The screen shown is put away as the
 helm is taken, and *Back* or the HUD's button shows and hides it. The proxies are taken away when
 the helm is left. The scene has a sun and a sky, since the stations are far from its lamp.
+
+*By rays.* On a graphics card with ray queries the sun's shadows, the ambient occlusion and what the canopies, the lit
+windows and the cabin's screens mirror are traced, as [Jettison](../../jettison/docs/rendering.md#ray-tracing) has them by
+default; `--no-ray-shadows`, `--no-ray-occlusion` and `--no-ray-reflections` turn each off. On a CPU device they are off.
+There `--ray-reflections` crashes lavapipe (Mesa 26.2.5) in `glass_rays.frag` once a canopy mirrors a station's deck; the
+same frames draw on a GeForce RTX 5060 Ti.
 
 *Stations.* `StationView` builds a station from its layout, on its proxy ([D-186](decision-ledger.md#d-186)). Everything on it
 is of a size a pilot can learn, so distance, height and closing speed are read off it:
