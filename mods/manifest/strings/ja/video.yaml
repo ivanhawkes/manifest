@@ -20,16 +20,16 @@ manifest:
       custom: "カスタム：個別に変更済み"
     heading:
       monitor: "ディスプレイ"
+      picture: "画像"
       rays: "レイトレーシング"
       detail: "細かさとメモリ"
-    why:
-      processor: "このコンピューターはグラフィックカードなしで描画しており、レイには遅すぎます"
 
     # What each setting gives and costs, by the last part of its key.
     about:
       fullscreen: "<span class='phrase'>ゲームを画面全体に表示します。</span><span class='phrase'>ウィンドウなら、</span><span class='phrase'>ほかのプログラムと画面を分け合えます。</span>"
       vsync: "<span class='phrase'>オン：画面の乱れはなく、</span><span class='phrase'>操作の反応が少し遅れます（ダブルバッファリング）。</span><span class='phrase'>最新フレーム：乱れがなく反応も速い代わりに、</span><span class='phrase'>電力と発熱が増えます（トリプルバッファリング）。</span><span class='phrase'>オフ：反応は最も速いものの、</span><span class='phrase'>動くと画面が乱れることがあります。</span>"
       frameLimit: "<span class='phrase'>上限を設けると、</span><span class='phrase'>グラフィックカードの熱と音を抑えられます。</span><span class='phrase'>ディスプレイの更新速度より低いと、</span><span class='phrase'>動きの滑らかさが落ちます。</span>"
+      antialiasing: "<span class='phrase'>ギザギザの輪郭を滑らかにします。</span><span class='phrase'>MSAAは視点を動かしても小さな文字が鮮明ですが、</span><span class='phrase'>光沢や細い支柱がちらつきます。</span><span class='phrase'>テンポラルはそれらも安定させますが、</span><span class='phrase'>視点を動かす間は小さな文字がややぼやけます。</span>"
       rayTracing: "<span class='phrase'>光の実際の進み方を追い、</span><span class='phrase'>下の三つの効果に使います。</span><span class='phrase'>最も重い処理なので、</span><span class='phrase'>画面が遅いときは最初にオフにしてください。</span>"
       rayShadows: "<span class='phrase'>近くも遠くも正確な影になります。</span><span class='phrase'>オフにすると影の縁が粗くなり、</span><span class='phrase'>処理は軽くなります。</span>"
       rayOcclusion: "<span class='phrase'>角や継ぎ目が現実と同じように暗くなります。</span><span class='phrase'>オフにすると画面に見える範囲から推定し、</span><span class='phrase'>処理は軽くなります。</span>"

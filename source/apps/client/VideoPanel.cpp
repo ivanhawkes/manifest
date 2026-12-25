@@ -16,7 +16,6 @@
 #include <jettison/app/DisplaySettings.h>
 #include <jettison/core/Config.h>
 #include <jettison/core/Log.h>
-#include <jettison/core/Text.h>
 
 namespace Manifest::Client
 {
@@ -28,17 +27,15 @@ using Settings = std::vector<App::DisplaySetting>;
 constexpr std::string_view kOn = "true";
 constexpr std::string_view kOff = "false";
 
-// What ray tracing draws, which the engine leaves off on a processor unless a setting asks for it.
+// What ray tracing draws.
 constexpr std::array kRayParts{App::kRayShadowsKey, App::kRayOcclusionKey, App::kRayReflectionsKey};
 
-// Why a run on a processor has no rays: the client's own reason, beside the engine's.
-constexpr std::string_view kWhyProcessor = "manifest.video.why.processor";
-
 // The heading each setting is first under, by its key; one the engine adds goes under the last.
-constexpr std::array<std::pair<std::string_view, std::string_view>, 10> kHeadings{
+constexpr std::array<std::pair<std::string_view, std::string_view>, 11> kHeadings{
     {{App::kFullscreenKey, "manifest.video.heading.monitor"},
      {App::kVsyncKey, "manifest.video.heading.monitor"},
      {App::kFrameLimitKey, "manifest.video.heading.monitor"},
+     {App::kAntialiasingKey, "manifest.video.heading.picture"},
      {App::kRayTracingKey, "manifest.video.heading.rays"},
      {App::kRayShadowsKey, "manifest.video.heading.rays"},
      {App::kRayOcclusionKey, "manifest.video.heading.rays"},
@@ -91,34 +88,21 @@ const App::DisplayChoice *ChoiceOf(const App::DisplaySetting &setting, std::stri
 }
 
 
-// Whether the device is a processor, which the shell does not say: ray tracing is on, and every part
-// of it that nothing asked for is off, as it is on no graphics card.
-bool DrawsOnProcessor(const Settings &settings, const Jettison::Core::Config &kept)
-{
-	const App::DisplaySetting *pRays = Find(settings, App::kRayTracingKey);
-	if (pRays == nullptr || pRays->value != kOn || pRays->current != kOn)
-		return false;
-	bool off = false;
-
-	// Not reflections, which are off with the shadows too.
-	for (const std::string_view key : {App::kRayShadowsKey, App::kRayOcclusionKey})
-		if (const App::DisplaySetting *pPart = Find(settings, key);
-		    pPart != nullptr && !kept.GetString(key))
-		{
-			if (pPart->value != kOff)
-				return false;
-			off = true;
-		}
-	return off;
-}
-
-
-// What the shell lists, and on a processor no rays: the engine would trace there at a player's word,
-// at seconds a frame.
-Settings Listed(App::Shell &shell)
+// What the shell lists, but for hair at its best, which no model of the game's has. On a processor the
+// engine refuses each part of ray tracing, whatever the file has, and leaves the whole on with nothing
+// drawn by it: all four are then off, for the one reason, and no restart changes that.
+Settings Listed(const App::Shell &shell)
 {
 	Settings settings = shell.DisplaySettings();
-	if (!DrawsOnProcessor(settings, shell.UserSettings()))
+	std::erase_if(
+	    settings, [](const App::DisplaySetting &each) { return each.key == App::kCinematicHairKey; });
+	const auto refused = [&settings](std::string_view key)
+	{
+		const App::DisplaySetting *pPart = Find(settings, key);
+		const App::DisplayChoice *pOn = pPart != nullptr ? ChoiceOf(*pPart, kOn) : nullptr;
+		return pOn != nullptr && pOn->why == App::kWhyCpu;
+	};
+	if (!std::ranges::all_of(kRayParts, refused))
 		return settings;
 	const auto refuse = [&settings](std::string_view key)
 	{
@@ -129,7 +113,7 @@ Settings Listed(App::Shell &shell)
 			pSetting->restart = false;
 			for (App::DisplayChoice &choice : pSetting->choices)
 				if (choice.value == kOn)
-					choice.why = kWhyProcessor;
+					choice.why = App::kWhyCpu;
 		}
 	};
 	refuse(App::kRayTracingKey);
@@ -141,8 +125,7 @@ Settings Listed(App::Shell &shell)
 // Whether this run can never have a choice, rather than not as the other settings stand.
 bool Never(const App::DisplayChoice &choice)
 {
-	return choice.why == App::kWhyDevice || choice.why == App::kWhyMemory ||
-	       choice.why == kWhyProcessor;
+	return choice.why == App::kWhyDevice || choice.why == App::kWhyMemory || choice.why == App::kWhyCpu;
 }
 
 
@@ -266,19 +249,6 @@ void VideoPanel::Present(
     App::Shell &shell, const Jettison::Ui::StringTable &strings, Rml::ElementDocument *pDocument,
     bool large, Clock::time_point now)
 {
-	// A part of ray tracing on is what a graphics card has with nothing kept, and on a processor the
-	// engine takes it as asked for: so only off is ever kept, whoever set it.
-	Jettison::Core::Config &kept = shell.UserSettings();
-	bool dropped = false;
-	for (const std::string_view key : kRayParts)
-		if (const auto text = kept.GetString(key); text && Jettison::Core::ParseSwitch(*text) == true)
-		{
-			kept.Unset(key);
-			dropped = true;
-		}
-	if (dropped)
-		m_save();
-
 	if (m_trial && (pDocument == nullptr || now >= m_trial->until))
 		PutBack(shell);
 	if (pDocument == nullptr)

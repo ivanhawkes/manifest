@@ -60,7 +60,9 @@ class VideoShell final : public Manifest::Test::TestShell
 			return found->second;
 		if (key == App::kVsyncKey)
 			return "mailbox";
-		if (key == App::kFullscreenKey)
+		if (key == App::kAntialiasingKey)
+			return "msaa";
+		if (key == App::kFullscreenKey || key == App::kCinematicHairKey)
 			return "false";
 		if (key == App::kTextureBudgetKey)
 			return "2048";
@@ -90,6 +92,12 @@ class VideoShell final : public Manifest::Test::TestShell
 			setting.name = std::move(name);
 			setting.value = setting.current = Value(key);
 			setting.choices = std::move(choices);
+			for (const App::DisplayChoice &choice : setting.choices)
+				if (choice.value == setting.value && !choice.why.empty())
+				{
+					setting.current = "false";
+					setting.why = choice.why;
+				}
 		};
 		add(App::kFullscreenKey, "display.setting.fullscreen",
 		    {{"true", "display.value.on", {}, {}}, {"false", "display.value.off", {}, {}}});
@@ -97,13 +105,24 @@ class VideoShell final : public Manifest::Test::TestShell
 		    {{"on", "display.value.vsync_on", {}, {}},
 		     {"mailbox", "display.value.vsync_mailbox", {}, {}},
 		     {"off", "display.value.vsync_off", {}, {}}});
+		add(App::kAntialiasingKey, "display.setting.antialiasing",
+		    {{"msaa", "display.value.antialiasing_msaa", {}, {}},
+		     {"temporal", "display.value.antialiasing_temporal", {}, {}}});
+		listed.back().restart = true;
+		if (listed.back().value != "msaa")
+		{
+			listed.back().current = "msaa";
+			listed.back().why = App::kWhyRestart;
+		}
 		for (const auto &[key, name] : std::array{
 		         std::pair{App::kRayTracingKey, "display.setting.ray_tracing"},
 		         std::pair{App::kRayShadowsKey, "display.setting.ray_shadows"},
 		         std::pair{App::kRayOcclusionKey, "display.setting.ray_occlusion"},
 		         std::pair{App::kRayReflectionsKey, "display.setting.ray_reflections"}})
 		{
+			const bool cpu = gpu == Gpu::Processor && key != App::kRayTracingKey;
 			const std::string_view why = gpu == Gpu::NoRays               ? App::kWhyDevice
+			                             : cpu                            ? App::kWhyCpu
 			                             : Under(key)                     ? std::string_view{}
 			                             : key == App::kRayReflectionsKey ? App::kWhyRayShadows
 			                                                              : App::kWhyRayTracing;
@@ -111,6 +130,8 @@ class VideoShell final : public Manifest::Test::TestShell
 			    {{"true", "display.value.on", std::string{why}, {}},
 			     {"false", "display.value.off", {}, {}}});
 		}
+		add(App::kCinematicHairKey, "display.setting.cinematic_hair",
+		    {{"true", "display.value.on", {}, {}}, {"false", "display.value.off", {}, {}}});
 		add(App::kTextureBudgetKey, "display.setting.texture_budget",
 		    {{"1024", "display.value.mebibytes", {}, {}},
 		     {"2048", "display.value.mebibytes", {}, {}},
@@ -159,6 +180,14 @@ class VideoShell final : public Manifest::Test::TestShell
 	void SaveSettings() override
 	{
 		++saves;
+	}
+
+
+	// In the file as the run started.
+	void SetKept(std::string_view key, std::string_view value)
+	{
+		chosen.insert_or_assign(std::string{key}, std::string{value});
+		settings.Set(key, std::string{value});
 	}
 
 
@@ -282,9 +311,11 @@ TEST_CASE("The video screen opens with no company and over any window, and sets 
 		client.Frame();
 		client.Frame();
 		for (const App::DisplaySetting &setting : client.shell.DisplaySettings())
-			CHECK(client.ui.Strings()
-			          .Find("manifest.video.about." + setting.key.substr(setting.key.rfind('.') + 1))
-			          .has_value());
+			if (setting.key != App::kCinematicHairKey)
+				CHECK(
+				    client.ui.Strings()
+				        .Find("manifest.video.about." + setting.key.substr(setting.key.rfind('.') + 1))
+				        .has_value());
 	}
 	CHECK(client.Text("video-textureBudget-note") == "8192 MiB: it is more than the graphics card has");
 	CHECK(client.Has("video-textureBudget-8192", "disabled"));
@@ -413,24 +444,37 @@ TEST_CASE("A change on trial goes back by itself, and the player's file never ha
 }
 
 
-// The engine takes a part of ray tracing kept as on for one asked for, and traces it on a processor.
-TEST_CASE("A part of ray tracing is never kept as on")
+TEST_CASE("Anti-aliasing is chosen by the keyboard and a gamepad, and waits for the next start")
 {
 	Client client{Gpu::Rays};
 	client.game.TurnWindow(ClientGame::kVideo);
 	client.Frame();
 	client.Frame();
-	REQUIRE(client.Press("video-rayOcclusion-false"));
-	CHECK(client.shell.Kept(App::kRayOcclusionKey) == "false");
-	REQUIRE(client.Press("video-rayOcclusion-true"));
-	CHECK(client.shell.Value(App::kRayOcclusionKey) == "true");
-	CHECK(client.shell.Kept(App::kRayOcclusionKey) == "none");
+	CHECK(client.Has("video-antialiasing-msaa", "chosen"));
+	CHECK(client.Element("video-pending") == nullptr);
 
-	// Set by the console, or in the file, with the screen closed.
-	REQUIRE(client.Press("video-close"));
-	client.shell.SetDisplaySetting(App::kRayShadowsKey, "true");
-	client.Frame();
-	CHECK(client.shell.Kept(App::kRayShadowsKey) == "none");
+	// The row under vertical sync's in this shell, which has no frame limit.
+	client.Key(Rml::Input::KI_DOWN);
+	client.Key(Rml::Input::KI_DOWN);
+	REQUIRE(client.Focus().starts_with("video-antialiasing-"));
+	REQUIRE(client.Element("video-antialiasing-temporal")->Focus());
+	client.Key(Rml::Input::KI_RETURN);
+	CHECK(client.shell.Kept(App::kAntialiasingKey) == "temporal");
+	CHECK(client.Has("video-antialiasing-temporal", "chosen"));
+	CHECK(client.Text("video-antialiasing-note") == "Now MSAA: it takes a restart");
+	CHECK(client.Element("video-pending") != nullptr);
+
+	// No picture is at stake before then, so nothing is on trial.
+	CHECK(client.Element("video-keep") == nullptr);
+	client.Tap(Jettison::Input::Gamepad::DpadLeft);
+	CHECK(client.Focus() == "video-antialiasing-msaa");
+	client.Tap(Jettison::Input::Gamepad::A);
+	CHECK(client.shell.Kept(App::kAntialiasingKey) == "msaa");
+	CHECK(client.Element("video-pending") == nullptr);
+
+	// Hair at its best is the engine's to list and not yet the game's to offer.
+	CHECK(client.Element("video-cinematicHair-true") == nullptr);
+	CHECK(client.ui.Problems() == 0);
 }
 
 
@@ -449,9 +493,17 @@ TEST_CASE("A processor is offered no ray tracing, and is told why")
 	}
 	CHECK(
 	    processor.Text("video-rayTracing-note") ==
-	    "On: this computer is drawing without a graphics card, far too slowly for rays");
+	    "On: this computer draws without a graphics card, far too slowly for rays");
 	CHECK(processor.Element("video-rayShadows-note") == nullptr);
 	CHECK(processor.shell.chosen.empty());
+
+	// A file from a graphics card is shown as what this run has, and keeps its own for that card.
+	processor.shell.SetKept(App::kRayShadowsKey, "true");
+	processor.Frame();
+	processor.Frame();
+	CHECK(processor.Has("video-rayShadows-false", "chosen"));
+	CHECK(processor.Has("video-rayShadows-true", "disabled"));
+	CHECK(processor.shell.Kept(App::kRayShadowsKey) == "true");
 	CHECK(processor.ui.Problems() == 0);
 }
 

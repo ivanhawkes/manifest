@@ -20,16 +20,16 @@ manifest:
       custom: "Personnalisée : changée à la main"
     heading:
       monitor: "L’écran"
+      picture: "L’image"
       rays: "Ray tracing"
       detail: "Détails et mémoire"
-    why:
-      processor: "cet ordinateur dessine sans carte graphique, bien trop lentement pour les rayons"
 
     # What each setting gives and costs, by the last part of its key.
     about:
       fullscreen: "Le jeu remplit l’écran. Dans une fenêtre, il le partage avec vos autres programmes."
       vsync: "<span class='phrase'>Activée :</span> l’image ne se déchire jamais, les commandes répondent un peu plus tard (double tampon). <span class='phrase'>Dernière image :</span> elle ne se déchire jamais et répond plus tôt, mais consomme et chauffe plus (triple tampon). <span class='phrase'>Désactivée :</span> la réponse la plus rapide, mais l’image peut se déchirer en mouvement."
       frameLimit: "Une limite garde la carte graphique plus fraîche et plus silencieuse. Sous la fréquence de votre écran, les mouvements sont moins fluides."
+      antialiasing: "Lisse les bords en escalier. MSAA garde les petits textes nets quand la vue tourne, mais les éclats et les montants fins scintillent. Temporel les stabilise aussi, mais adoucit les petits textes quand la vue tourne."
       rayTracing: "Suit la lumière comme elle se propage vraiment, pour les trois effets ci-dessous. C’est le travail le plus lourd : si l’image est lente, désactivez-le d’abord."
       rayShadows: "Des ombres exactes, de près comme de loin. Sans cela, leurs bords sont plus grossiers et elles coûtent moins."
       rayOcclusion: "Les coins et les joints s’assombrissent comme en vrai. Sans cela, c’est estimé d’après l’image, pour moins de travail."

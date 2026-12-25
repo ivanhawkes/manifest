@@ -20,16 +20,16 @@ manifest:
       custom: "Eigene: von Hand geändert"
     heading:
       monitor: "Der Bildschirm"
+      picture: "Das Bild"
       rays: "Raytracing"
       detail: "Details und Speicher"
-    why:
-      processor: "dieser Rechner zeichnet ohne Grafikkarte, viel zu langsam für Strahlen"
 
     # What each setting gives and costs, by the last part of its key.
     about:
       fullscreen: "Das Spiel füllt den Bildschirm. In einem Fenster teilt es ihn sich mit Ihren anderen Programmen."
       vsync: "Ein: Das Bild reißt nie, die Steuerung reagiert etwas später (Doppelpufferung). Neuestes Bild: Es reißt nie und reagiert schneller, kostet aber mehr Strom und Wärme (Dreifachpufferung). Aus: Es reagiert am schnellsten, kann aber bei Bewegung reißen."
       frameLimit: "Eine Grenze hält die Grafikkarte kühler und leiser. Unter der Bildrate Ihres Bildschirms werden Bewegungen weniger flüssig."
+      antialiasing: "Glättet gezackte Kanten. MSAA hält kleine Schrift auch beim Drehen scharf, doch Glanzlichter und dünne Streben flimmern. Temporal beruhigt auch diese, macht kleine Schrift beim Drehen aber weicher."
       rayTracing: "Verfolgt das Licht, wie es wirklich läuft, für die drei Effekte darunter. Das ist hier die schwerste Arbeit: Ruckelt das Bild, schalten Sie dies zuerst aus."
       rayShadows: "Genaue Schatten, nah und fern. Aus: Die Ränder sind gröber, und es kostet weniger."
       rayOcclusion: "Ecken und Fugen werden dunkler wie in Wirklichkeit. Aus: Das wird aus dem Sichtbaren geschätzt und kostet weniger."
