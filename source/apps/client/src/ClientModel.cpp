@@ -1080,6 +1080,7 @@ void RegisterTypes()
 		    .Field<&TreeProject::phase>("phase", kSaved)
 		    .Field<&TreeProject::held>("held", kSaved)
 		    .Field<&TreeProject::totes>("totes", kSaved)
+		    .Field<&TreeProject::waiting>("waiting", kSaved)
 		    .Field<&TreeProject::percent>("percent", kSaved)
 		    .Field<&TreeProject::cancellable>("cancellable", kSaved);
 		RegisterType<HullForSale>("Manifest.Client.HullForSale")

@@ -497,6 +497,7 @@ manifest:
       gathering: "Gathering goods: {{project.held | thousands}} of {{project.totes | thousands}} totes"
       working: "At work: {{project.percent}}% done"
       paused: "Paused at {{project.percent}}%: it lacks what it is worked with"
+      waiting: "{{project.waiting | thousands}} totes still to come down from the station"
     tendering:
       on: "The region is buying its queue’s goods: its development policy is on."
       off: "The region is not buying goods for its queue: its development policy is off."

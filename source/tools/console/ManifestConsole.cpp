@@ -688,6 +688,10 @@ std::string Describe(const Query::RegionView &region)
 			text += std::format(
 			    "\n      at {}: {} {} totes available, {} reserved", holding.venueId, holding.itemId,
 			    holding.available, holding.reserved);
+		for (const World::Hauled &each : project.store)
+			text += std::format(
+			    "\n      on the ground from {}: {} {} totes, {} on their way down", each.venueId,
+			    each.itemId, each.ground, each.moving);
 	}
 	return text;
 }

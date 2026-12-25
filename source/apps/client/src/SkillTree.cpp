@@ -662,12 +662,16 @@ int Percent(double share)
 }
 
 
+// The totes of the item the project has been delivered, at the station and brought down from it (L128).
 std::uint64_t HeldOf(const Query::ProjectView &view, std::string_view itemId)
 {
 	std::uint64_t held = 0;
 	for (const World::Holding &holding : view.stock)
 		if (holding.itemId == itemId)
 			held += holding.available + holding.reserved;
+	for (const World::Hauled &each : view.project.store)
+		if (each.itemId == itemId)
+			held += each.ground + each.moving;
 	return held;
 }
 
@@ -697,6 +701,10 @@ class RegionSeen
 			TreeProject &row = queue.emplace_back();
 			row.projectId = project.projectId;
 			row.phase = Jettison::Reflect::EnumName(project.phase);
+			for (const World::Holding &holding : pView->stock)
+				row.waiting += holding.available + holding.reserved;
+			for (const World::Hauled &each : project.store)
+				row.waiting += each.moving;
 			row.cancellable = project.phase == World::ProjectPhase::Queued ||
 			                  project.phase == World::ProjectPhase::Tendering;
 			for (const RegionItem &item : m_tree.items)

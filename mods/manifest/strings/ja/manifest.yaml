@@ -496,6 +496,7 @@ manifest:
       gathering: "物資を集めています: {{project.held | thousands}} / {{project.totes | thousands}} 箱"
       working: "作業中: {{project.percent}}% 完了"
       paused: "{{project.percent}}% で中断: 作業に必要なものがありません"
+      waiting: "ステーションから降ろす残り: {{project.waiting | thousands}} 箱"
     tendering:
       on: "開発方針が入っており、地域は予定のための物資を買っています。"
       off: "開発方針が切られているため、地域は予定のための物資を買っていません。"

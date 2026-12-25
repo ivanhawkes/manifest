@@ -235,8 +235,9 @@ inline constexpr std::string_view kDiscountStat = "discount";
 inline constexpr std::string_view kSpaceStat = "space";
 
 // A project of a region's queue: what it gives, by its item's ID, at which of its ranks, 0 for an item
-// of one; its phase, Manifest.World.ProjectPhase's name; the totes it holds of those it needs; the
-// percent of its work done; and whether it can be taken out of the queue.
+// of one; its phase, Manifest.World.ProjectPhase's name; the totes it holds of those it needs, and of
+// those it holds, the ones still to come down from the station (L128); the percent of its work done;
+// and whether it can be taken out of the queue.
 struct TreeProject
 {
 	std::string projectId;
@@ -246,6 +247,7 @@ struct TreeProject
 	std::string phase;
 	std::uint64_t held{0};
 	std::uint64_t totes{0};
+	std::uint64_t waiting{0};
 	int percent{0};
 	bool cancellable{false};
 

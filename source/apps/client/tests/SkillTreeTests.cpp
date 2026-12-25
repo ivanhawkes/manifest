@@ -761,7 +761,26 @@ TEST_CASE("A region's tree shows its governor what it knows, builds and can queu
 	CHECK(model.Trees().queue.front().itemId == "ProjectBronzeMetallurgy");
 	CHECK(model.Trees().queue.front().phase == "Tendering");
 	CHECK(model.Trees().queue.front().totes == 10);
+	CHECK(model.Trees().queue.front().waiting == 0);
 	CHECK(model.Trees().queue.front().cancellable);
+
+	// Fixture state: some of its goods at the station, some on their way down, some landed (L128). All
+	// of them are held, and the first two are still to come down.
+	{
+		const entt::entity project = services.identities.Require(
+		    Manifest::World::Kind::Project,
+		    Manifest::World::ProjectId(kEast, "ProjectBronzeMetallurgy"));
+		auto &holdings = world.Registry().get<Manifest::World::Stock>(project).holdings;
+		auto &store = world.Registry().get<Manifest::World::Project>(project).store;
+		holdings = {{"VenueJorvik", "ItemTin", 1, 0}};
+		store = {{"VenueJorvik", "ItemCopper", 4, 2}};
+		model.Refresh();
+		CHECK(model.Trees().queue.front().held == 7);
+		CHECK(model.Trees().queue.front().waiting == 3);
+		holdings.clear();
+		store.clear();
+		model.Refresh();
+	}
 	CHECK(NodeOf(model, "ProjectBronzeMetallurgy").underWay);
 	CHECK(NodeOf(model, "ProjectBronzeMetallurgy").state == "open");
 

@@ -496,6 +496,7 @@ manifest:
       gathering: "Réunit ses biens : {{project.held | thousands}} caisses sur {{project.totes | thousands}}"
       working: "En travaux : {{project.percent}} % faits"
       paused: "En pause à {{project.percent}} % : il manque de quoi y travailler"
+      waiting: "{{project.waiting | thousands}} caisses attendent encore de descendre de la station"
     tendering:
       on: "La région achète les biens de sa file : sa politique de développement est active."
       off: "La région n’achète pas de biens pour sa file : sa politique de développement est inactive."

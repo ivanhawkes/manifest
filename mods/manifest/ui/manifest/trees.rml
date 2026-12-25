@@ -156,7 +156,7 @@
 				<div data-for="project, i : trees.queue"><div class="queued">
 					<button data-attr-id="'cancel-' + i" data-if="project.cancellable" data-event-click="cancelProject(project.projectId)">[[manifest.trees.cancel]]</button>
 					<p data-attr-id="'queued-' + i">{{i + 1}}. <span data-if="project.rank &gt; 0">[[manifest.trees.projectRank]]</span><span data-if="project.rank == 0">{{project.name}}</span></p>
-					<p class="muted"><span data-if="project.phase == 'Queued'">[[manifest.trees.phase.queued]]</span><span data-if="project.phase == 'Tendering'">[[manifest.trees.phase.gathering]]</span><span data-if="project.phase == 'Working'">[[manifest.trees.phase.working]]</span><span data-if="project.phase == 'Paused'">[[manifest.trees.phase.paused]]</span></p>
+					<p class="muted"><span data-if="project.phase == 'Queued'">[[manifest.trees.phase.queued]]</span><span data-if="project.phase == 'Tendering'">[[manifest.trees.phase.gathering]]</span><span data-if="project.phase == 'Working'">[[manifest.trees.phase.working]]</span><span data-if="project.phase == 'Paused'">[[manifest.trees.phase.paused]]</span><span data-if="project.waiting &gt; 0">. [[manifest.trees.phase.waiting]]</span></p>
 				</div></div>
 			</div>
 		</div>
