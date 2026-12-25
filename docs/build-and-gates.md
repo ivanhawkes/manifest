@@ -22,7 +22,9 @@ ctest --preset clang-debug -R '^console$'                    # one suite
 Manifest builds against one Jettison commit, the [pin](glossary.md#pin):
 `MANIFEST_JETTISON_REVISION` in `source/external/CMakeLists.txt`. Configuring fetches that commit
 into `build/<preset>/_deps/jettison-src`. To build against a local engine instead, configure with
-`-DJETTISON_SOURCE_DIR=/path/to/jettison`; that is development evidence only, never a gate.
+`-DJETTISON_SOURCE_DIR=/path/to/jettison`. A gate run so counts when that checkout is clean and at the
+very commit the pin then names, so a pin move is not gated twice; at any other commit, or with changes of
+its own, it is development evidence only.
 
 The shell is the engine's: `devenv.nix`, `devenv.yaml` and `devenv.lock` are byte for byte those
 of the pinned commit ([D-006](decision-ledger.md#d-006), [D-054](decision-ledger.md#d-054)). A
