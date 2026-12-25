@@ -1591,6 +1591,8 @@ std::optional<std::string> Unplanned(
 	std::map<std::string, std::uint64_t, std::less<>> held;
 	for (const World::Holding &holding : stock.holdings)
 		held[holding.itemId] += holding.available + holding.reserved;
+	for (const World::Hauled &each : project.store)
+		held[each.itemId] += each.ground + each.moving;
 	for (const auto &[itemId, totes] : held)
 	{
 		const auto input = needed.inputs.find(itemId);

@@ -170,7 +170,7 @@ bool Unhaulable(const std::vector<Hauled> &goods)
 
 std::optional<std::string> Broken(const Production &production)
 {
-	if (Unhaulable(production.made))
+	if (Unhaulable(production.made) || Unhaulable(production.store))
 		return "a production's goods on the ground are none, too many or out of order";
 	if (production.taxCarry < 0)
 		return "a production's tax carry is below 0";
@@ -935,6 +935,8 @@ std::optional<std::string> Broken(const Project &project)
 		return "a project names no region or no project";
 	if (project.phase == ProjectPhase::Tendering && project.worked != 0)
 		return "a project is worked before its inputs are consumed";
+	if (Unhaulable(project.store))
+		return "a project's goods on the ground are none, too many or out of order";
 	return std::nullopt;
 }
 
@@ -1363,7 +1365,8 @@ void RegisterTypes()
 		    .Field<&Production::strikeEndsStep>("strikeEndsStep", kSaved)
 		    .Field<&Production::recentGains>("recentGains", kSaved)
 		    .Field<&Production::recentWages>("recentWages", kSaved)
-		    .Field<&Production::made>("made", kSaved);
+		    .Field<&Production::made>("made", kSaved)
+		    .Field<&Production::store>("store", kSaved);
 		RegisterType<Unmet>("Manifest.World.Unmet")
 		    .Field<&Unmet::needId>("needId", kSaved)
 		    .Field<&Unmet::quantity>("quantity", kSaved)
@@ -1745,7 +1748,8 @@ void RegisterTypes()
 		    .Field<&Project::projectId>("projectId", kSaved)
 		    .Field<&Project::phase>("phase", kSaved)
 		    .Field<&Project::worked>("worked", kSaved)
-		    .Field<&Project::queued>("queued", kSaved);
+		    .Field<&Project::queued>("queued", kSaved)
+		    .Field<&Project::store>("store", kSaved);
 		RegisterEnum<Award>("Manifest.World.Award")
 		    .Value<Award::None>("None")
 		    .Value<Award::Lowest>("Lowest")

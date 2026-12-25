@@ -291,6 +291,40 @@ TEST_CASE("A region's director, a ship's owner, and what a cargo, a stock and fa
 }
 
 
+TEST_CASE("Goods on the ground are held to a venue, an item, room for them and their order")
+{
+	const std::uint64_t most = Manifest::Core::kMaxWarehouseTotes;
+	const Project project{.regionId = "RegionA", .projectId = "ProjectA"};
+	const auto broken = [&](const std::vector<Hauled> &goods)
+	{
+		Production making;
+		making.made = goods;
+		Production keeping;
+		keeping.store = goods;
+		Pantry pantry;
+		pantry.store = goods;
+		Project gathering = project;
+		gathering.store = goods;
+		const std::vector<bool> each{
+		    Broken(making).has_value(), Broken(keeping).has_value(), Broken(pantry).has_value(),
+		    Broken(gathering).has_value()};
+		CHECK(std::ranges::count(each, each.front()) == 4);
+		return each.front();
+	};
+	CHECK_FALSE(broken({}));
+	CHECK_FALSE(
+	    broken({{"VenueA", "ItemA", 1, 0}, {"VenueA", "ItemB", 0, 1}, {"VenueB", "ItemA", 1, 1}}));
+	CHECK_FALSE(broken({{"VenueA", "ItemA", most - 1, 1}}));
+	CHECK(broken({{"", "ItemA", 1, 0}}));
+	CHECK(broken({{"VenueA", "", 1, 0}}));
+	CHECK(broken({{"VenueA", "ItemA", 0, 0}}));
+	CHECK(broken({{"VenueA", "ItemA", most + 1, 0}}));
+	CHECK(broken({{"VenueA", "ItemA", 1, most}}));
+	CHECK(broken({{"VenueA", "ItemB", 1, 0}, {"VenueA", "ItemA", 1, 0}}));
+	CHECK(broken({{"VenueA", "ItemA", 1, 0}, {"VenueA", "ItemA", 1, 0}}));
+}
+
+
 TEST_CASE("A whole split evenly gives the remainder to the first, and nothing to no one")
 {
 	CHECK(ShareOf(10, 3, 0) == 4);

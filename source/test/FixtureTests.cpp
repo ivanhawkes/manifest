@@ -146,7 +146,12 @@ std::map<std::string, std::int64_t> Totes(const entt::registry &registry)
 			totes[each.itemId] += static_cast<std::int64_t>(each.ground + each.moving);
 	};
 	for (const auto &[entity, production] : registry.view<const World::Production>().each())
+	{
 		hauled(production.made);
+		hauled(production.store);
+	}
+	for (const auto &[entity, project] : registry.view<const World::Project>().each())
+		hauled(project.store);
 	for (const auto &[entity, pantry] : registry.view<const World::Pantry>().each())
 		hauled(pantry.store);
 	for (const auto &[entity, cargo] : registry.view<const World::Cargo>().each())
@@ -670,7 +675,7 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves with
 	// what a save holds, the fixture's content or stream, or the engine's movement or save format.
-	CHECK(hosted.world.StateHash() == 0xd6b37fd6ebb7be9bULL);
+	CHECK(hosted.world.StateHash() == 0x14d5a597fd864a43ULL);
 }
 
 
@@ -723,7 +728,7 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	// Served on from the restore, through the journal, it reaches the loop's own world.
 	FromCruise(restored);
 	CheckLedger(restored);
-	CHECK(restored.world.StateHash() == 0xd6b37fd6ebb7be9bULL);
+	CHECK(restored.world.StateHash() == 0x14d5a597fd864a43ULL);
 }
 
 
@@ -910,7 +915,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0x4f9d6ff5b3e9b5f7ULL);
+	CHECK(hosted.world.StateHash() == 0x1999adf6fdc96aefULL);
 
 	// Loaded mid-job, it went on to the same world, but for how near the last ship to land at a pad now
 	// free came to it: a load drifts a ship near a station by a hair (docs/persistence.md).
@@ -2622,7 +2627,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x97fc55ce463a5711ULL);
+	CHECK(hosted.world.StateHash() == 0x350ca7622dd1c207ULL);
 }
 
 
@@ -2981,7 +2986,7 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x71339b378fdaf89cULL);
+	CHECK(hosted.world.StateHash() == 0x7acd49ee1fcce32bULL);
 }
 
 

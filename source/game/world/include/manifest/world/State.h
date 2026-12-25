@@ -243,13 +243,27 @@ enum class ProjectPhase
 
 inline constexpr std::size_t kProjectPhaseCount = 6;
 
+// An owner's totes of an item on a region's ground and on the way between it and a venue's warehouse
+// (L49), by HauledKeyOf where they are listed, none of them empty: a region's employer's, made there
+// and going up; or its households', its employer's or a project's (L128), brought down for their use.
+// Those under way land at the next hour's round.
+struct Hauled
+{
+	std::string venueId;
+	std::string itemId;
+	std::uint64_t ground{0};
+	std::uint64_t moving{0};
+
+	bool operator==(const Hauled &) const = default;
+};
+
 // A region's public project (W12). Tendering, it gathers its inputs in its Stock, at the venues they
-// were accepted at; once every one is held, its region knows its skills and has its
-// facility operational, they are consumed once and it is Working, a step at a time while that stays
-// operational and Paused while not, worked counting the steps; at its last it is Done, its recipe
-// unlocked or its skill taught in its region's Knowledge. A region's projects run in its queue's order
-// (D-110), the lowest queued first: one at a time is its head, Tendering, Working or Paused, and the
-// rest are Queued behind it or Cancelled.
+// were accepted at, and in its store as they are brought down from there (L128); once every one is
+// held, its region knows its skills and has its facility operational, they are consumed once and it is
+// Working, a step at a time while that stays operational and Paused while not, worked counting the
+// steps; at its last it is Done, its recipe unlocked or its skill taught in its region's Knowledge. A
+// region's projects run in its queue's order (D-110), the lowest queued first: one at a time is its
+// head, Tendering, Working or Paused, and the rest are Queued behind it or Cancelled.
 struct Project
 {
 	std::string regionId;
@@ -257,6 +271,7 @@ struct Project
 	ProjectPhase phase{ProjectPhase::Tendering};
 	std::uint64_t worked{0};
 	std::uint64_t queued{0};
+	std::vector<Hauled> store{};
 
 	bool operator==(const Project &) const = default;
 };
@@ -656,20 +671,6 @@ inline HoldingKey KeyOf(const Holding &holding)
 	return {holding.venueId, holding.itemId};
 }
 
-// An owner's totes of an item on a region's ground and on the way between it and a venue's warehouse
-// (L49), by HauledKeyOf where they are listed, none of them empty: a region's employer's, made there
-// and going up; or its households', brought down to them. Those under way land at the next hour's
-// round.
-struct Hauled
-{
-	std::string venueId;
-	std::string itemId;
-	std::uint64_t ground{0};
-	std::uint64_t moving{0};
-
-	bool operator==(const Hauled &) const = default;
-};
-
 inline HoldingKey HauledKeyOf(const Hauled &hauled)
 {
 	return {hauled.venueId, hauled.itemId};
@@ -997,8 +998,12 @@ struct Production
 	std::int64_t recentGains{0};
 	std::int64_t recentWages{0};
 
-	// What it has made from the land and not yet seen into its venues' warehouses (L49).
+	// What it has made and not yet seen into its venues' warehouses (L49).
 	std::vector<Hauled> made{};
+
+	// What it keeps for its own use, landed or on its way down (L128): its recipes' next inputs, its
+	// ranks' upkeep, its plants' fuel and what its server farms wear out.
+	std::vector<Hauled> store{};
 
 	bool operator==(const Production &) const = default;
 };

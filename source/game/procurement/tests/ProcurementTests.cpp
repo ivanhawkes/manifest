@@ -555,6 +555,24 @@ TEST_CASE("A save whose project holds or has worked what it may not does not loa
 		    broken.Start();
 		    broken.Deliver({{forge, "ItemTin", 1, 0}});
 	    });
+
+	// Landed or coming down (L128): too many, some no input of its own, too many with those still at
+	// the station, and any once it is working.
+	refused([&](Hosted &broken) { broken.Project().store = {{forge, "ItemCopper", 5, 5}}; });
+	refused([&](Hosted &broken) { broken.Project().store = {{forge, "ItemOats", 1, 0}}; });
+	refused(
+	    [&](Hosted &broken)
+	    {
+		    broken.Deliver({{forge, "ItemCopper", 5, 0}});
+		    broken.Project().store = {{forge, "ItemCopper", 5, 0}};
+	    });
+	refused(
+	    [&](Hosted &broken)
+	    {
+		    broken.Start();
+		    broken.Project().store = {{forge, "ItemTin", 1, 0}};
+	    });
+	refused([&](Hosted &broken) { broken.Project().store = {{forge, "ItemTin", 0, 0}}; });
 	refused([](Hosted &broken) { broken.Project().worked = 1; });
 	refused(
 	    [](Hosted &broken)
@@ -603,7 +621,8 @@ TEST_CASE("A save whose project holds or has worked what it may not does not loa
 
 	// What a project may hold loads.
 	Hosted partial;
-	partial.Deliver({{forge, "ItemCopper", 9, 0}});
+	partial.Deliver({{forge, "ItemCopper", 3, 0}});
+	partial.Project().store = {{forge, "ItemCopper", 4, 2}};
 	hosted.world.Load(partial.world.Save());
 	CHECK(hosted.world.StateHash() == partial.world.StateHash());
 }
