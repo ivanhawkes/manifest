@@ -189,6 +189,7 @@ DockingReadings ReadDocking(const HelmReadout &readout, std::string_view stage)
 		shown.top = LimitOf(readout.top);
 		shown.nose = LimitOf(readout.nose);
 		shown.match = LimitOf(readout.closing);
+		shown.gear = readout.gear;
 	}
 	else if (stage == kFlight)
 	{
@@ -241,6 +242,7 @@ std::vector<CabinWarning> ReadWarnings(const HelmReadout &readout)
 	if (readout.hard)
 		warnings.back().descent = FigureOf(readout.descent);
 	warn(readout.contact, "damage", readout.contactBill);
+	warn(readout.gearWarning && !readout.autoDocking, "gear");
 	warn(readout.oxygenLow, "oxygen");
 	warn(readout.massLow, "mass");
 	warn(readout.pelletsLow, "pellets");

@@ -387,7 +387,7 @@ and whole above, a mark moves by two of the document's pixels, about one of the 
 | Page | Shows (`CabinPages.h`, `Charts.h`) |
 | --- | --- |
 | `flight` | The speed, and how fast the berth or the station nears; from 30 m over what is below, and until 33 m again, the height and its rate, larger |
-| `docking` | What the ship makes for, the way to it, the speed and how fast it nears; from 50 m of the berth held until 60 m again, the clamp's five limits, each with its lamp, hollow until it is met |
+| `docking` | What the ship makes for, the way to it, the speed and how fast it nears; from 50 m of the berth held until 60 m again, the clamp's five limits and the [landing gear](#the-landing-gear), each with its lamp, hollow until it is met |
 | `thrust` | What is fired each way, the throttle asked for, the engines' heat, what the pilot feels of the thrust and which way, and the flight assist |
 | `stores` | What the ship makes for and the way to it, and the reaction mass, pellets and days of air, a low one dark on amber |
 | `scope` | [The scope](#the-scope-and-the-map) |
@@ -402,7 +402,7 @@ turn to it, to a side and up or down, and no side for what is 80 degrees or more
 - **The foot** names the six pages, each over its button: the page up is a filled name, or an outlined one on a screen that turned to
   it by itself.
 - **A warning is on every page,** in a band over the names: a landing too fast, on all three with a red edge round each; the damage of a
-  hard contact; low oxygen, reaction mass and pellets; the docks flying the ship; the assist off; what is owed here; repairs
+  hard contact; the landing gear up; low oxygen, reaction mass and pellets; the docks flying the ship; the assist off; what is owed here; repairs
   carried. Where there are several, the screens share them out from the left, the most pressing first (`WarningAt`), so up to three
   are read at once. Of more than three, the right screen gives the third and the rest in turn, 2.5 s each.
 
@@ -436,7 +436,7 @@ button in the script's `PAGES`; the others are not touched. The foot has room fo
 #### The cabin's lamps
 
 Every ship's cabin has lamps ([L126](kanban/03-done/graphical-client/p0-ft-l126-lights-in-every-cabin.md)), lit until the pilot
-turns them off, and the choice is kept (`helm.lamps`). T, the gamepad's PS button (Guide) or a HOTAS's button 7 turns them, a
+turns them off, and the choice is kept (`helm.lamps`). T or a HOTAS's button 7 turns them, a
 row of [the controls screen](#the-model), and so does a click on their switch: a rocker on the starter's dash between its left
 and centre screens, on a bridge's front console before the pilot. It goes over with a snap, heard in the cabin's air as the
 screens' buttons are, and the lamps follow as it lands. From a view outside they turn in silence. `cabin lamps` in the console
@@ -453,7 +453,22 @@ turns them and `cabin point lamps` points at the switch.
 - **From outside,** what glows is seen through the windows: the fittings and, on a bridge, lit panels on the bulkhead behind the
   pilot. Every other ship has that alone, always lit, and no light, so a berth full of ships costs no lights.
 
-`CabinLamps.h` makes the lights and the switch for the ship flown, and the fittings for every ship.
+`CabinLamps.h` makes the lights and the switch (`CabinThrow.h`) for the ship flown, and the fittings for every ship.
+
+#### The landing gear
+
+A pilot works [the ship's landing gear](travel.md#landing-gear) with N, the gamepad's PS button (Guide), a HOTAS's button 8, a
+row of [the controls screen](#the-model), or a click on its lever: on the starter's dash between its centre and right
+screens, on a bridge's front console before the pilot. `ClientModel::Gear` sends it; `cabin gear` in the console does the same.
+
+- **The lever is where the gear is driven,** down for out, whoever drives it, so it goes over by itself as the docks work the
+  gear on the way in, and stays where it is when the command is refused. The lens in its wheel is lit once the gear is
+  locked out. A look file's `gearLever` places it; a hull with gear must have one (`client_model`).
+- **The docking page** has the gear under the clamp's limits: *Down*, *Moving* or *Up*.
+- **Within 50 m of its berth with the gear up,** or on its way up, the pilot is warned (`kGearWarnMetres`): *Gear up* on the
+  screens, in the HUD from outside, and by the two notes. Not as the ship leaves the berth, nor while the docks fly it.
+- **On the model** the gear is Jettison's `App::PoseParts`, for every ship in sight: from the world's snapshots, or from the
+  server's Flights (`ShipMotion::gear`).
 
 #### The ship's sounds
 
@@ -463,8 +478,8 @@ file's name in `mods/manifest/audio`:
 
 | Way | What is heard |
 | --- | --- |
-| `hull-` | The main drive, by how hard it burns (`Travel::Fired`), over about a second; what a hard burn adds, from half its thrust; the thrusters, by the hardest push aside, up, down, astern or turning, over about 0.1 s, with the valve that opens them; the clamps as their jaws are home and as they let go; and whatever the hull meets, louder the faster they met, full at 8 m/s. All dulled as by a hull (`kHullMuffle`) |
-| `cabin-` | The fans' hum, while the ship has power; two notes as a warning comes up, but for the docks flying the ship and the assist off, which are the pilot's doing; the screens' buttons and [the lamps' switch](#the-cabins-lamps) |
+| `hull-` | The main drive, by how hard it burns (`Travel::Fired`), over about a second; what a hard burn adds, from half its thrust; the thrusters, by the hardest push aside, up, down, astern or turning, over about 0.1 s, with the valve that opens them; the clamps as their jaws are home and as they let go; [the landing gear](#the-landing-gear)'s jacks while it moves, and its legs home; and whatever the hull meets, louder the faster they met, full at 8 m/s. All dulled as by a hull (`kHullMuffle`) |
+| `cabin-` | The fans' hum, while the ship has power; two notes as a warning comes up, but for the docks flying the ship and the assist off, which are the pilot's doing; the screens' buttons, [the lamps' switch](#the-cabins-lamps) and the landing gear's lever |
 
 - **Nothing else can be asked for.** `ShipSounds` alone plays a ship's sounds, from a `ShipNoise` that has no place for anything
   outside. No event of the world is heard (`Game::Hears` is left as it is, never), and a test fails on a sound definition that
@@ -809,8 +824,8 @@ scenario's set for the welcome's `scenario`); with none it predicts nothing.
   now is the newest heard plus the time since at the server's rate, measured over the last second of
   Flights, so the server's `--speed` and its catching up are followed, not the wall clock.
 - **Corrections.** Each Flight is compared with what was predicted for its step; beyond 5 cm, 2 cm/s or
-  0.5 degrees (`kCorrectMetres`, `kCorrectMetresPerSecond`, `kCorrectDegrees`), or at another stage
-  with its berth, the world goes back to it, takes the server's motion and controls and runs again
+  0.5 degrees (`kCorrectMetres`, `kCorrectMetresPerSecond`, `kCorrectDegrees`), a tenth of the landing gear's way
+  (`kCorrectGear`), or at another stage with its berth, the world goes back to it, takes the server's motion and controls and runs again
   (`Predictor::Correct`). A step run again since is not compared; one the predictor does not keep, ahead of it or older than its window, is
   joined at. The server's ship is the truth: a `Fly` late at the server, or one the server's docks
   overrule, is pulled back.

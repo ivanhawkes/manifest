@@ -125,6 +125,9 @@ ShipLook ReadShipLook(const Jettison::Vfs::FileSystem &files, std::string_view h
 	if (!Settle(look.lampSwitch))
 		throw std::runtime_error{
 		    std::format("{}: the lamps have no switch, or it is off the ship or faces no way", path)};
+	if (look.gearLever && !Settle(*look.gearLever))
+		throw std::runtime_error{
+		    std::format("{}: the landing gear's lever is off the ship or faces no way", path)};
 	return look;
 }
 

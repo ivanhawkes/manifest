@@ -134,8 +134,8 @@ write_records name-pools pool 'to_entries[] | {"pool": .key, "names": .value}' \
 # records, one file each under docks/ and systems/, and a company's offers as Manifest's under
 # offers/, each written as it is with its comments dropped. A dock hull and a drive are named by the
 # Manifest.Hull they belong to, a system by its scenario ID.
-for kind in docks/pads:pads docks/hulls:dock-hulls docks/stations:stations docks/drives:drives \
-  systems:systems offers:offers; do
+for kind in docks/pads:pads docks/hulls:dock-hulls docks/gear:parts docks/stations:stations \
+  docks/drives:drives systems:systems offers:offers; do
   mkdir -p "$records_dir/${kind#*:}"
   for record in "${kind%%:*}"/*.yaml; do
     yq e '... comments=""' "$record" > "$records_dir/${kind#*:}/$(basename "$record")"

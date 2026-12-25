@@ -310,6 +310,16 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    "version: 3\ndisplayName: Nowhere\nlength: 5\nbeam: 3\nheight: 1\nberth: skiff\n",
 	    "Dock.VehicleDefinition 'hull-nowhere': dock is the dock hull of no Manifest.Hull of its name");
 	CheckRefused(
+	    "defs/parts/hull-lone-trader-starter.patch.yaml", "version: 1\nshape: hull-nowhere\n",
+	    "Physics.PartsDefinition 'hull-lone-trader-starter': dock Gear 'hull-lone-trader-starter' "
+	    "names a "
+	    "shape other than its hull's belly");
+	CheckRefused(
+	    "defs/parts/hull-nowhere.yaml",
+	    "version: 1\nshape: hull-nowhere-belly\nparts: [{name: gear, seconds: 2}]\n",
+	    "Physics.PartsDefinition 'hull-nowhere': dock is the gear of no Dock.VehicleDefinition of its "
+	    "name");
+	CheckRefused(
 	    "defs/hulls/hull-extra.yaml",
 	    "version: 1\nhullId: HullExtra\nclassName: Extra\nbaseStats: {CargoVolume: 1}\ndriveId: "
 	    "DriveTorch\n",

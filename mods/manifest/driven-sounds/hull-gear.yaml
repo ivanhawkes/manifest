@@ -1,0 +1,8 @@
+# The landing gear's jacks through the hull (ShipSounds.cpp): its drive is 1 while the gear moves, so they run up as it
+# starts and down as it is home.
+version: 1
+easeSeconds: 0.15
+doppler: 0
+occlusion: 0
+layers:
+  - {sound: audio/hull-gear.wav, fullVolume: 0.3, restPitch: 0.7}

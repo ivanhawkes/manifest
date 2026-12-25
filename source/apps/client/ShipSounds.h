@@ -35,6 +35,9 @@ struct ShipNoise
 	// How fast its hull met what it has come to touch since the last frame, in metres a second.
 	double knock{0.0};
 
+	// Whether its landing gear is on its way out or up.
+	bool gearMoving{false};
+
 	// The warnings up that sound (ReadWarnings), by name.
 	std::vector<std::string> warnings;
 
@@ -75,16 +78,18 @@ class ShipSounds
 		Drive,
 		Burn,
 		Thrusters,
-		Hum
+		Hum,
+		Gear
 	};
-	static constexpr std::size_t kLoops = 4;
+	static constexpr std::size_t kLoops = 5;
 	enum class Blow : std::uint8_t
 	{
 		Valve,
 		ClampsClose,
 		ClampsOpen,
 		Knock,
-		Warning
+		Warning,
+		GearHome
 	};
 
 	void Start(entt::registry &scene);
@@ -96,7 +101,8 @@ class ShipSounds
 	void Strike(entt::registry &scene, Blow blow, double share = 1.0);
 
 	// The sounds that go on, null before they are made, and those that end by themselves.
-	std::array<entt::entity, kLoops> m_loops{entt::null, entt::null, entt::null, entt::null};
+	std::array<entt::entity, kLoops> m_loops{
+	    entt::null, entt::null, entt::null, entt::null, entt::null};
 	std::vector<entt::entity> m_blows;
 
 	// What its thrusters have fired of late, each way against its opposite.
@@ -111,6 +117,7 @@ class ShipSounds
 	std::optional<double> m_leaving;
 	bool m_clamped{false};
 	bool m_docksLand{false};
+	bool m_gearMoving{false};
 	std::vector<std::string> m_warnings;
 
 	// The ship as last listened to.

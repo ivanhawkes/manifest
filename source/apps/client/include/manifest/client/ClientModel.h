@@ -1278,6 +1278,9 @@ class ClientModel
 
 	Command::Receipt Undock();
 
+	// The ship's landing gear put out or drawn up by its pilot (Travel::Gear).
+	Command::Receipt Gear(bool out);
+
 	// The ship docked by the docks (docs/client.md, "The helm"): from the helm, Travel to the reference
 	// venue, unless the ship is coming in to it already, and the helm left, which the docks fly a
 	// ship holding a berth in from (D-155). Refused NotAuthorised away from the helm, UnknownTarget

@@ -188,6 +188,16 @@ TEST_CASE("Every ship has lamps that light its cabin and their switch, before th
 		CHECK(glm::length(way) < 2.0);
 		CHECK(way.z < 0.0);
 		CHECK(glm::dot(look.lampSwitch.facing, -way) > 0.0);
+
+		// A ship with landing gear has its lever in the seat's reach too.
+		REQUIRE(look.gearLever.has_value() == files.Exists(std::format("defs/parts/{}.yaml", hull)));
+		if (look.gearLever)
+		{
+			const glm::dvec3 lever = (look.gearLever->at - eye) * look.modelLength;
+			CHECK(glm::length(lever) < 2.0);
+			CHECK(lever.z < 0.0);
+			CHECK(glm::dot(look.gearLever->facing, -lever) > 0.0);
+		}
 	}
 }
 
@@ -266,6 +276,8 @@ TEST_CASE("A hull's own look replaces the default's, and a file no ship could be
 	          "at: [0, 0.1, 0], facing: [0, -1, 0], along: [0.1, 0, 0], glow: .nan, reach: 0.2",
 	          lampSwitch),
 	      good + "nozzles: []\n",
+	      good + "gearLever: {at: [0, 7, 0], facing: [0, 0, 1]}\n",
+	      good + "gearLever: {at: [0, 0, 0]}\n",
 	      good + "grip: [5, 0, 0.1]\n",
 	      good + "grip: [-0.1, 0, 0.1]\n",
 	      good + "grip: [0.1, .nan, 0.1]\n",

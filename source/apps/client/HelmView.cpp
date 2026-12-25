@@ -12,8 +12,10 @@
 
 #include <jettison/animation/Components.h>
 #include <jettison/animation/Rig.h>
+#include <jettison/app/PoseParts.h>
 #include <jettison/core/Log.h>
 #include <jettison/dock/Docks.h>
+#include <jettison/physics/Parts.h>
 #include <jettison/resource/ResourceManager.h>
 #include <jettison/scene/CameraRigs.h>
 #include <jettison/scene/Scene.h>
@@ -21,6 +23,7 @@
 #include <jettison/sim/Snapshot.h>
 
 #include <manifest/client/ShipLook.h>
+#include <manifest/content/Gear.h>
 #include <manifest/remote/Protocol.h>
 #include <manifest/world/State.h>
 
@@ -103,11 +106,24 @@ void HelmView::Update(Jettison::App::Shell &shell, const ClientModel &model)
 	const Manifest::Travel::Fleet *pFleet = model.Fleet();
 	if (ship == entt::null || pFleet == nullptr)
 		return;
-	if (!m_built)
+	const bool built = !m_built;
+	if (built)
 		Build(shell, scene, *pFleet, ship, station);
 	if (!m_built)
 		return;
+
+	// The lever is where the gear is driven, whoever drives it, and is seen to go over to it.
+	if (const HelmReadout &helm = model.Readout(); m_gearLever.In(scene))
+	{
+		if (built)
+			m_gearLever.Set(scene, helm.gearOut);
+		else if (m_gearLever.On(scene) != helm.gearOut)
+			m_gearLever.Throw(scene, helm.gearOut);
+	}
 	TrackNearby(shell, *pFleet, model.Predicted());
+	ShowGear(shell, m_flown);
+	for (const auto &[id, near] : m_nearby)
+		ShowGear(shell, near);
 	ShowStation(shell.Scene(), shell.World().Registry(), model);
 	PlaceCamera(scene, camera);
 }
@@ -152,6 +168,13 @@ void HelmView::Build(
 		    m_lamps.Make(scene, m_flown.parts.front(), m_flown.look, m_flown.fittings, m_length);
 		Rigged(shell, scene, m_flown, lamps.rocker);
 		m_flown.parts.insert(m_flown.parts.end(), lamps.parts.begin(), lamps.parts.end());
+		if (m_flown.look.gearLever)
+		{
+			const CabinThrow::Made lever = m_gearLever.Make(
+			    scene, m_flown.parts.front(), *m_flown.look.gearLever, m_length, kGearLever);
+			Rigged(shell, scene, m_flown, lever.thrown);
+			m_flown.parts.push_back(lever.socket);
+		}
 	}
 
 	m_landingLight = m_flown.parts.emplace_back(MakeNode(
@@ -211,6 +234,7 @@ void HelmView::Forget()
 	m_flown = {};
 	m_buttons.Forget();
 	m_lamps.Forget();
+	m_gearLever = {};
 	m_landingLight = entt::null;
 	m_shownStation = {};
 	m_holds.clear();
@@ -302,6 +326,22 @@ void HelmView::Rigged(
 }
 
 
+void HelmView::ShowGear(Jettison::App::Shell &shell, const ShownShip &ship)
+{
+	entt::registry &scene = shell.Scene().Registry();
+	if (ship.model == entt::null)
+		return;
+	if (!ship.streamed)
+		Jettison::App::PoseParts(
+		    scene, ship.model, shell.Resources(), shell.Previous(), shell.Snapshot(), shell.Alpha(),
+		    ship.sim);
+	else if (const std::optional<double> gear = ship.streamed->gear)
+		Jettison::App::PoseParts(
+		    scene, ship.model, shell.Resources(),
+		    {{}, {{std::string{Manifest::Content::kGearPart}, *gear, *gear}}});
+}
+
+
 void HelmView::Animate(entt::registry &scene, const entt::registry &world, double seconds)
 {
 	const auto show = [&](ShownShip &ship)
@@ -342,7 +382,9 @@ void HelmView::TrackNearby(
 			    {ship.shipId, ship.hull, entt::null,
 			     Streamed{
 			         ship.transform,
-			         {Manifest::Travel::OfSteps(ship.thrust), Manifest::Travel::OfSteps(ship.turn)}}});
+			         {Manifest::Travel::OfSteps(ship.thrust), Manifest::Travel::OfSteps(ship.turn)},
+			         fleet.Content().gear.contains(ship.hull) ? std::optional{double{ship.gear}}
+			                                                  : std::nullopt}});
 	}
 	else if (const auto *at = world.try_get<Sim::Transform>(m_ship); at != nullptr)
 	{

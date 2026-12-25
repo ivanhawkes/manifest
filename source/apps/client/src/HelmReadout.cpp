@@ -13,6 +13,7 @@
 #include <jettison/dock/Docks.h>
 #include <jettison/physics/Components.h>
 #include <jettison/physics/Flight.h>
+#include <jettison/physics/Parts.h>
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/sim/Snapshot.h>
 
@@ -209,6 +210,15 @@ HelmReadout ReadHelm(
 		    readout.stationElevation);
 	}
 
+	if (const Physics::Part *pGear = Manifest::Travel::GearOf(registry, ship))
+	{
+		const Physics::PartState state = Physics::StateOf(*pGear);
+		readout.gear = state == Physics::PartState::Out      ? "down"
+		               : state == Physics::PartState::Stowed ? "up"
+		                                                     : "moving";
+		readout.gearOut = pGear->target > 0.0;
+	}
+
 	// A ship clamped to its pad is not over it, nor flown.
 	const auto *docking = registry.try_get<Dock::Docking>(ship);
 	const auto *vehicle = registry.try_get<Dock::Vehicle>(ship);
@@ -250,6 +260,8 @@ HelmReadout ReadHelm(
 	const glm::dvec3 resting = berthAt->position + berthAt->orientation * glm::dvec3{0.0, rest, 0.0};
 	readout.berth = true;
 	find(resting, readout.distance, readout.bearing, readout.elevation);
+	readout.gearWarning = !readout.gearOut && docking->stage != Dock::Stage::Leaving &&
+	                      readout.distance < kGearWarnMetres;
 
 	// Against the berth, in its axes, as the docks measure the clamp. The place it rests at moves as
 	// the platform carries it, over the step to come.

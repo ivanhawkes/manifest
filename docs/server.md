@@ -47,7 +47,7 @@ and the `Flight` (L81), since the client and server ship together and no player 
 | `Reply` | server to client | the sequence, the ledger's [receipt](glossary.md#receipt), and the actor's next sequence | at admission, then again once the request has run |
 | `Account` | client to server | an admin's account command (`AccountRequest`): its verb, the player's ID, an email, a role and whether to ban | when an admin acts in the [admin panel](client.md#screens) |
 | `Accounts` | server to client | the answer (`AccountReply`): why it was refused, the token issued, once, and every player's account without its digest | for each `Account` |
-| `Flight` | server to client, unreliable | the step, the flown ship's transform, velocities, frame, controls and business with a berth, its station's berths' states, and up to 16 ships within 10 km, all by ID with what their thrusters fired, and whether the session steers | about 20 a second while the actor holds a helm |
+| `Flight` | server to client, unreliable | the step, the flown ship's transform, velocities, frame, controls and business with a berth, its station's berths' states, and up to 16 ships within 10 km, all by ID with what their thrusters fired and where their landing gear is, and whether the session steers | about 20 a second while the actor holds a helm |
 
 Snapshots are not a Manifest kind. The server hands each session's `Query::Snapshot` to Jettison,
 which sends it on the unreliable channel with the step it was taken at. A client keeps only the
@@ -95,7 +95,7 @@ one company ([D-082](decision-ledger.md#d-082)). Each is sent its own replies an
 snapshot. They share the actor's sequences, so two sessions sending one sequence with different
 content get `RequestConflict` for the second, and nothing runs twice. One of them steers the actor's
 ship flown by hand: the session that last took the helm, or the first to fly while none steers, each
-once that has run and succeeded, so a take that fails leaves the pilot steering. That session admits `Fly`, `Undock` and leaving the helm, which the others are refused `NotAuthorised` before
+once that has run and succeeded, so a take that fails leaves the pilot steering. That session admits `Fly`, `Undock`, `Gear` and leaving the helm, which the others are refused `NotAuthorised` before
 the ledger sees them; they still watch and trade, and a session taking the helm takes the steering
 from another. A retry of a sequence already admitted is the ledger's to answer, as the request it
 named, whichever session steers now, and takes no steering. A fourth session is refused as
@@ -124,7 +124,8 @@ transform, velocities, physics frame, controls and business with a berth (its st
 number and the berth's state, `FlightDocking`), the state of every berth of its station, for the pads'
 lamps (some 90 bytes for 20), and the ships within 10 km of it,
 nearest first, at most 16 (`kNearMetres`, `kMostNearShips`), every one by its ID and with the dock hull it is drawn as
-and what its thrusters fired (`Travel::Fired`, each axis's share in 127ths, as a `Fly`'s);
+what its thrusters fired (`Travel::Fired`, each axis's share in 127ths, as a `Fly`'s) and where its
+[landing gear](travel.md#landing-gear) is;
 and whether the session steers, or may, no other session of the actor steering, so a watching frontend
 shows the ship without flying it. A lost one is passed by the next. A `Fly` is an ordinary `Submit`, journaled, and runs at the first step after
 it arrives, never back-dated; the server waits on no pilot, and one gone silent loses the helm to

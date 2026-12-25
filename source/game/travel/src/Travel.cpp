@@ -25,6 +25,7 @@
 #include <jettison/math/Integer.h>
 #include <jettison/physics/Components.h>
 #include <jettison/physics/Flight.h>
+#include <jettison/physics/Parts.h>
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/sim/Order.h>
@@ -45,6 +46,7 @@
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/content/Content.h>
 #include <manifest/content/Definitions.h>
+#include <manifest/content/Gear.h>
 #include <manifest/content/PadPoles.h>
 #include <manifest/travel/Customs.h>
 #include <manifest/travel/Passengers.h>
@@ -2502,6 +2504,70 @@ void Expire(SimWorld &world)
 }
 
 
+// Gear, from the company at the ship's helm, checked before it writes.
+Result Geared(SimWorld &world, const Rules &rules, const Actor &actor, const Gear &gear)
+{
+	const entt::registry &registry = world.Registry();
+	const entt::entity ship = rules.identities.Find(Kind::Ship, gear.shipId);
+	if (ship == entt::null)
+		return Result::UnknownTarget;
+	if (!World::Owns(registry, rules.identities, actor.id, ship) ||
+	    !AtHelm(registry, ship, ControllerOf(registry.get<World::Ship>(ship).companyId)))
+		return Result::NotAuthorised;
+	if (!registry.all_of<Physics::Parts>(ship))
+		return Result::UnknownTarget;
+	if (const auto *pDocking = registry.try_get<Dock::Docking>(ship);
+	    pDocking && pDocking->stage == Dock::Stage::Docked)
+		return Result::NotAuthorised;
+	(void)Physics::VehicleParts::Drive(world, ship, Content::kGearPart, gear.out ? 1.0 : 0.0);
+	return Result::Succeeded;
+}
+
+
+// Where the docks have the ship's gear, or nothing for a ship whose pilot has it or that is there
+// already.
+std::optional<double> GearDue(
+    const entt::registry &registry, entt::entity ship, const Physics::Parts &parts)
+{
+	const auto *pDocking = registry.try_get<Dock::Docking>(ship);
+	const bool docked = pDocking && pDocking->stage == Dock::Stage::Docked;
+	if (registry.all_of<Sim::Helm>(ship) && !docked)
+		return std::nullopt;
+	const bool out = docked || (pDocking && (pDocking->stage == Dock::Stage::Descending ||
+	                                         pDocking->stage == Dock::Stage::Leaving));
+	const double target = out ? 1.0 : 0.0;
+	const Physics::Part *pGear = Physics::FindPart(parts, Content::kGearPart);
+	return pGear != nullptr && pGear->target != target ? std::optional{target} : std::nullopt;
+}
+
+
+void WorkGear(SimWorld &world)
+{
+	const entt::registry &registry = world.Registry();
+	for (const entt::entity ship : Sim::InEntityOrder<Physics::Parts>(registry))
+		if (const auto target = GearDue(registry, ship, registry.get<Physics::Parts>(ship)))
+			(void)Physics::VehicleParts::Drive(world, ship, Content::kGearPart, *target);
+}
+
+
+// This step while any gear is not where the docks have it, else none (Jettison::Sim::Quiet).
+std::uint64_t WorkGearNext(const SimWorld &world)
+{
+	const entt::registry &registry = world.Registry();
+	for (const auto [ship, parts] : registry.view<const Physics::Parts>().each())
+		if (GearDue(registry, ship, parts))
+			return world.Clock().Step();
+	return std::numeric_limits<std::uint64_t>::max();
+}
+
+
+// The docks' rule for a clamp (Jettison::Dock::Control): a ship stands on its gear.
+bool ClampsShip(const SimWorld &world, entt::entity ship)
+{
+	return GearOut(world.Registry(), ship);
+}
+
+
 // The first step a lease runs out in (Jettison::Sim::Quiet).
 std::uint64_t ExpireNext(const SimWorld &world)
 {
@@ -2612,6 +2678,9 @@ void RegisterTypes()
 		    .Field<&Fly::referenceVenueId>("referenceVenueId", Attribute::Saved);
 		RegisterType<Undock>("Manifest.Travel.Undock")
 		    .Field<&Undock::shipId>("shipId", Attribute::Saved);
+		RegisterType<Gear>("Manifest.Travel.Gear")
+		    .Field<&Gear::shipId>("shipId", Attribute::Saved)
+		    .Field<&Gear::out>("out", Attribute::Saved);
 		RegisterType<SetInsurance>("Manifest.Travel.SetInsurance")
 		    .Field<&SetInsurance::shipId>("shipId", Attribute::Saved)
 		    .Field<&SetInsurance::when>("when", Attribute::Saved);
@@ -3085,7 +3154,8 @@ void Fleet::Embody(
 	entt::registry &registry = world.Registry();
 	const std::string hull = Content::RegistryName(hullId);
 
-	// Content holds a scenario's starter hull to having a mass.
+	// Made to be parked, so with its gear out; the parts give its body the shape of that in its first
+	// step. Content holds a scenario's starter hull to having a mass.
 	const Content::ShipClassSpec *pSpec = Content::FindHull(m_content, hullId);
 	JETTISON_VERIFY(pSpec != nullptr && pSpec->mass);
 	registry.emplace<Sim::Transform>(ship, registry.get<Sim::Transform>(station));
@@ -3095,6 +3165,9 @@ void Fleet::Embody(
 	    Physics::BodyKind::Dynamic, Dock::Docks::VehicleShape(hull), static_cast<float>(*pSpec->mass)};
 	body.continuous = true;
 	registry.emplace<Physics::Body>(ship, body);
+	if (m_content.gear.contains(hull))
+		registry.emplace<Physics::Parts>(
+		    ship, Physics::Parts{hull, {{std::string{Content::kGearPart}, 1.0, 1.0}}});
 	registry.emplace<Physics::Velocity>(ship);
 	registry.emplace<Physics::Handling>(ship);
 	registry.emplace<Physics::FlightControls>(ship, Physics::FlightControls{{}, {}, true, station});
@@ -3114,6 +3187,20 @@ void Fleet::Park(
 }
 
 
+const Physics::Part *GearOf(const entt::registry &registry, entt::entity ship)
+{
+	const auto *pParts = registry.try_get<Physics::Parts>(ship);
+	return pParts != nullptr ? Physics::FindPart(*pParts, Content::kGearPart) : nullptr;
+}
+
+
+bool GearOut(const entt::registry &registry, entt::entity ship)
+{
+	const Physics::Part *pGear = GearOf(registry, ship);
+	return pGear == nullptr || Physics::StateOf(*pGear) == Physics::PartState::Out;
+}
+
+
 Fleet AttachSpace(SimWorld &world, const Content::ContentSet &content)
 {
 	if (!content.scenarios.contains(content.scenario))
@@ -3124,8 +3211,10 @@ Fleet AttachSpace(SimWorld &world, const Content::ContentSet &content)
 	world.RegisterComponent<Sim::ControlledBy>();
 	Ai::Helm::Attach(world);
 	Physics::PhysicsWorld &physics = Physics::PhysicsWorld::Attach(world, kPhysicsSettings);
+	Physics::VehicleParts &parts = Physics::VehicleParts::Attach(world, physics);
 	Ai::Steering::Attach(world, physics, Jettison::Spatial::FrameIndices::Attach(world));
 	Dock::Docks &docks = Dock::Docks::Attach(world, physics);
+	docks.SetControl({.admit = {}, .rank = {}, .clamp = &ClampsShip});
 	Space::LaneTravel &lanes = Space::LaneTravel::Attach(world, physics);
 	Space::CruiseTravel &cruises = Space::CruiseTravel::Attach(world, physics);
 
@@ -3146,6 +3235,11 @@ Fleet AttachSpace(SimWorld &world, const Content::ContentSet &content)
 		docks.DefineBerthClass(name, padClass);
 	for (const auto &[name, hull] : content.dockHulls)
 		docks.DefineVehicle(name, hull);
+	for (const auto &[name, gear] : content.gear)
+	{
+		physics.DefineShape(gear.shape, Content::HullWithoutGear(content.dockHulls.at(name), gear));
+		parts.Define(name, gear);
+	}
 	for (const auto &[name, layout] : content.layouts)
 		docks.DefineLayout(name, Content::WithPoles(layout, content.padClasses));
 	Space::StarSystems systems;
@@ -3204,6 +3298,10 @@ Fleet &Register(
 	    std::string{kUndock}, kHelmVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Undock &undock)
 	    { return Undocked(target, *rules, actor, undock); });
+	requests.Register<Gear>(
+	    std::string{kGear}, kHelmVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const Gear &gear)
+	    { return Geared(target, *rules, actor, gear); });
 	requests.Register<SetInsurance>(
 	    std::string{kSetInsurance}, kInsuranceVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetInsurance &set)
@@ -3240,7 +3338,8 @@ Fleet &Register(
 	    {.admit = [rules](const SimWorld &target, const Dock::RequestBerth &request)
 	     { return Admit(target, *rules, request); },
 	     .rank = [](const SimWorld &target, entt::entity platform, entt::entity ship)
-	     { return Rank(target, platform, ship); }});
+	     { return Rank(target, platform, ship); },
+	     .clamp = &ClampsShip});
 	using Jettison::Ecs::Access;
 	world.RegisterSystem(
 	    {.name = std::string{kSystem},
@@ -3271,6 +3370,15 @@ Fleet &Register(
 	     .after = {std::string{kHelmSystem}},
 	     .run = [rules, &world](entt::registry &, double) { RescueAll(world, *rules); }},
 	    {.next = [rules](const SimWorld &target) { return RescueNext(target, *rules); }});
+
+	world.RegisterSystem(
+	    {.name = std::string{kGearSystem},
+	     .phase = Jettison::Ecs::TickPhase::Simulation,
+	     .access = Access::Of<Dock::Docking, Sim::Helm>().Writing<Physics::Parts>(),
+	     .after = {std::string{kHelmSystem}, std::string{kRescueSystem}},
+	     .run = [&world](entt::registry &, double) { WorkGear(world); },
+	     .before = {std::string{kPassengerSystem}}},
+	    {.next = [](const SimWorld &target) { return WorkGearNext(target); }});
 
 	RegisterPassengers(world, requests, identities, rules->fleet);
 

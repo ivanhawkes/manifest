@@ -1,7 +1,6 @@
 #include "CabinLamps.h"
 
-#include <optional>
-#include <string>
+#include <string_view>
 #include <utility>
 
 #include <glm/geometric.hpp>
@@ -11,7 +10,6 @@
 #include <jettison/scene/CameraRigs.h>
 #include <jettison/scene/Components.h>
 
-#include "CabinButtons.h"
 #include "SceneParts.h"
 
 namespace Manifest::Client
@@ -19,13 +17,6 @@ namespace Manifest::Client
 namespace
 {
 namespace Scene = Jettison::Scene;
-
-constexpr std::string_view kOnClip = "on";
-constexpr std::string_view kOffClip = "off";
-constexpr std::string_view kRockerNode = "rocker";
-
-// Past either clip's end, where the rocker is at rest and nothing is heard.
-constexpr float kThrownSeconds = 1.0f;
 
 constexpr std::string_view kFittingMaterial = "materials/ships/ship-cabin-light.material.yaml";
 
@@ -46,14 +37,6 @@ constexpr double kScreenLevel = 0.25;
 // is fixed to.
 constexpr float kInnerCone = 1.0f;
 constexpr float kOuterCone = 1.5f;
-
-// The lens of the switch: lit with the lamps, and enough to be found by with them off or pointed at.
-constexpr float kLensOn = 0.5f;
-constexpr float kLensOff = 0.12f;
-constexpr float kLensPointed = 0.4f;
-
-// Half of what the pointer has to meet to be on the switch, in metres.
-constexpr glm::dvec3 kReach{0.025, 0.035, 0.02};
 
 glm::dquat TurnOf(const CabinLamp &lamp)
 {
@@ -107,12 +90,6 @@ std::vector<entt::entity> MakeLights(
 	}
 	return lights;
 }
-
-
-bool OnItsWay(const Scene::ClipPlayerComponent &rocker)
-{
-	return rocker.playing && rocker.problem.empty() && rocker.time < kContactSeconds;
-}
 } // namespace
 
 
@@ -137,18 +114,9 @@ CabinLamps::Made CabinLamps::Make(
 	made.parts.insert(made.parts.end(), screens.begin(), screens.end());
 	made.parts.insert(made.parts.end(), m_lights.begin(), m_lights.end());
 
-	m_socket = made.parts.emplace_back(MakeNode(
-	    scene, proxy, look.lampSwitch.at * length, Scene::LookRotation(look.lampSwitch.facing)));
-	Scene::MeshComponent mesh;
-	mesh.model = kSwitchModel;
-	m_rocker = MakePart(scene, m_socket, glm::dvec3{0.0}, glm::vec3{1.0f}, std::move(mesh));
-	Scene::ClipPlayerComponent player;
-	player.file = kSwitchClips;
-	player.clip = kOnClip;
-	player.nodes.push_back({std::string{kRockerNode}, m_rocker});
-	player.time = kThrownSeconds;
-	scene.emplace<Scene::ClipPlayerComponent>(m_rocker, std::move(player));
-	made.rocker = m_rocker;
+	const CabinThrow::Made thrown = m_switch.Make(scene, proxy, look.lampSwitch, length, kLampSwitch);
+	made.parts.push_back(thrown.socket);
+	made.rocker = thrown.thrown;
 	return made;
 }
 
@@ -161,36 +129,27 @@ void CabinLamps::Forget()
 
 void CabinLamps::Throw(entt::registry &scene, bool on)
 {
-	if (!scene.valid(m_rocker))
-		return;
-	auto &rocker = scene.get<Scene::ClipPlayerComponent>(m_rocker);
-	rocker.clip = on ? kOnClip : kOffClip;
-	rocker.time = 0.0f;
+	if (m_switch.In(scene))
+		m_switch.Throw(scene, on);
 }
 
 
 void CabinLamps::Light(entt::registry &scene, bool on, bool pointed) const
 {
-	if (!scene.valid(m_rocker))
+	if (!m_switch.In(scene))
 		return;
-	auto &rocker = scene.get<Scene::ClipPlayerComponent>(m_rocker);
-	if (const std::string_view clip = on ? kOnClip : kOffClip; rocker.clip != clip)
-	{
-		rocker.clip = clip;
-		rocker.time = kThrownSeconds;
-	}
-	const bool lit = on != OnItsWay(rocker);
+	m_switch.Set(scene, on);
+	const bool lit = on != m_switch.OnItsWay(scene);
 	for (const entt::entity light : m_lights)
 		scene.get<Scene::LightComponent>(light).active = lit;
 	for (const Fitting &fitting : m_fittings)
 		scene.get<Scene::MeshComponent>(fitting.entity).emissiveScale.a = lit ? fitting.glow : 0.0f;
-	scene.get<Scene::MeshComponent>(m_rocker).emissiveScale =
-	    glm::vec4{glm::vec3{1.0f}, (lit ? kLensOn : kLensOff) + (pointed ? kLensPointed : 0.0f)};
+	m_switch.Light(scene, lit, pointed);
 }
 
 
 bool CabinLamps::Under(const entt::registry &scene, const Jettison::Math::DRay &ray) const
 {
-	return Meets(scene, m_socket, ray, kReach).has_value();
+	return m_switch.Under(scene, ray);
 }
 } // namespace Manifest::Client

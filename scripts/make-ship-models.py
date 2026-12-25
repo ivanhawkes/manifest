@@ -9,7 +9,8 @@
 # Blender's axes: the nose along +Y, starboard +X, up +Z, which the exporter makes glTF's -Z, +X and +Y. Wear is in the
 # vertex colours, which multiply the library material's base colour. The same script makes the same files.
 #
-# cabin-button and cabin-switch are no ships: the button and the lamps' switch that the game puts where a look file has them.
+# cabin-button, cabin-switch and cabin-lever are no ships: the button, the lamps' switch and the landing gear's lever that
+# the game puts where a look file has them.
 import math
 import os
 import random
@@ -24,6 +25,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 ART = os.path.join(ROOT, 'art', 'source')
 HULLS = os.path.join(ROOT, 'data', 'docks', 'hulls')
 LOOKS = os.path.join(ROOT, 'mods', 'manifest', 'looks')
+GEAR = os.path.join(ROOT, 'data', 'docks', 'gear')
+FPS = 24
+GEAR_LAG = 0.2  # the share of the gear's clip by which its last legs start after its first
 BOX_TOLERANCE = 1e-4  # metres between a model and its hull's box
 
 # name: what it is, base colour (linear), metallic, roughness, opacity, emitted colour and its intensity in the HDR
@@ -92,6 +96,13 @@ GLASS_TINT = (0.97, 0.98, 0.985)
 SWITCH_ROCKER = (0.028, 0.050, 0.018)
 SWITCH_LENS = (0.016, 0.005, 0.002)
 SWITCH_BEZEL = (0.048, 0.074, 0.020)
+
+# The lever of a ship's landing gear, from its pivot out: its shaft's length and radius, the wheel at its end, by its
+# radius and width, the lens in the wheel's hub, and the bezel about it.
+LEVER_SHAFT = (0.062, 0.0045)
+LEVER_WHEEL = (0.016, 0.014)
+LEVER_LENS = (0.012, 0.012, 0.003)
+LEVER_BEZEL = (0.034, 0.090, 0.014)
 
 # How brightly a lamp's fitting glows, in the HDR target's linear units, and a strip that only marks an edge.
 LAMP_GLOW = 1.2
@@ -478,14 +489,15 @@ def make_material(mat):
 	return m
 
 
-def write_model(name):
-	# All the scene's objects, as the model of the name.
+def write_model(name, clips=False):
+	# All the scene's objects, as the model of the name, with the actions as its clips if it has any.
 	folder = os.path.join(ART, 'models', 'ships', name)
 	os.makedirs(folder, exist_ok=True)
 	bpy.ops.export_scene.gltf(
 	    filepath=os.path.join(folder, name + '.gltf'), export_format='GLTF_SEPARATE',
 	    export_yup=True, export_apply=True, export_cameras=False, export_lights=False,
-	    export_animations=False, export_texcoords=True, export_image_format='NONE',
+	    export_animations=clips, export_animation_mode='ACTIONS', export_optimize_animation_size=True,
+	    export_texcoords=True, export_image_format='NONE',
 	    export_vertex_color='ACTIVE', export_all_vertex_colors=False)
 
 
@@ -501,22 +513,37 @@ class Ship:
 		self.lamps = []
 		self.glows = []
 		self.switch = None
+		self.lever = None
+		self.legs = []
+		self.gear_seconds = 0
 		for mat in (*materials, *(m for m in MATERIALS if m.startswith('ship-screen'))):
 			make_material(mat)
 
 	def part(self):
 		return Part(self.materials)
 
-	def add(self, part, mirror=False):
+	def add(self, part, mirror=False, to=None):
+		to = to or self.bm
 		mesh = bpy.data.meshes.new('part')
 		part.bm.to_mesh(mesh)
-		self.bm.from_mesh(mesh)
+		to.from_mesh(mesh)
 		if mirror:
 			mesh.transform(Matrix.Diagonal((-1, 1, 1, 1)))
 			mesh.flip_normals()
-			self.bm.from_mesh(mesh)
+			to.from_mesh(mesh)
 		bpy.data.meshes.remove(mesh)
 		part.bm.free()
+
+	def leg(self, name, pad, strut, top, travel, feet, mirror=False):
+		# Landing gear: a pad that is drawn up by travel, and a strut from top, within the belly, that shortens with it, so
+		# that it goes no further into the hull. feet are the soles, each (x, y, z, width, length).
+		bms = []
+		for part in (pad, strut):
+			bms.append(bmesh.new())
+			self.add(part, mirror, bms[-1])
+		feet = [(side * x, y, z, w, l) for x, y, z, w, l in feet for side in ((1, -1) if mirror else (1,))]
+		self.legs.append({'name': 'landing-gear-' + name, 'pad': bms[0], 'strut': bms[1], 'top': top, 'travel': travel,
+		                  'feet': feet})
 
 	def screen(self, place, corners):
 		# A display's face, its corners from the picture's top left clockwise as it is looked at. It is a mesh of its own
@@ -541,6 +568,12 @@ class Ship:
 		depth = SWITCH_BEZEL[2]
 		part.box((x, y, depth / 4), SWITCH_BEZEL, STEEL, 0.42, 0.005, face)
 		self.switch = (face @ Vector((x, y, depth * 0.75)), face.to_3x3() @ Vector((0, 0, 1)))
+
+	def gear_lever(self, part, face, x, y):
+		# The landing gear's lever on a face as the switch is: its bezel here, its lever the game's.
+		depth = LEVER_BEZEL[2]
+		part.box((x, y, depth / 4), LEVER_BEZEL, STEEL, 0.42, 0.004, face)
+		self.lever = (face @ Vector((x, y, depth * 0.75)), face.to_3x3() @ Vector((0, 0, 1)))
 
 	def port(self, kind, at, direction, radius, mirror):
 		for side in (1, -1) if mirror else (1,):
@@ -639,12 +672,83 @@ class Ship:
 				colours.data[loop].color = (*(min(1.0, max(0.0, c)) for c in colour), 1.0)
 		mesh.color_attributes.active_color = colours
 
+	def to_object(self, name, bm):
+		mesh = bpy.data.meshes.new(name)
+		bm.to_mesh(mesh)
+		bm.free()
+		for mat in self.materials:
+			mesh.materials.append(bpy.data.materials[mat])
+		self.wear(mesh)
+		for layer in ('tint', 'edge'):
+			mesh.attributes.remove(mesh.attributes[layer])
+		mesh.shade_smooth()
+		mesh.set_sharp_from_angle(angle=SMOOTH_ANGLE)
+		obj = bpy.data.objects.new(name, mesh)
+		bpy.context.scene.collection.objects.link(obj)
+		obj.modifiers.new('normals', 'WEIGHTED_NORMAL').keep_sharp = True
+		return obj
+
+	def rig_gear(self):
+		# The legs, on a bone for each pad and each strut, out as they rest, and the clip that puts them out.
+		armature = bpy.data.armatures.new('landing-gear')
+		rig = bpy.data.objects.new('landing-gear', armature)
+		bpy.context.scene.collection.objects.link(rig)
+		bpy.context.view_layer.objects.active = rig
+		bpy.ops.object.mode_set(mode='EDIT')
+		for leg in self.legs:
+			for name in (leg['name'], leg['name'] + '-strut'):
+				# Its own Y is the ship's up, and its head what the strut shortens towards.
+				bone = armature.edit_bones.new(name)
+				bone.head, bone.tail = (0, 0, leg['top']), (0, 0, leg['top'] + 1)
+		bpy.ops.object.mode_set(mode='OBJECT')
+		for leg in self.legs:
+			for name, bm in ((leg['name'], leg['pad']), (leg['name'] + '-strut', leg['strut'])):
+				obj = self.to_object(name + '-mesh', bm)
+				obj.parent, obj.parent_type, obj.parent_bone = rig, 'BONE', name
+				bpy.context.view_layer.update()
+				obj.matrix_world = Matrix.Identity(4)
+		rig.animation_data_create()
+		rig.animation_data.action = bpy.data.actions.new('gear')
+		frames = round(self.gear_seconds * FPS)
+		for frame in range(frames + 1):
+			for k, leg in enumerate(self.legs):
+				late = GEAR_LAG * k / max(1, len(self.legs) - 1)
+				t = min(1.0, max(0.0, (frame / frames - late) / (1 - GEAR_LAG)))
+				up = leg['travel'] * (1 - t * t * (3 - 2 * t))
+				length = leg['top'] - min(foot[2] for foot in leg['feet'])
+				pad, strut = rig.pose.bones[leg['name']], rig.pose.bones[leg['name'] + '-strut']
+				pad.location.y = up
+				pad.keyframe_insert('location', frame=frame)
+				strut.scale.y = (length - up) / length
+				strut.keyframe_insert('scale', frame=frame)
+		scene = bpy.context.scene
+		scene.render.fps, scene.frame_start, scene.frame_end = FPS, 0, frames
+		# Out, as the model is with no clip played.
+		scene.frame_set(frames)
+
+	def write_gear(self, belly):
+		# The gear as the world has it (Jettison's Physics.PartsDefinition): a foot's box is from its sole up to the
+		# lowest of the ship with its gear up, where the box of the hull without its legs ends (Travel::AttachSpace).
+		os.makedirs(GEAR, exist_ok=True)
+		with open(os.path.join(GEAR, self.hull + '.yaml'), 'w') as f:
+			f.write("# Written by scripts/make-ship-models.py with the ship's model: its landing gear, which takes its clip's length,\n"
+			        '# and its feet, up to the belly it lies on with the gear up.\n'
+			        f'version: 1\nshape: {self.hull}-belly\nparts:\n  - name: gear\n    seconds: {self.gear_seconds:g}\n    shapes:\n')
+			for x, y, z, w, l in (foot for leg in self.legs for foot in leg['feet']):
+				f.write(f'      - {{offset: [{x:g}, {(z + belly) / 2:.4f}, {-y:g}], '
+				        f'halfExtents: [{w / 2:g}, {(belly - z) / 2:.4f}, {l / 2:g}]}}\n')
+
 	def export(self):
-		bmesh.ops.triangulate(self.bm, faces=self.bm.faces, quad_method='SHORT_EDGE')
-		bmesh.ops.dissolve_degenerate(self.bm, dist=1e-5, edges=self.bm.edges)
-		bmesh.ops.triangulate(self.bm, faces=self.bm.faces)
+		pieces = [self.bm] + [leg[piece] for leg in self.legs for piece in ('pad', 'strut')]
+		for bm in pieces:
+			bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='SHORT_EDGE')
+			bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
+			bmesh.ops.triangulate(bm, faces=bm.faces)
+		if self.legs:
+			self.write_gear(min([v.co.z for v in self.bm.verts]
+			                    + [v.co.z + leg['travel'] for leg in self.legs for v in leg['pad'].verts]))
 		for axis, side in enumerate(self.size):
-			at = [v.co[axis] for v in self.bm.verts]
+			at = [v.co[axis] for bm in pieces for v in bm.verts]
 			if abs(min(at) + side / 2) > BOX_TOLERANCE or abs(max(at) - side / 2) > BOX_TOLERANCE:
 				raise ValueError(f'{self.name} runs from {min(at)} to {max(at)} on axis {axis}; its hull is {side}')
 		for other in list(bpy.data.objects):
@@ -654,23 +758,13 @@ class Ship:
 		for name, is_glass in ((self.name, False), (self.name + '-glass', True)):
 			bm = self.bm.copy()
 			bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.material_index == glass) != is_glass], context='FACES')
-			mesh = bpy.data.meshes.new(name)
-			bm.to_mesh(mesh)
-			bm.free()
-			for mat in self.materials:
-				mesh.materials.append(bpy.data.materials[mat])
-			self.wear(mesh)
-			for layer in ('tint', 'edge'):
-				mesh.attributes.remove(mesh.attributes[layer])
-			mesh.shade_smooth()
-			mesh.set_sharp_from_angle(angle=SMOOTH_ANGLE)
-			obj = bpy.data.objects.new(name, mesh)
-			bpy.context.scene.collection.objects.link(obj)
-			obj.modifiers.new('normals', 'WEIGHTED_NORMAL').keep_sharp = True
+			self.to_object(name, bm)
+		if self.legs:
+			self.rig_gear()
 		for mesh in self.screens.values():
 			bpy.context.scene.collection.objects.link(bpy.data.objects.new(mesh.name, mesh))
 		self.bm.free()
-		write_model(self.name)
+		write_model(self.name, clips=bool(self.legs))
 
 		# Blender's axes to the engine's, in metres or in shares of the ship's length.
 		def engine(v, scale=1.0):
@@ -697,6 +791,9 @@ class Ship:
 					        f"reach: {p['reach'] * share:.5f}}}\n")
 			at, facing = self.switch
 			f.write(f'lampSwitch: {{at: {engine(at, share)}, facing: {engine(facing)}}}\n')
+			if self.lever:
+				at, facing = self.lever
+				f.write(f'gearLever: {{at: {engine(at, share)}, facing: {engine(facing)}}}\n')
 			f.write('ports:\n')
 			for p in self.ports:
 				f.write(f"  - {{at: {engine(p['at'], share)}, exhaust: {engine(p['direction'])}, "
@@ -847,15 +944,17 @@ def airlock(part, at, out, height=2.2):
 	part.box((0, height * 0.22, height * 0.06), (w * 0.4, w * 0.4, height * 0.07), LIT, 1.0, height * 0.01, m)
 
 
-def foot(part, at, top, pad, r):
-	# A landing leg: a piston to a pad whose sole is at the given place.
+def foot(ship, name, at, top, belly, pad, r):
+	# A landing leg either side: a piston to a pad whose sole is at the given place, drawn up to the belly over it.
 	x, y, z = at
-	part.box((x, y, z + pad * 0.07), (pad, pad, pad * 0.14), STEEL, 0.6, pad * 0.03)
+	part, sole = ship.part(), ship.part()
+	sole.box((x, y, z + pad * 0.07), (pad, pad, pad * 0.14), STEEL, 0.6, pad * 0.03)
 	part.cylinder((x, y, z + pad * 0.1), (x, y, top), r * 0.7, STEEL, 12, 0.95)
 	part.cylinder((x, y, lerp(z, top, 0.45)), (x, y, top + r * 0.3), r, PALE, 12, 0.7, r * 0.1)
-	part.torus(r * 0.85, r * 0.22, Matrix.Translation((x, y, z + pad * 0.16)), STEEL, 12, 4, 0.5)
+	sole.torus(r * 0.85, r * 0.22, Matrix.Translation((x, y, z + pad * 0.16)), STEEL, 12, 4, 0.5)
 	for s in (-1, 1):
 		part.cylinder((x, y + s * pad * 0.9, top), (x, y + s * r * 0.8, lerp(z, top, 0.4)), r * 0.3, STEEL, 6, 0.7)
+	ship.leg(name, sole, part, top, belly - (z + pad * 0.16 + r * 0.22), [(x, y, z, pad, pad)], mirror=True)
 
 
 def dish(part, at, direction, r):
@@ -880,7 +979,7 @@ def jet_block(ship, part, centre, size, radius, ways):
 		ship.jet(part, Vector(centre) + d * reach, way, radius, segments=12)
 
 
-def wheelhouse(ship, part, plan, sill, head, rake, glazed, post, pane=1.5, roof=0.5, seat=None):
+def wheelhouse(ship, part, plan, sill, head, rake, glazed, post, pane=1.5, roof=0.5, seat=None, gear=False):
 	# A bridge: plan is its walls' feet clockwise from above, a wall of glass where glazed says so, leaning by
 	# rake in to its middle, under lamps in its deckhead. The one the ship is flown from has the pilot's eye at the
 	# seat, starboard and ahead, before consoles, the first of them, ahead, with the lamps' switch.
@@ -944,6 +1043,8 @@ def wheelhouse(ship, part, plan, sill, head, rake, glazed, post, pane=1.5, roof=
 		ship.lamp(edge + (out + Vector((0, 0, 1))) * height * 0.35, (0, 0, -1), (b - a) * 0.6, 0, 0, height * 0.9, always=True)
 		if k == 0:
 			ship.lamp_switch(part, aim(edge + Vector((seat[0] - edge.x - 0.3, 0, 0)), up), 0, 0)
+			if gear:
+				ship.gear_lever(part, aim(edge + Vector((seat[0] - edge.x + 0.3, 0, 0)), up), 0, 0)
 
 
 def tank(part, p, q, r, mat, tint, segments=24, straps=0):
@@ -1245,21 +1346,27 @@ def make_starter():
 		for dy in (-0.2, 0.2):
 			part.torus(0.113, 0.01, aim((1.59, y + dy, -0.08), (0, 1, 0)), STEEL, 12, 4, 0.6)
 
-	# Skids.
-	part.bar((cx, 1.15, -0.875), (cx, -2.95, -0.875), 0.17, 0.05, STEEL, tint=0.62, bevel=0.012)
-	part.bar((cx, 1.14, -0.872), (cx, 1.42, -0.76), 0.16, 0.04, STEEL, tint=0.62)
-	part.bar((cx, -2.94, -0.872), (cx, -3.14, -0.80), 0.16, 0.04, STEEL, tint=0.62)
-	for y in (0.8, -0.9, -2.6):
-		part.cylinder((cx, y, -0.58), (cx, y, -0.86), 0.045, STEEL, 10, 0.9)
-		part.cylinder((cx, y, -0.56), (cx, y, -0.73), 0.065, PALE, 10, 0.7, 0.01)
-		part.cylinder((cx, y - 0.24, -0.6), (cx, y - 0.03, -0.84), 0.02, STEEL, 8, 0.7)
 	ship.add(part, mirror=True)
-	part = ship.part()
-	part.box((0, 3.45, -0.875), (0.42, 0.5, 0.05), STEEL, 0.62, 0.015)
-	part.cylinder((0, 3.45, -0.6), (0, 3.45, -0.86), 0.05, STEEL, 14, 0.9)
-	part.cylinder((0, 3.45, -0.58), (0, 3.45, -0.74), 0.075, PALE, 14, 0.7, 0.01)
+
+	# The landing gear: a skid under each nacelle and a pad under the cab, whose floor its strut stays below.
+	skid, strut = ship.part(), ship.part()
+	skid.bar((cx, 1.15, -0.875), (cx, -2.95, -0.875), 0.17, 0.05, STEEL, tint=0.62, bevel=0.012)
+	skid.bar((cx, 1.14, -0.872), (cx, 1.42, -0.76), 0.16, 0.04, STEEL, tint=0.62)
+	skid.bar((cx, -2.94, -0.872), (cx, -3.14, -0.80), 0.16, 0.04, STEEL, tint=0.62)
+	for y in (0.8, -0.9, -2.6):
+		strut.cylinder((cx, y, -0.58), (cx, y, -0.86), 0.045, STEEL, 10, 0.9)
+		strut.cylinder((cx, y, -0.56), (cx, y, -0.73), 0.065, PALE, 10, 0.7, 0.01)
+		strut.cylinder((cx, y - 0.24, -0.6), (cx, y - 0.03, -0.84), 0.02, STEEL, 8, 0.7)
+	ship.leg('skids', skid, strut, -0.56, 0.215, [(cx, -0.9, -0.9, 0.17, 4.1)], mirror=True)
+	pad, strut = ship.part(), ship.part()
+	pad.box((0, 3.45, -0.875), (0.42, 0.5, 0.05), STEEL, 0.62, 0.015)
+	strut.cylinder((0, 3.45, -0.6), (0, 3.45, -0.86), 0.05, STEEL, 14, 0.9)
+	strut.cylinder((0, 3.45, -0.58), (0, 3.45, -0.74), 0.075, PALE, 14, 0.7, 0.01)
 	for s in (-1, 1):
-		part.cylinder((s * 0.16, 3.2, -0.62), (s * 0.04, 3.42, -0.84), 0.02, STEEL, 8, 0.7)
+		strut.cylinder((s * 0.16, 3.2, -0.62), (s * 0.04, 3.42, -0.84), 0.02, STEEL, 8, 0.7)
+	ship.leg('nose', pad, strut, -0.58, 0.19, [(0, 3.45, -0.9, 0.42, 0.5)])
+	ship.gear_seconds = 2.5
+	part = ship.part()
 	# Under the hold: a hatch, two vents and the conduits between them.
 	part.box((0, -1.2, -0.685), (1.1, 1.3, 0.04), PALE, 0.62, 0.014)
 	for s in (-1, 1):
@@ -1360,6 +1467,8 @@ def make_starter():
 		                    for sx, sy in ((-1, 1), (1, 1), (1, -1), (-1, -1))])
 	# The switch is in the gap between the left and the centre screens.
 	ship.lamp_switch(part, face, -SIDE_X / 2, 0)
+	# The landing gear's lever is in the other gap.
+	ship.gear_lever(part, face, SIDE_X / 2, 0)
 	# Its lamps: one each side of the pilot's head under the canopy's bar, for the dash and the consoles, short of the pad
 	# under the ship; and dim strips under the brow, along the dash's foot and up the windscreen's posts. All are on the
 	# side the eye is, so that none is mirrored in the glass ahead or in the screens.
@@ -1443,7 +1552,7 @@ def make_trader():
 	part = ship.part()
 	# The bridge, over the head, its glass raked all round the front.
 	wheelhouse(ship, part, [(-2.2, 22.6), (2.2, 22.6), (3.9, 20.6), (3.9, 17.4), (-3.9, 17.4), (-3.9, 20.6)], 4.1, 5.45, 0.12,
-	           [True, True, True, False, True, True], 0.14, 1.45, 0.45, TRADER_EYE)
+	           [True, True, True, False, True, True], 0.14, 1.45, 0.45, TRADER_EYE, gear=True)
 	plinth = [(15.3, 4.5, 3.8), (20.8, 4.5, 3.8), (22.6, 3.3, 3.8), (23.5, 2.8, 2.2)]
 
 	def plinth_corners(y):
@@ -1481,7 +1590,7 @@ def make_trader():
 	airlock(part, (6.24, 15.75, -0.55), (1, 0, 0))
 	rungs(part, (6.2, 15.75, -3.2), (6.2, 15.75, -1.95), (0, 1, 0), 0.5, 5, 0.025, (0.16, 0, 0))
 	jet_block(ship, part, (6.5, 23.0, -0.9), (1.5, 2.1, 1.5), 0.30, ((1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0)))
-	foot(part, (3.4, 20.0, -7.0), -3.9, 1.5, 0.32)
+	foot(ship, 'front', (3.4, 20.0, -7.0), -3.9, -4.04, 1.5, 0.32)
 	part.box((0, 0, 0.06), (1.0, 1.1, 0.2), PALE, 0.74, 0.03,
 	         Matrix.Translation((1.6, 24.2, 1.87)) @ Matrix.Rotation(math.atan2(-1.3, 3.1), 4, 'X'))
 	for k in range(3):
@@ -1563,7 +1672,7 @@ def make_trader():
 			part.box((2.95, y, 0.0), (1.7, 1.0, 1.9), STEEL, 0.55, 0.12)
 			part.cylinder((2.2, y, -1.5), (3.8, y, -2.7), 0.16, STEEL, 8, 0.7)
 			part.cylinder((2.2, y, 1.5), (3.8, y, 2.7), 0.16, STEEL, 8, 0.7)
-		foot(part, (9.2, mid, -7.0), -5.7, 1.7, 0.4)
+		foot(ship, f'hold-{k + 1}', (9.2, mid, -7.0), -5.7, -5.94, 1.7, 0.4)
 		ship.add(part, mirror=True)
 
 	# The engines: a block with a tank's domes in its face, radiators outboard and two bells.
@@ -1601,8 +1710,9 @@ def make_trader():
 	for s in (-1, 1):
 		radiator(part, (8.0, -18.6 + s * 0.04, s * 0.35), 4.2, 7.0, s * 0.50, 0.59, 0.12)
 	jet_block(ship, part, (12.71, -18.6, 0), (1.5, 2.0, 1.5), 0.30, ((1, 0, 0), (0, 0, 1), (0, 0, -1)))
-	foot(part, (5.2, -18.6, -7.0), -4.4, 1.7, 0.38)
+	foot(ship, 'rear', (5.2, -18.6, -7.0), -4.4, -4.54, 1.7, 0.38)
 	ship.add(part, mirror=True)
+	ship.gear_seconds = 4
 	return ship
 
 
@@ -1640,7 +1750,7 @@ def make_freighter():
 	railing(part, [(7.45, 44.0, 6.95), (7.45, 51.4, 6.95), (5.0, 54.0, 6.95), (-5.0, 54.0, 6.95), (-7.45, 51.4, 6.95),
 	               (-7.45, 44.0, 6.95)], r=0.04)
 	wheelhouse(ship, part, [(-3.0, 51.6), (3.0, 51.6), (5.2, 49.6), (5.2, 46.2), (-5.2, 46.2), (-5.2, 49.6)], 9.7, 11.1, 0.07,
-	           [True, True, True, False, True, True], 0.16, 1.5, 0.45, FREIGHTER_EYE)
+	           [True, True, True, False, True, True], 0.16, 1.5, 0.45, FREIGHTER_EYE, gear=True)
 	# The bridge's wings, out over the load's edge, to see astern by.
 	part.box((0, 47.6, 9.45), (25.0, 2.6, 0.35), PALE, 0.8, 0.06)
 	for s in (-1, 1):
@@ -1663,7 +1773,7 @@ def make_freighter():
 	ship.add(part)
 	part = ship.part()
 	jet_block(ship, part, (9.7, 55.2, -2.6), (2.2, 3.2, 2.2), 0.46, ((1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0)))
-	foot(part, (5.4, 49.5, -12.5), -8.7, 2.6, 0.55)
+	foot(ship, 'front', (5.4, 49.5, -12.5), -8.7, -8.86, 2.6, 0.55)
 	for k in range(3):
 		lamp = aim((4.3 + 0.62 * k, 59.35 - 0.62 * k, -3.0), (0.2 * k, 1, 0))
 		part.lathe([(-0.6, 0.26), (0.12, 0.26), (0.12, 0.21), (-0.05, 0.1), (-0.05, 0)], 14, lamp, STEEL, 0.95)
@@ -1714,7 +1824,7 @@ def make_freighter():
 	part.box((19.45, (fore + aft) / 2, -9.70), (0.95, fore - aft, 0.12), STEEL, 0.6, 0)
 	railing(part, [(19.85, fore, -9.6), (19.85, aft + 0.6, -9.6)], step=2.2, r=0.045)
 	for k in (1, 3, 5):
-		foot(part, (11.9, fore + 0.58 - pitch * k, -12.5), -10.2, 2.6, 0.6)
+		foot(ship, f'rack-{k // 2 + 1}', (11.9, fore + 0.58 - pitch * k, -12.5), -10.2, -10.35, 2.6, 0.6)
 	ship.add(part, mirror=True)
 
 	# The load. Some slots are empty, more of them towards the top, as a working ship's are.
@@ -1794,7 +1904,8 @@ def make_freighter():
 	for s in (-1, 1):
 		radiator(part, (15.2, mid + s * 0.05, -0.3 + s * 1.2), 3.2, 6.4, s * 0.95, 0.62, 0.14)
 	jet_block(ship, part, (18.072, mid, -0.3), (2.2, 2.8, 2.2), 0.46, ((1, 0, 0), (0, 0, 1), (0, 0, -1)))
-	foot(part, (8.0, mid, -12.5), -8.0, 2.8, 0.6)
+	foot(ship, 'rear', (8.0, mid, -12.5), -8.0, -8.26, 2.8, 0.6)
+	ship.gear_seconds = 6
 	rungs(part, (15.4, mid - 1.9, -5.2), (15.4, mid - 1.9, 4.8), (0, 1, 0), 0.5, 24, 0.03, (0.2, 0, 0))
 	ship.add(part, mirror=True)
 	return ship
@@ -2079,6 +2190,21 @@ def make_switch():
 	write_control('cabin-switch', part, materials)
 
 
+def make_lever():
+	# The lever of the landing gear, its pivot at its origin, out from its face as the switch is: a shaft to a wheel, the
+	# old sign for it, with its lens in the hub towards the pilot.
+	materials = [DARK, LENS]
+	part = Part(materials)
+	face = aim((0, 0, 0), (0, 1, 0))
+	(length, r), (wheel, width) = LEVER_SHAFT, LEVER_WHEEL
+	def at(*p):
+		return face @ Vector(p)
+	part.cylinder(at(0, 0, 0), at(0, 0, length), r, DARK, 10, 1.4)
+	part.cylinder(at(-width / 2, 0, length), at(width / 2, 0, length), wheel, DARK, 20, 1.0, 0.003)
+	part.box((0, 0, length + wheel), LEVER_LENS, LENS, 1.0, 0.0006, face)
+	write_control('cabin-lever', part, materials)
+
+
 def write_control(name, part, materials):
 	# A model of a cabin's control, one part, moved and lit by the game.
 	bmesh.ops.triangulate(part.bm, faces=part.bm.faces)
@@ -2099,7 +2225,7 @@ SHIPS = {
     'freighter-medium-a': make_freighter,
     'pulse-carrier-a': make_carrier,
 }
-CONTROLS = {'cabin-button': make_button, 'cabin-switch': make_switch}
+CONTROLS = {'cabin-button': make_button, 'cabin-switch': make_switch, 'cabin-lever': make_lever}
 
 def write_library():
 	# The library's files for the materials, as the game reads them.

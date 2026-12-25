@@ -1,0 +1,18 @@
+# Written by scripts/make-ship-models.py with the ship's model: its landing gear, which takes its clip's length,
+# and its feet, up to the belly it lies on with the gear up.
+version: 1
+shape: hull-freighter-medium-belly
+parts:
+  - name: gear
+    seconds: 6
+    shapes:
+      - {offset: [5.4, -11.6990, -49.5], halfExtents: [1.3, 0.8010, 1.3]}
+      - {offset: [-5.4, -11.6990, -49.5], halfExtents: [1.3, 0.8010, 1.3]}
+      - {offset: [11.9, -11.6990, -29.43], halfExtents: [1.3, 0.8010, 1.3]}
+      - {offset: [-11.9, -11.6990, -29.43], halfExtents: [1.3, 0.8010, 1.3]}
+      - {offset: [11.9, -11.6990, -2.73], halfExtents: [1.3, 0.8010, 1.3]}
+      - {offset: [-11.9, -11.6990, -2.73], halfExtents: [1.3, 0.8010, 1.3]}
+      - {offset: [11.9, -11.6990, 23.97], halfExtents: [1.3, 0.8010, 1.3]}
+      - {offset: [-11.9, -11.6990, 23.97], halfExtents: [1.3, 0.8010, 1.3]}
+      - {offset: [8, -11.6990, 48.25], halfExtents: [1.4, 0.8010, 1.4]}
+      - {offset: [-8, -11.6990, 48.25], halfExtents: [1.4, 0.8010, 1.4]}

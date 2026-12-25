@@ -993,7 +993,10 @@ TEST_CASE("A ship at its player's helm is its standing policy's again once the h
 TEST_CASE(
     "Life support drawn in transit is charged to the lot at the company's last prices, as estimated")
 {
-	Hosted hosted;
+	// No raiders, who would take of the lot in transit by the step the cruise ends in.
+	Manifest::Content::ContentSet content = Scenario("trading");
+	content.tuning.raids.mostChanceBps = 0;
+	Hosted hosted{content};
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	hosted.Lot(4, 400);
 	entt::registry &registry = hosted.world.Registry();

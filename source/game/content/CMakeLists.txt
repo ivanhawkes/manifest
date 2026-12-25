@@ -11,6 +11,7 @@ manifest_add_module(content
 		include/manifest/content/Content.h
 		include/manifest/content/ContentIdentity.h
 		include/manifest/content/Definitions.h
+		include/manifest/content/Gear.h
 		include/manifest/content/PadPoles.h
 		include/manifest/content/Growth.h
 		include/manifest/content/NameFilter.h
@@ -19,6 +20,7 @@ manifest_add_module(content
 		src/Content.cpp
 		src/ContentIdentity.cpp
 		src/Definitions.cpp
+		src/Gear.cpp
 		src/PadPoles.cpp
 		src/Growth.cpp
 		src/NameFilter.cpp
@@ -29,6 +31,7 @@ manifest_add_module(content
 	PUBLIC_LIBRARIES
 		EnTT::EnTT
 		Jettison::Dock
+		Jettison::Physics
 		Jettison::Script
 		Jettison::Serialise
 		Manifest::Space

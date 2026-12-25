@@ -36,6 +36,7 @@
 #include <manifest/space/StarSystem.h>
 
 #include <manifest/content/Definitions.h>
+#include <manifest/content/Gear.h>
 #include <manifest/content/PadPoles.h>
 #include <manifest/effects/EffectCatalogue.h>
 #include <manifest/progression/ProgressionManager.h>
@@ -612,6 +613,20 @@ Systems CheckDocks(Checker &checker, const Jettison::Sim::DefinitionRegistry &re
 		checker.Require(
 		    registry.Find<ShipClassSpec>(name) != nullptr, "dock",
 		    "is the dock hull of no Manifest.Hull of its name");
+	}
+	for (const std::string &name : registry.Names<Jettison::Physics::PartsDefinition>())
+	{
+		At<Jettison::Physics::PartsDefinition>(checker, name, name);
+		const auto *pHull = registry.Find<Dock::VehicleDefinition>(name);
+		checker.Require(
+		    pHull != nullptr, "dock", "is the gear of no Dock.VehicleDefinition of its name");
+		RequireDock(
+		    checker,
+		    [&]
+		    {
+			    if (pHull != nullptr)
+				    CheckGear(name, *registry.Find<Jettison::Physics::PartsDefinition>(name), *pHull);
+		    });
 	}
 	for (const std::string &name : registry.Names<Dock::PlatformLayout>())
 	{
@@ -2641,6 +2656,8 @@ ContentSet Build(
 	content.padClasses = PadClassesOf(registry);
 	for (const std::string &name : registry.Names<Jettison::Dock::VehicleDefinition>())
 		content.dockHulls.emplace(name, *registry.Find<Jettison::Dock::VehicleDefinition>(name));
+	for (const std::string &name : registry.Names<Jettison::Physics::PartsDefinition>())
+		content.gear.emplace(name, *registry.Find<Jettison::Physics::PartsDefinition>(name));
 	for (const std::string &name : registry.Names<Manifest::Space::CruiseDrive>())
 	{
 		Manifest::Space::CruiseDrive &drive =

@@ -172,14 +172,15 @@ and side by side on 1, 3 and 7 workers to the same state hashes.
 | 4 | `manifest.economy` | `trade` | after expiry, before `spatial` | production each step; the turn on its last step; the AI governors' wage tax and basic income, the minimum wages, strikes and the consignments' and warehouse receipts' storage fees, the forward contracts due, the auctions closing, the loans due and the regions' debts on each day's last step | production, payroll, households, condition, an AI-run region's wage-tax rate, a consigned listing's owner's account, a receipt's holder's account, a forward contract's sides' accounts, auctions, their accounts, a ship's arrears an auction pays, loans and their receipts, a region's credit and its lenders' accounts |
 | 5 | `manifest.brokers` | `trade` | after expiry and economy, before `spatial` | each turn's last step | each broker's orders and fills |
 | 6 | `manifest.policy` | `policy` | after brokers, before `spatial` | each step a job acts | each ship's job, through its owner's commands |
-| 7 | `spatial`, `steering`, `flight`, `physics` | Jettison | Jettison's own | each step | transforms, velocities |
+| 7 | `spatial`, `parts`, `steering`, `flight`, `physics` | Jettison | Jettison's own | each step | transforms, velocities, ships' [landing gear](travel.md#landing-gear) |
 | 8 | `dock` | Jettison | after `physics` | each step | pads, docking, transfers |
 | 9 | `lanes` | `space` | after `physics`, and after `dock` when it is registered | a step a jump arrives | lane state, arrivals |
 | 10 | `cruise` | `space` | after `lanes` | each step a ship cruises | cruise state, arrivals |
 | 11 | `gates` | `space` | after `lanes`, and after `cruise` when it is registered | each step a ship holds or waits for a gate, and the step a clearance lapses | gates' clearances and queues, ships sent onto lanes |
 | 12 | `manifest.travel` | `travel` | after `dock`, `cruise` and `gates` | each step a journey moves on | journeys, `Ship::dockedAt` |
 | 12a | `manifest.rescue` | `travel` | after the helm | the step a ship off its pad is out of air | a [rescued](travel.md#rescues) ship's journey, its cruise, drive and helm |
-| 12b | `manifest.passengers` | `travel` | after the rescues | each hour's last step in a scenario with passengers, and the step a party may leave its docked ship | the [parties](travel.md#passengers) waiting and aboard, their fares, the household and company accounts they come from and go to |
+| 12b | `manifest.gear` | `travel` | after the helm and the rescues | the step the docks put a ship's gear out or draw it up | the [landing gear](travel.md#landing-gear) of a ship no pilot flies |
+| 12c | `manifest.passengers` | `travel` | after the rescues | each hour's last step in a scenario with passengers, and the step a party may leave its docked ship | the [parties](travel.md#passengers) waiting and aboard, their fares, the household and company accounts they come from and go to |
 | 13 | `manifest.lifeSupport` | `company` | after the passengers | each step | connections, onboard oxygen and cartridges, a job's draw |
 | 14 | `manifest.pricing` | `company` | after life support | each day's last step | an AI-run venue's pricing level and fees |
 | 15 | `manifest.ports` | `company` | after pricing and damage, before berths | a port's deadline, the end of its work and, once built, each day's last step | a port's construction, its goods and held credits, its operator, terms and station, a frontier region's concession |

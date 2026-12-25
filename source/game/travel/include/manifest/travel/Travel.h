@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <jettison/physics/Flight.h>
+#include <jettison/physics/Parts.h>
 #include <jettison/sim/Controller.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/transit/Profile.h>
@@ -289,9 +290,19 @@ struct Undock
 	std::string shipId;
 };
 
+// The ship's landing gear put out or drawn up by its pilot, turned back part way if it is moving.
+// Refused NotAuthorised from a company not at the ship's helm, and for a docked ship, whose gear is the
+// docks'; and UnknownTarget for a ship with no gear.
+struct Gear
+{
+	std::string shipId;
+	bool out{false};
+};
+
 inline constexpr std::string_view kHelm = "Manifest.Travel.Helm";
 inline constexpr std::string_view kFly = "Manifest.Travel.Fly";
 inline constexpr std::string_view kUndock = "Manifest.Travel.Undock";
+inline constexpr std::string_view kGear = "Manifest.Travel.Gear";
 inline constexpr std::uint32_t kHelmVersion = 1;
 
 // How long a helm is held with no Fly before manifest.helm leaves it: five of the client's
@@ -418,12 +429,15 @@ std::int64_t RescueFee(const Content::ContentSet &content, std::string_view hull
 // The systems, by the names the step's table gives them: the journeys'; the one that leaves a helm
 // whose lease has run out (World::HelmLease); the one that has a tug take a ship whose oxygen or
 // scrubbing is spent to the nearest station (D-209), before manifest.lifeSupport draws the step's air;
+// the one that works the landing gear of a ship no pilot flies, out from the way down to a berth until
+// it is clear of one and up the rest of the way;
 // and the one that bills a hull for the contacts physics
 // began that step, after physics and manifest.travel, which a ship's bill (World::Damage) is held for
 // until it is docked (D-156).
 inline constexpr std::string_view kSystem = "manifest.travel";
 inline constexpr std::string_view kHelmSystem = "manifest.helm";
 inline constexpr std::string_view kRescueSystem = "manifest.rescue";
+inline constexpr std::string_view kGearSystem = "manifest.gear";
 inline constexpr std::string_view kDamageSystem = "manifest.damage";
 
 // What a hull of that many kilograms owes for a contact that closed at that speed, in whole credits: 0
@@ -670,11 +684,18 @@ Trip FastestTrip(
     const Jettison::Sim::SimWorld &world, const World::Identities &identities, const Fleet &fleet,
     const Command::Actor &actor, entt::entity ship, const std::string &venueId);
 
-// Attaches Jettison's helm (Ai::Helm::Attach), physics, its spatial index, steering, the docks, the
-// lanes and cruising, as the step's table orders them, and defines the content's pad classes, dock
-// hulls, station layouts and the scenario's star systems in them: the physical part of Register, which
-// a client's predicted world is made of too. The world and the content must outlive the world's last
-// step. Throws std::invalid_argument for a content set with no scenario selected.
+// The ship's landing gear, null for a ship with none; and whether it is locked out, as it must be for
+// the docks to clamp it, true for a ship with none.
+const Jettison::Physics::Part *GearOf(const entt::registry &registry, entt::entity ship);
+
+bool GearOut(const entt::registry &registry, entt::entity ship);
+
+// Attaches Jettison's helm (Ai::Helm::Attach), physics, vehicles' parts, its spatial index, steering,
+// the docks, the lanes and cruising, as the step's table orders them, and defines the content's pad
+// classes, dock hulls and their gear, station layouts and the scenario's star systems in them: the
+// physical part of Register, which a client's predicted world is made of too. The world and the content
+// must outlive the world's last step. Throws std::invalid_argument for a content set with no scenario
+// selected.
 Fleet AttachSpace(Jettison::Sim::SimWorld &world, const Content::ContentSet &content);
 
 // Attaches space (AttachSpace) and registers the commands and the manifest.travel system, after dock

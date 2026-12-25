@@ -605,7 +605,7 @@ trade's burn ([D-107](decision-ledger.md#d-107)).
 
 A company's player can take its ship's helm and fly it themselves
 ([D-155](decision-ledger.md#d-155), [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md)).
-`Register` attaches Jettison's helm (`Ai::Helm::Attach`), and three principal's commands (version 1)
+`Register` attaches Jettison's helm (`Ai::Helm::Attach`), and four principal's commands (version 1)
 hand the ship over:
 
 | Command | What it does |
@@ -613,11 +613,12 @@ hand the ship over:
 | `Manifest.Travel.Helm` | Takes the ship's helm for its company's controller, or leaves it. Taken docked, in space with no journey under way, or `Arriving`, the berth kept and the landing the pilot's; refused `Travelling` while a journey is `Departing`, `Clearing`, `Cruising` or `Transiting`. A company holds one helm at a time. |
 | `Manifest.Travel.Fly` | The pilot's controls until the next: six demands in 127ths (-128 read as -127, so no value out of range or not a number crosses the wire), flight assist, and the venue whose station the ship's velocity is taken against, by ID, since an entity differs between worlds. Sent as `Physics::SetFlightControls`; refused from a company not at the helm. |
 | `Manifest.Travel.Undock` | Pays the ship's arrears to the venue, as `Travel` does, then `Dock::ReleaseBerth` with `fly` false: the docks lift it clear of its pad and leave it to its pilot ([docks: leaving](../../jettison/docs/docks.md#leaving)). Refused `NotDocked` for a ship not docked. |
+| `Manifest.Travel.Gear` | Puts the ship's [landing gear](#landing-gear) out or draws it up. Refused `NotAuthorised` from a company not at the helm and for a docked ship, `UnknownTarget` for a ship with no gear. |
 
 `Travel` to a venue whose station is within the ship's reach (where a cruise would bring it) is an
 approach with no cruise and no fuel, the docking fee paid, whether or not the helm is held. From the
 helm it is an approach by hand: the pad asked for with `fly` false, so the docks clamp the ship once
-its pilot sets it down within the clamp's limits. With the helm left, the docks fly it in.
+its pilot sets it down within the clamp's limits with its landing gear out. With the helm left, the docks fly it in.
 To anywhere further, `Clearing` leaves the helm and the journey is flown as any other.
 
 A helm is held on a lease, `World::HelmLease` on the ship: `manifest.helm`, after
@@ -631,6 +632,26 @@ nothing while its player holds a helm ([client](client.md#the-model)).
 
 A helm taken or left on the way in hands the approach to the pilot and back with `Dock::FlyApproach`, the
 ship keeping its berth.
+
+#### Landing gear
+
+The starter, the long-haul trader and the medium freighter land on legs that are drawn up in flight
+([D-221](decision-ledger.md#d-221), [L130](kanban/03-done/space/p1-ft-l130-landing-gear-on-our-ships.md)), in 2.5, 4
+and 6 seconds. A hull's gear is content, `data/docks/gear/<hull>.yaml`: one of Jettison's
+[moving parts](../../jettison/docs/physics.md#a-vehicles-moving-parts), named `gear`, with its feet.
+`scripts/make-ship-models.py` writes it with the model, whose clip `gear` shows it. A hull with no such file, the pulse
+carrier's, has no gear and docks as it is.
+
+- **What the ship stands on.** The feet are of its body only while the gear is locked out. With it up, or on its way, the
+  ship lies on its belly, whose box is the hull's without the feet (`Content::HullWithoutGear`).
+- **Who works it.** The pilot, of a ship flown by hand, from the undocking until it is docked. The docks, of every other
+  ship, auto-docking included: `manifest.gear` puts it out as the ship starts down to its berth, and draws it up once
+  the ship is clear. A new ship is parked with it out, and one docked has it out.
+- **The clamps take no ship whose gear is not locked out** (`Travel::GearOut`, the docks' own
+  [rule](../../jettison/docs/docks.md)). A ship brought down with it up lies on its pad, undocked, until its pilot lifts
+  off a little and puts the gear out. That costs nothing but a [hard contact](#hard-contacts)'s bill.
+
+The gear's place is saved, part way or not.
 
 #### Hard contacts
 
@@ -774,6 +795,7 @@ The settled choices are in [decisions](decision-ledger.md#travel-and-fuel). The 
 [D-108](decision-ledger.md#d-108) (the torch and its two fuels),
 [D-132](decision-ledger.md#d-132) (moongates and the fare scale),
 [D-155](decision-ledger.md#d-155) (handing the helm over),
+[D-221](decision-ledger.md#d-221) (landing gear),
 [D-165](decision-ledger.md#d-165) (crossing a stargate pair),
 [D-209](decision-ledger.md#d-209) (rescues),
 [D-214](decision-ledger.md#d-214) (customs),

@@ -197,6 +197,13 @@ class ClientGame final : public Jettison::App::Game
 	// The lamps turned on or off, and kept so; from the seat their switch is seen and heard to go over.
 	void TurnLamps(entt::registry &scene);
 
+	// The landing gear, by the pilot's input or a click on its lever in the cabin, which goes over as
+	// the gear is driven the other way (HelmView::GearLever).
+	void PollGear(const Jettison::Input::InputSystem &input, const entt::registry &scene);
+
+	// The gear driven the other way, if the ship flown has any.
+	void TurnGear();
+
 	// The ray under the cursor in the scene's frame, none while it is over a panel.
 	std::optional<Jettison::Math::DRay> CursorRay(const entt::registry &scene) const;
 
@@ -429,6 +436,7 @@ class ClientGame final : public Jettison::App::Game
 	// lamps' switch.
 	bool m_seated{false};
 	bool m_pointedLamps{false};
+	bool m_pointedGear{false};
 
 	// What the forms' fields hold, as typed or chosen, by field, each bound as form_<field>: a document
 	// read again for another language shows them still. The company to deny is chosen by venue, in its

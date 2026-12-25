@@ -1,0 +1,22 @@
+# The lever of a ship's landing gear thrown (docs/client.md, "The landing gear"): down for the gear out and up for it
+# drawn up. Radians about its own X. HelmView.h has when its contact is made (kGearLever).
+#
+# Its event names its sound, defs/sounds/cabin-switch.yaml, which it shares with the lamps' switch.
+version: 1
+clips:
+  - name: 'on'
+    tracks:
+      - node: lever
+        path: rotation
+        times: [0, 0.1, 0.18, 0.21, 0.25]
+        values: [[0.45, 0, 0], [0.15, 0, 0], [-0.45, 0, 0], [-0.42, 0, 0], [-0.45, 0, 0]]
+    events:
+      - {time: 0.18, name: cabin.switch}
+  - name: 'off'
+    tracks:
+      - node: lever
+        path: rotation
+        times: [0, 0.1, 0.18, 0.21, 0.25]
+        values: [[-0.45, 0, 0], [-0.15, 0, 0], [0.45, 0, 0], [0.42, 0, 0], [0.45, 0, 0]]
+    events:
+      - {time: 0.18, name: cabin.switch}

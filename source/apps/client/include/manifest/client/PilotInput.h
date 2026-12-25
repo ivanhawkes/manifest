@@ -38,7 +38,8 @@ namespace Manifest::Client
 //   helm_screen_left   1             A (Cross)            button 4
 //   helm_screen_centre 2             d-pad right          button 5
 //   helm_screen_right  3             B (Circle)           button 6
-//   helm_lamps         T             guide (PS)           button 7
+//   helm_lamps         T             -                    button 7
+//   helm_gear          N             guide (PS)           button 8
 //
 // The throttle is held (HelmSettings): a setpoint the ramp moves at the depth it is pressed to, a
 // trigger's whole travel from nothing to the full rate, which stays where it is left; or, absolute,
@@ -90,6 +91,11 @@ class PilotInput
 		return input.WasPressedThisFrame(m_lamps);
 	}
 
+	bool GearToggled(const Jettison::Input::InputSystem &input) const
+	{
+		return input.WasPressedThisFrame(m_gear);
+	}
+
 	// Whether a turn, a strafe or a lift is asked for past kTakeBackShare of its travel: the pilot
 	// taking the ship back from the docks.
 	bool TakesBack(const Jettison::Input::InputSystem &input) const;
@@ -139,6 +145,7 @@ class PilotInput
 	Jettison::Input::ActionId m_hud;
 	std::array<Jettison::Input::ActionId, kCabinPlaces.size()> m_screens;
 	Jettison::Input::ActionId m_lamps;
+	Jettison::Input::ActionId m_gear;
 	HelmSettings m_settings;
 
 	// The held throttle, and whether a ramp that brought it to 0 holds it there until it is let go,

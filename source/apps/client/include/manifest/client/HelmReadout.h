@@ -46,6 +46,12 @@ struct HelmReadout
 	bool assist{true};
 	std::string reference;
 	double speed{0.0};
+
+	// Its landing gear: down, up or moving, empty for a ship with none; whether it is driven down,
+	// which is where its lever is; and whether it is up, or on its way up, close to the ship's berth.
+	std::string gear;
+	bool gearOut{true};
+	bool gearWarning{false};
 	bool berth{false};
 	double distance{0.0};
 	std::int64_t bearing{0};
@@ -144,6 +150,10 @@ struct HelmReadout
 // be warned of: time enough to brake from any speed the assist holds, and not a warning the whole way
 // in.
 inline constexpr double kContactSoonSeconds = 10.0;
+
+// How near its berth, in metres, a ship with its landing gear up is warned of it: where its screens
+// turn to the landing, with time to put out the slowest there is.
+inline constexpr double kGearWarnMetres = 50.0;
 
 // The furthest off that what is below a ship is read, in metres, a station's decks and the approach to
 // them; and the last of them, where the height matters most.

@@ -32,6 +32,9 @@ inline constexpr double kCorrectMetres = 0.05;
 inline constexpr double kCorrectMetresPerSecond = 0.02;
 inline constexpr double kCorrectDegrees = 0.5;
 
+// The same for its landing gear, as a share of its way.
+inline constexpr double kCorrectGear = 0.1;
+
 // The most the client runs ahead of the newest step it has heard from the server: the 320 ms round
 // trip that flying holds to (L81), within the steps the predictor keeps (Jettison::Sim::Predictor).
 inline constexpr double kMostLeadSeconds = 0.32;
@@ -56,12 +59,12 @@ struct PredictionStats
 // from the step each completed at and capped at kMostLeadSeconds; and it steps at the server's rate,
 // measured from the Flights, so the server's own pace (its --speed, its catching up) is followed rather
 // than the wall clock. A Flight is compared with what was predicted for its step, and beyond
-// kCorrectMetres, kCorrectMetresPerSecond or kCorrectDegrees, or at another stage with its berth, the
-// world goes back to it and runs again (Jettison::Sim::Predictor::Correct); one outside the steps kept
-// is joined at. The server's ship is the truth: a Fly late at the server leaves the prediction to be
-// pulled back. The other ships are not predicted: Near interpolates them from the Flights. Its steps
-// are a stepper's (Jettison::Sim::Stepper, the shell's when it shows the world), paced by Seconds and
-// stepping through Step alone.
+// kCorrectMetres, kCorrectMetresPerSecond, kCorrectDegrees or kCorrectGear, or at another stage with
+// its berth, the world goes back to it and runs again (Jettison::Sim::Predictor::Correct); one outside
+// the steps kept is joined at. The server's ship is the truth: a Fly late at the server leaves the
+// prediction to be pulled back. The other ships are not predicted: Near interpolates them from the
+// Flights. Its steps are a stepper's (Jettison::Sim::Stepper, the shell's when it shows the world),
+// paced by Seconds and stepping through Step alone.
 class Prediction
 {
   public:
@@ -90,6 +93,9 @@ class Prediction
 	void Steer(const Travel::Fly &fly, std::uint64_t sequence);
 
 	void Completed(std::uint64_t sequence, std::uint64_t step);
+
+	// The landing gear driven out or up from the next step, as the pilot's Gear sent asks.
+	void Gear(bool out);
 
 	// The ships about it, a Flight's interval behind the server's step as estimated now, interpolated
 	// between the two newest Flights, each placed in the station's axes: the station moves tens of
@@ -141,6 +147,7 @@ class Prediction
 		Jettison::Sim::Transform transform;
 		Jettison::Physics::Velocity velocity;
 		std::optional<Jettison::Dock::Stage> stage;
+		double gear{1.0};
 	};
 
 	// The Flight's other ships, each placed in the station's axes as the station was at its step.

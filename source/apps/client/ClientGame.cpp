@@ -1251,6 +1251,8 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 	     .named = [this](const std::string &id) { return Named(id); }});
 	buttons.Light(scene, m_cabinScreens.Pages(), m_cabinScreens.Chosen(), m_pointed);
 	m_helmView.Lamps().Light(scene, m_controls.lamps, m_pointedLamps);
+	if (const CabinThrow &lever = m_helmView.GearLever(); lever.In(scene))
+		lever.Light(scene, m_helm.gear == "down", m_pointedGear);
 	if (m_cabinScreens.Chosen() != m_controls.screens)
 	{
 		m_controls.screens = m_cabinScreens.Chosen();
@@ -1309,6 +1311,29 @@ void ClientGame::TurnLamps(entt::registry &scene)
 }
 
 
+void ClientGame::PollGear(const Jettison::Input::InputSystem &input, const entt::registry &scene)
+{
+	if (m_pilotInput->GearToggled(input))
+		TurnGear();
+	if (!m_seated)
+		m_pointedGear = false;
+	else if (*m_pCursor)
+	{
+		const std::optional<Jettison::Math::DRay> ray = CursorRay(scene);
+		m_pointedGear = ray && m_helmView.GearLever().Under(scene, *ray);
+		if (m_pointedGear && input.WasPressedThisFrame(input.Action(kClickAction)))
+			TurnGear();
+	}
+}
+
+
+void ClientGame::TurnGear()
+{
+	if (!m_helm.gear.empty())
+		(void)m_model->Gear(!m_helm.gearOut);
+}
+
+
 void ClientGame::PressCabin(entt::registry &scene, CabinPlace place, std::optional<CabinPage> page)
 {
 	// A press before it that is not down yet is let through first, so that two quick ones are two
@@ -1352,6 +1377,7 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 	else
 		m_pointed.reset();
 	PollLamps(input, shell.Scene().Registry());
+	m_pointedGear = false;
 	if (m_helm.autoDocking)
 	{
 		if (m_pilotInput->DockToggled(input) || m_pilotInput->TakesBack(input))
@@ -1365,6 +1391,7 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 	}
 	if (m_pilotInput->AssistToggled(input))
 		m_assist = !m_assist;
+	PollGear(input, shell.Scene().Registry());
 	if (m_pilotInput->ViewToggled(input))
 		m_helmView.TurnView();
 	Jettison::Physics::FlightControls controls =
@@ -2198,7 +2225,8 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 	    "cabin",
 	    "cabin <left|centre|right> <page|next>: press the button of a page, or of the next, on a "
 	    "screen "
-	    "of the cabin; cabin lamps: turn its lamps on or off by their switch; cabin point "
+	    "of the cabin; cabin lamps: turn its lamps on or off by their switch; cabin gear: throw the "
+	    "landing gear's lever; cabin point "
 	    "<left|centre|right> <page>, or cabin point lamps: point at a button or the switch, as the "
 	    "cursor does",
 	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
@@ -2216,13 +2244,20 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 				    TurnLamps(m_pShell->Scene().Registry());
 			    return;
 		    }
+		    if (arguments.size() == 1 && arguments.front() == "gear" && !points)
+		    {
+			    if (!m_helm.held)
+				    throw std::runtime_error{"cabin: no helm is held"};
+			    TurnGear();
+			    return;
+		    }
 		    const bool named = arguments.size() == 2;
 		    const auto place = named ? FindPlace(arguments[0]) : std::nullopt;
 		    const auto page = named ? FindPage(arguments[1]) : std::nullopt;
 		    if (m_pShell == nullptr || !place || (!page && (points || arguments[1] != "next")))
-			    throw std::runtime_error{
-			        "usage: cabin <left|centre|right> <page|next>, cabin lamps, cabin point "
-			        "<left|centre|right> <page>, or cabin point lamps"};
+			    throw std::runtime_error{"usage: cabin <left|centre|right> <page|next>, cabin lamps, "
+			                             "cabin gear, cabin point "
+			                             "<left|centre|right> <page>, or cabin point lamps"};
 		    if (!m_hud.cabin)
 			    throw std::runtime_error{"cabin: no screens of a cabin are in view"};
 		    if (points)

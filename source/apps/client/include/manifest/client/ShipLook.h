@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -70,7 +71,8 @@ struct CabinLamp
 	bool operator==(const CabinLamp &) const = default;
 };
 
-// The switch of its lamps: the middle of its rocker and the way it faces, a unit vector once read.
+// The switch of its lamps, or the lever of its landing gear: the middle of its rocker, or the lever's
+// pivot, and the way it faces, a unit vector once read.
 struct CabinSwitch
 {
 	glm::dvec3 at{0.0};
@@ -85,7 +87,8 @@ struct CabinSwitch
 // ship's length in its own axes as its cameras are (ShipCameras); and the screens its model has in its
 // cabin, by the places its materials name, with their buttons, placed as its ports are. Every ship has
 // a cabin, since each is flown from a seat, and so lamps in it with a switch; the glows are what its
-// screens and instruments light about them, switched or not.
+// screens and instruments light about them, switched or not; and a ship with landing gear has its
+// lever.
 struct ShipLook
 {
 	std::string model;
@@ -96,6 +99,7 @@ struct ShipLook
 	std::vector<CabinButton> buttons;
 	std::vector<CabinLamp> lamps;
 	CabinSwitch lampSwitch;
+	std::optional<CabinSwitch> gearLever;
 	std::vector<CabinLamp> glows;
 
 	bool operator==(const ShipLook &) const = default;

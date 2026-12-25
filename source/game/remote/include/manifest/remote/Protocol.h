@@ -161,6 +161,11 @@ struct ShipMotion
 	Jettison::Physics::Velocity velocity;
 	std::array<std::int8_t, 3> thrust{};
 	std::array<std::int8_t, 3> turn{};
+
+	// Its landing gear (Travel::GearOf), from 0 to 1, out, and whether it is driven out; out for a ship
+	// with none.
+	float gear{1.0f};
+	bool gearOut{true};
 };
 
 // The flown ship's business with the docks of the station it flies at (Jettison::Dock::Docking), its

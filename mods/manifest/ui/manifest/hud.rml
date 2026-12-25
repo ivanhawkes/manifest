@@ -50,6 +50,7 @@
 		<div id="hud-alerts">
 			<p id="hud-hard" class="readings danger" data-if="helm.hard">[[manifest.hull.hard]]</p>
 			<p id="hud-contact" class="readings alert" data-if="helm.contact">[[manifest.hull.contact]]</p>
+			<p id="hud-gear" class="readings alert" data-if="helm.gearWarning && !helm.autoDocking">[[manifest.cabin.gearWarning]]</p>
 			<p id="hud-auto-dock" class="readings" data-if="helm.autoDocking">[[manifest.helm.autoDocking]]</p>
 		</div>
 		<div id="hud-flight" class="readings">

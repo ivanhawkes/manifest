@@ -382,7 +382,7 @@ TEST_CASE("Every sound the game has names its way to the pilot, and none is an e
 		check(sound.sound);
 	}
 	const std::vector<std::string> driven = definitions.Names<Audio::DrivenSound>();
-	CHECK(driven.size() == 4);
+	CHECK(driven.size() == 5);
 	for (const std::string &name : driven)
 	{
 		CAPTURE(name);
@@ -490,6 +490,16 @@ TEST_CASE("Thrusters, clamps, knocks and warnings are heard as they come, and ne
 	(void)seat.Hear(held, 1.0);
 	CHECK(Rms(seat.Hear(Powered(), 0.6)) > 3.0 * hum);
 	(void)seat.Hear(Powered(), 1.0);
+
+	// The landing gear is heard while it moves, and as it is home.
+	ShipNoise lowering = Powered();
+	lowering.gearMoving = true;
+	(void)seat.Hear(lowering, 0.5);
+	const double moving = Rms(seat.Hear(lowering, 1.0));
+	CHECK(moving > 1.5 * hum);
+	CHECK(Rms(seat.Hear(Powered(), 0.3)) > moving);
+	(void)seat.Hear(Powered(), 1.5);
+	CHECK(Rms(seat.Hear(Powered(), 1.0)) < 1.2 * hum);
 	ShipNoise warned = Powered();
 	warned.warnings = {"mass"};
 	CHECK(Rms(seat.Hear(warned, 0.5)) > 2.0 * hum);
@@ -613,7 +623,7 @@ TEST_CASE(
 	CHECK((with == without));
 
 	// Only the ship flown sounds in the scene, though the other is in it.
-	CHECK(Sounding(passed.shell.scene.Registry()) == 4);
+	CHECK(Sounding(passed.shell.scene.Registry()) == 5);
 
 	// Off the assist, a burn is what the throttle says.
 	const std::size_t from = alone.ears.heard.size();

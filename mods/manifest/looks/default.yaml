@@ -16,6 +16,7 @@ version: 1
 #                       glow is how bright the fitting is, in the HDR target's linear units; reach is how far its light
 #                       goes, which is not to be past the cabin's walls, or 0 for a strip that glows and lights nothing.
 #   lampSwitch          Their switch, which it must have: the middle of its rocker, facing the way it faces.
+#   gearLever           The lever of its landing gear, by its pivot, as the switch is; none for a hull with no gear.
 #   glows               What its screens and instruments light about them, as lamps are, with no switch. One of no width
 #                       has no fitting: its light is a screen's.
 #   ports               Where its thrust leaves it. at is the middle of the nozzle's mouth, exhaust the way the

@@ -14,6 +14,7 @@
 #include <entt/entity/fwd.hpp>
 
 #include <jettison/dock/Definitions.h>
+#include <jettison/physics/Parts.h>
 #include <jettison/vfs/Mount.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Galaxy.h>
@@ -84,6 +85,9 @@ struct ContentSet
 	// cruise drive, by its Manifest.Hull's record name, and the station layouts.
 	Jettison::Dock::BerthClasses padClasses;
 	std::map<std::string, Jettison::Dock::VehicleDefinition, std::less<>> dockHulls;
+
+	// The landing gear of the hulls that have any, by the same name (Gear.h).
+	std::map<std::string, Jettison::Physics::PartsDefinition, std::less<>> gear;
 	std::map<std::string, Manifest::Space::CruiseDrive, std::less<>> drives;
 	std::map<std::string, Jettison::Dock::PlatformLayout, std::less<>> layouts;
 

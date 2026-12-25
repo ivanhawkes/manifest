@@ -1424,6 +1424,7 @@ TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight wh
 	CHECK(answer(first, Travel::kHelm, Helmed(Travel::Helm{ship, true})) == Result::Succeeded);
 	CHECK(answer(second, Travel::kFly, Helmed(ahead)) == Result::NotAuthorised);
 	CHECK(answer(second, Travel::kUndock, Helmed(Travel::Undock{ship})) == Result::NotAuthorised);
+	CHECK(answer(second, Travel::kGear, Helmed(Travel::Gear{ship, false})) == Result::NotAuthorised);
 	CHECK(answer(second, Travel::kHelm, Helmed(Travel::Helm{ship, false})) == Result::NotAuthorised);
 	CHECK(answer(first, Travel::kFly, Helmed(ahead)) == Result::Succeeded);
 

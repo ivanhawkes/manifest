@@ -7,6 +7,8 @@
 #include <vector>
 
 #include <jettison/dock/Definitions.h>
+#include <jettison/physics/Components.h>
+#include <jettison/physics/Parts.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/sim/DefinitionRegistry.h>
 #include <manifest/space/Cruise.h>
@@ -53,6 +55,7 @@ void RegisterTypes()
 	static const bool registered = []
 	{
 		Jettison::Dock::RegisterTypes();
+		Jettison::Physics::RegisterTypes();
 		Manifest::Space::RegisterSystemTypes();
 		Manifest::Space::RegisterTypes();
 		using namespace Jettison::Reflect;
@@ -851,6 +854,9 @@ std::span<const DefinitionType> DefinitionTypes()
 		     entt::resolve<Jettison::Dock::BerthClassDefinition>(), nullptr},
 		    {Jettison::Dock::VehicleMigrations(), "defs/dock-hulls",
 		     entt::resolve<Jettison::Dock::VehicleDefinition>(), nullptr},
+		    {YamlMigrations{"Physics.PartsDefinition", {Jettison::Physics::kPartsVersion}},
+		     Jettison::Physics::kPartsDirectory, entt::resolve<Jettison::Physics::PartsDefinition>(),
+		     nullptr},
 		    {Jettison::Dock::PlatformMigrations(), "defs/stations",
 		     entt::resolve<Jettison::Dock::PlatformLayout>(), nullptr},
 		    {YamlMigrations{"Space.CruiseDrive", kVersion1}, "defs/drives",

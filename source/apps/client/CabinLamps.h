@@ -1,6 +1,5 @@
 #pragma once
 
-#include <string_view>
 #include <vector>
 
 #include <entt/entt.hpp>
@@ -10,16 +9,17 @@
 
 #include <manifest/client/ShipLook.h>
 
+#include "CabinThrow.h"
+
 namespace Manifest::Client
 {
-// The model of the switch's rocker: its middle at its origin, facing -Z, in metres, with a lens as a
-// cabin's button has, whose glow is the draw's own.
-inline constexpr std::string_view kSwitchModel = "models/ships/cabin-switch/cabin-switch.glb";
-
-// The clips that throw it, on and off, and when its contact is made in either, in seconds: the clips'
-// own cabin.switch.
-inline constexpr std::string_view kSwitchClips = "animations/cabin-switch.clip.yaml";
-inline constexpr float kContactSeconds = 0.05f;
+// The lamps' switch. Its contact is its clips' own cabin.switch.
+inline constexpr CabinThrow::Kind kLampSwitch{
+    "models/ships/cabin-switch/cabin-switch.glb",
+    "animations/cabin-switch.clip.yaml",
+    "rocker",
+    0.05f,
+    {0.025, 0.035, 0.02}};
 
 // What glows of a cabin's lamps, an entity for each that has a fitting, lit: every ship's, since a lit
 // window is seen from outside, and with no light of its own, which only the ship flown is given.
@@ -64,7 +64,6 @@ class CabinLamps
 	};
 	std::vector<Fitting> m_fittings;
 	std::vector<entt::entity> m_lights;
-	entt::entity m_socket{entt::null};
-	entt::entity m_rocker{entt::null};
+	CabinThrow m_switch;
 };
 } // namespace Manifest::Client

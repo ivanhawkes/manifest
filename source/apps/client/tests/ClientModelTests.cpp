@@ -27,6 +27,7 @@
 #include <jettison/net/Token.h>
 #include <jettison/physics/Components.h>
 #include <jettison/physics/Flight.h>
+#include <jettison/physics/Parts.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
@@ -1252,7 +1253,8 @@ TEST_CASE(
 	for (int step = 0; step < 60 * 30 && !registry.all_of<Manifest::World::Arrears>(ship); ++step)
 	{
 		pilot.Dive(kHotDogSpeed);
-		if (!readout.hard)
+		// Until the contact, which slows the ship over a step or two before it is clamped.
+		if (!readout.hard || readout.contact)
 			continue;
 		warned = readout;
 		CHECK(readout.descent == readout.sinking);
@@ -1886,6 +1888,37 @@ TEST_CASE(
 	REQUIRE(lifting);
 	CHECK(lifted == 0);
 
+	// Its landing gear drawn up and put out again, the prediction with it and nothing corrected; and
+	// put where the server has it when that is not where it was predicted.
+	const auto geared = [&](double position)
+	{
+		const auto at = [position](const entt::registry &world, entt::entity flown)
+		{ return Manifest::Travel::GearOf(world, flown)->position == position; };
+		return until(
+		    [&]
+		    {
+			    (void)model.Pilot({});
+			    return at(registry, ship) && at(predicted().World().Registry(), predicted().Ship()) &&
+			           double{predicted().Newest().ship.gear} == position;
+		    },
+		    10s);
+	};
+	CHECK(geared(1.0));
+	const std::uint64_t before = predicted().Stats().corrections;
+	REQUIRE(model.Gear(false).status == Receipt::Status::Queued);
+	CHECK(geared(0.0));
+	CHECK(model.Readout().gear == "up");
+	REQUIRE(model.Gear(true).status == Receipt::Status::Queued);
+	CHECK(geared(1.0));
+	CHECK(predicted().Stats().corrections == before);
+	auto &parts = served.pSession->World().Registry().get<Jettison::Physics::Parts>(ship).parts;
+	REQUIRE(parts.size() == 1);
+	parts.front().position = parts.front().target = 0.0;
+	CHECK(geared(0.0));
+	CHECK(predicted().Stats().corrections > before);
+	REQUIRE(model.Gear(true).status == Receipt::Status::Queued);
+	CHECK(geared(1.0));
+
 	// Out and back.
 	constexpr double kOut = 100.0;
 	constexpr double kOver = 30.0;
@@ -2340,6 +2373,17 @@ TEST_CASE("A server's ships show the client what they fired as the server's own 
 	{ return glm::length(thrust.linear) < 0.02f; };
 	adaAsks.linear.y = beaAsks.linear.y = 0.05f;
 	CHECK(until([&] { return coasting(seen()) && coasting(beas()) && coasting(own()); }));
+
+	// Bea's landing gear is seen to draw up.
+	REQUIRE(bea.Gear(false).status == Receipt::Status::Queued);
+	CHECK(until(
+	    [&]
+	    {
+		    const std::vector<Manifest::Remote::ShipMotion> near = ada.Predicted()->Near();
+		    return near.size() == 1 && near.front().gear > 0.1f && near.front().gear < 0.9f;
+	    }));
+	CHECK(until([&] { return ada.Predicted()->Near().front().gear == 0.0f; }));
+	CHECK(Manifest::Travel::GearOf(world, beasShip)->position == 0.0);
 }
 
 

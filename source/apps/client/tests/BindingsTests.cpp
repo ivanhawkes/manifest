@@ -111,8 +111,10 @@ TEST_CASE("The table lists each way of an axis on the input that pushes it, by i
 	CHECK(on("dock", InputColumn::Joystick) == Inputs{{Button(0, 3), 1}});
 	CHECK(on("hud", InputColumn::Keyboard) == Inputs{{Character('h'), 1}});
 	CHECK(on("lamps", InputColumn::Keyboard) == Inputs{{Character('t'), 1}});
-	CHECK(on("lamps", InputColumn::Gamepad) == Inputs{{Jettison::Input::Gamepad::Guide, 1}});
 	CHECK(on("lamps", InputColumn::Joystick) == Inputs{{Button(0, 7), 1}});
+	CHECK(on("gear", InputColumn::Keyboard) == Inputs{{Character('n'), 1}});
+	CHECK(on("gear", InputColumn::Gamepad) == Inputs{{Jettison::Input::Gamepad::Guide, 1}});
+	CHECK(on("gear", InputColumn::Joystick) == Inputs{{Button(0, 8), 1}});
 
 	// A vector's four ways are four rows.
 	CHECK(on("cameraLeft", InputColumn::Keyboard) == Inputs{{Character('a'), 1}});
@@ -274,7 +276,7 @@ TEST_CASE("A control the console has too is changed, taken and put back in both 
 	};
 	CHECK(fixture.Assign("console", Character('u')).empty());
 	CHECK(both("toggle_console") == "Key.U");
-	CHECK(fixture.Assign("back", Jettison::Input::Gamepad::Guide) == Ids{"lamps"});
+	CHECK(fixture.Assign("back", Jettison::Input::Gamepad::Guide) == Ids{"gear"});
 	CHECK(both("back") == "Key.Escape, Gamepad.Guide");
 	CHECK(fixture.Assign("back", Jettison::Input::Keys::F4).empty());
 	CHECK(both("back") == "Gamepad.Guide, Key.F4");

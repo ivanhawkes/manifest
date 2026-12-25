@@ -118,6 +118,7 @@ is presentation.
 | `offers/*.yaml` | `Manifest.Offer` | `offers` | 8 |
 | `docks/pads/*.yaml` | `Dock.BerthClassDefinition` | `pads` | 5 |
 | `docks/hulls/*.yaml` | `Dock.VehicleDefinition` | `dock-hulls` | 4 |
+| `docks/gear/*.yaml` | `Physics.PartsDefinition` | `parts` | 3 |
 | `docks/stations/*.yaml` | `Dock.PlatformLayout` | `stations` | 1 |
 | `docks/drives/*.yaml` | `Space.CruiseDrive` | `drives` | 4 |
 | `systems/*.yaml` | `Space.StarSystem` | `systems` | 2 |

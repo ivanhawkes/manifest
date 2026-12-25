@@ -57,7 +57,7 @@ struct Loops
 };
 constexpr std::array kLoopSounds{
     Loops{"hull-drive", Way::Hull}, Loops{"hull-burn", Way::Hull}, Loops{"hull-thrusters", Way::Hull},
-    Loops{"cabin-hum", Way::Air}};
+    Loops{"cabin-hum", Way::Air}, Loops{"hull-gear", Way::Hull}};
 
 // The sounds heard once, in ShipSounds::Blow's order, each at its loudest.
 struct Blows
@@ -70,7 +70,9 @@ constexpr std::array kBlowSounds{
     Blows{"audio/hull-thruster-valve.wav", Way::Hull, 0.25f},
     Blows{"audio/hull-clamps-close.wav", Way::Hull, 0.5f},
     Blows{"audio/hull-clamps-open.wav", Way::Hull, 0.45f},
-    Blows{"audio/hull-knock.wav", Way::Hull, 0.9f}, Blows{"audio/cabin-warning.wav", Way::Air, 0.12f}};
+    Blows{"audio/hull-knock.wav", Way::Hull, 0.9f},
+    Blows{"audio/cabin-warning.wav", Way::Air, 0.12f},
+    Blows{"audio/hull-gear-home.wav", Way::Hull, 0.4f}};
 
 // The share of the main drive's thrust from which a burn is a hard one.
 constexpr double kHardBurn = 0.5;
@@ -145,6 +147,7 @@ ShipNoise ShipSounds::Listen(
 
 	// The magazine feeds what makes its power as it does its drive: the game has no other.
 	noise.powered = helm.pellets > 0;
+	noise.gearMoving = helm.gear == "moving";
 	noise.docksLand = helm.autoDocking && helm.distance < kAllButDown;
 	const auto *docking = world.try_get<Dock::Docking>(ship);
 	noise.clamped = docking != nullptr && docking->stage == Dock::Stage::Docked;
@@ -218,6 +221,7 @@ void ShipSounds::Update(
 		m_settled = 0.0;
 		m_still = true;
 		m_warnings.clear();
+		m_gearMoving = false;
 		m_heard = {};
 	}
 
@@ -256,6 +260,7 @@ void ShipSounds::Follow(entt::registry &scene, const ShipNoise &noise, double se
 	if (noise.taken)
 	{
 		m_clamped = noise.clamped;
+		m_gearMoving = noise.gearMoving;
 		m_closing.reset();
 		m_push = {};
 	}
@@ -287,6 +292,10 @@ void ShipSounds::Follow(entt::registry &scene, const ShipNoise &noise, double se
 	}
 	else if (jets <= kLeastJet)
 		m_still = true;
+
+	loop(Loop::Gear).drive = noise.gearMoving ? 1.0f : 0.0f;
+	if (std::exchange(m_gearMoving, noise.gearMoving) && !noise.gearMoving)
+		Strike(scene, Blow::GearHome);
 
 	if (noise.clamped != std::exchange(m_clamped, noise.clamped))
 	{

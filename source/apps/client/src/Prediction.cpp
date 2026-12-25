@@ -11,9 +11,11 @@
 #include <jettison/core/Assert.h>
 #include <jettison/dock/Docks.h>
 #include <jettison/physics/Flight.h>
+#include <jettison/physics/Parts.h>
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/time/FixedStep.h>
 
+#include <manifest/content/Gear.h>
 #include <manifest/host/Start.h>
 
 namespace Manifest::Client
@@ -55,6 +57,14 @@ std::optional<Dock::Stage> StageOf(const Dock::Docking *pDocking)
 std::optional<Dock::Stage> StageOf(const std::optional<Remote::FlightDocking> &docking)
 {
 	return docking ? std::optional{docking->stage} : std::nullopt;
+}
+
+
+// How far out the ship's gear is, out for a ship with none.
+double GearOf(const entt::registry &registry, entt::entity ship)
+{
+	const Physics::Part *pGear = Travel::GearOf(registry, ship);
+	return pGear != nullptr ? pGear->position : 1.0;
 }
 } // namespace
 
@@ -106,7 +116,8 @@ void Prediction::Take(const Remote::Flight &flight)
 	m_stats.lastMetres = metres;
 	m_stats.worstMetres = std::max(m_stats.worstMetres, metres);
 	if (metres <= kCorrectMetres && drift <= kCorrectMetresPerSecond && degrees <= kCorrectDegrees &&
-	    predicted->second.stage == StageOf(flight.docking))
+	    predicted->second.stage == StageOf(flight.docking) &&
+	    std::abs(predicted->second.gear - double{flight.ship.gear}) <= kCorrectGear)
 		return;
 	(void)m_predictor->Correct(flight.step, [&](Sim::SimWorld &) { Write(flight); });
 	m_history.erase(m_history.upper_bound(flight.step), m_history.end());
@@ -129,7 +140,7 @@ void Prediction::Step()
 	const entt::registry &registry = m_world.Registry();
 	m_history[m_world.Clock().Step()] = {
 	    registry.get<Sim::Transform>(m_ship), registry.get<Physics::Velocity>(m_ship),
-	    StageOf(registry.try_get<Dock::Docking>(m_ship))};
+	    StageOf(registry.try_get<Dock::Docking>(m_ship)), GearOf(registry, m_ship)};
 	m_predictor->Step();
 
 	// No Flight older than the steps kept is compared.
@@ -148,6 +159,13 @@ void Prediction::Steer(const Travel::Fly &fly, std::uint64_t sequence)
 	    Physics::SetFlightControls{m_pilot, m_ship, Travel::ControlsOf(fly, reference)});
 	if (!m_heard.empty())
 		m_sent[sequence] = static_cast<std::uint64_t>(Estimated());
+}
+
+
+void Prediction::Gear(bool out)
+{
+	m_world.Commands().Push(
+	    Physics::DrivePart{m_pilot, m_ship, std::string{Content::kGearPart}, out ? 1.0 : 0.0});
 }
 
 
@@ -205,6 +223,7 @@ std::vector<Remote::ShipMotion> Prediction::Near() const
 		ship.transform.position = glm::mix(from->transform.position, ship.transform.position, alpha);
 		ship.transform.orientation =
 		    glm::slerp(from->transform.orientation, ship.transform.orientation, alpha);
+		ship.gear = std::lerp(from->gear, ship.gear, static_cast<float>(alpha));
 	}
 	return shown;
 }
@@ -233,6 +252,14 @@ void Prediction::Write(const Remote::Flight &flight)
 	                                   : m_fleet.StationOf(registry, flight.referenceVenueId);
 	registry.get<Physics::FlightControls>(m_ship) = {
 	    flight.linear, flight.angular, flight.assist, reference};
+
+	if (auto *pParts = registry.try_get<Physics::Parts>(m_ship))
+		for (Physics::Part &part : pParts->parts)
+			if (part.name == Content::kGearPart)
+			{
+				part.position = double{flight.ship.gear};
+				part.target = flight.ship.gearOut ? 1.0 : 0.0;
+			}
 
 	// Taken off its berth: let go, and the berth freed.
 	const Dock::Platform &platform = registry.get<Dock::Platform>(m_station);

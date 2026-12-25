@@ -23,6 +23,7 @@
 #include <jettison/net/Key.h>
 #include <jettison/physics/Components.h>
 #include <jettison/physics/Flight.h>
+#include <jettison/physics/Parts.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/Controller.h>
 
@@ -125,7 +126,8 @@ std::vector<std::uint8_t> WorldContentOf(const Jettison::Host::Session &session)
 
 Steering SteeringOf(const Submit &submit)
 {
-	if (submit.command == Travel::kFly || submit.command == Travel::kUndock)
+	if (submit.command == Travel::kFly || submit.command == Travel::kUndock ||
+	    submit.command == Travel::kGear)
 		return Steering::Steers;
 	if (submit.command != Travel::kHelm)
 		return Steering::None;
@@ -169,12 +171,16 @@ std::optional<Flight> FlightOf(
 		const auto *pVelocity = registry.try_get<Physics::Velocity>(ship);
 		const auto *pVehicle = registry.try_get<Jettison::Dock::Vehicle>(ship);
 		const Physics::Thrust thrust = Travel::Fired(registry, ship);
-		return ShipMotion{registry.get<World::Identity>(ship).id,
-		                  pVehicle != nullptr ? pVehicle->definition : "",
-		                  registry.get<Sim::Transform>(ship),
-		                  pVelocity != nullptr ? *pVelocity : Physics::Velocity{},
-		                  Travel::InSteps(thrust.linear),
-		                  Travel::InSteps(thrust.angular)};
+		const Physics::Part *pGear = Travel::GearOf(registry, ship);
+		return ShipMotion{
+		    registry.get<World::Identity>(ship).id,
+		    pVehicle != nullptr ? pVehicle->definition : "",
+		    registry.get<Sim::Transform>(ship),
+		    pVelocity != nullptr ? *pVelocity : Physics::Velocity{},
+		    Travel::InSteps(thrust.linear),
+		    Travel::InSteps(thrust.angular),
+		    pGear != nullptr ? static_cast<float>(pGear->position) : 1.0f,
+		    pGear == nullptr || pGear->target > 0.0};
 	};
 	Flight flight;
 	flight.step = world.Clock().Step();

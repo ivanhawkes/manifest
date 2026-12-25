@@ -458,8 +458,7 @@ TEST_CASE("A cabin's screen is turned by a key and by a click on its button, and
 }
 
 
-TEST_CASE(
-    "The cabin's lamps are turned by their switch, by key, pad and a click, and kept as they were put")
+TEST_CASE("The cabin's lamps are turned by their switch, by key and a click, and kept as they were put")
 {
 	Cockpit seat{-25.0};
 	const auto lit = [&seat]
@@ -482,7 +481,7 @@ TEST_CASE(
 	const auto kept = [&seat] { return seat.shell.settings.GetString("helm.lamps").value_or("none"); };
 	entt::entity rocker{entt::null};
 	for (const auto [entity, mesh] : seat.scene.view<Scene::MeshComponent>().each())
-		if (mesh.model == Manifest::Client::kSwitchModel)
+		if (mesh.model == Manifest::Client::kLampSwitch.model)
 			rocker = entity;
 	REQUIRE(seat.scene.valid(rocker));
 	CHECK(seat.scene.all_of<Jettison::Animation::SkeletonComponent>(rocker));
@@ -508,7 +507,7 @@ TEST_CASE(
 		others += light.active && !light.castsShadows;
 	CHECK(others >= 1);
 
-	seat.Tap(Jettison::Input::Gamepad::Guide);
+	seat.Tap(Jettison::Input::Keys::Character('t'));
 	CHECK(lit());
 	CHECK(kept() == "true");
 
@@ -540,6 +539,81 @@ TEST_CASE(
 	seat.Frames(1);
 	seat.shell.input.SetButton(Jettison::Input::Keys::Character('t'), false);
 	CHECK_FALSE(lit());
+	CHECK(seat.ui.Problems() == 0);
+}
+
+
+TEST_CASE("The pilot works the landing gear by key, pad and its lever, which goes where the gear does")
+{
+	Cockpit seat{-25.0};
+	const auto thrown = [&seat](std::string_view model)
+	{
+		entt::entity found{entt::null};
+		for (const auto [entity, mesh] : seat.scene.view<Scene::MeshComponent>().each())
+			if (mesh.model == model)
+				found = entity;
+		REQUIRE(seat.scene.valid(found));
+		return found;
+	};
+	const entt::entity lever = thrown(Manifest::Client::kGearLever.model);
+	CHECK(seat.scene.all_of<Jettison::Animation::SkeletonComponent>(lever));
+	CHECK(seat.scene.get<Scene::ClipPlayerComponent>(lever).problem.empty());
+	const auto leans = [&] { return seat.scene.get<Scene::NodePoseComponent>(lever).rotation.x; };
+	const auto glows = [&] { return seat.scene.get<Scene::MeshComponent>(lever).emissiveScale.a; };
+	const auto gear = [&seat] { return seat.game.Model()->Readout().gear; };
+
+	// Where the ship's model has it, in its clip.
+	const entt::entity model = thrown("models/ships/starter-a/starter-a.glb");
+	const auto shown = [&]
+	{
+		const auto *pLayers = seat.scene.try_get<Jettison::Animation::AnimationLayersComponent>(model);
+		REQUIRE(pLayers != nullptr);
+		REQUIRE(pLayers->layers.size() == 1);
+		CHECK(pLayers->layers.front().player.clipName == "gear");
+		return pLayers->layers.front().player.time;
+	};
+	CHECK(gear() == "down");
+	CHECK(leans() < -0.1f);
+	const float out = shown();
+	CHECK(out == doctest::Approx(2.5f));
+	const float lit = glows();
+
+	// Docked, it is the docks': the lever stays.
+	const auto key = Jettison::Input::Keys::Character('n');
+	seat.Tap(key);
+	CHECK(gear() == "down");
+	CHECK(leans() < -0.1f);
+
+	seat.Undock();
+	seat.Tap(key);
+	seat.Frames(20);
+	CHECK(gear() == "moving");
+	CHECK(leans() > 0.1f);
+	CHECK(glows() < lit);
+	CHECK(shown() < out);
+	CHECK(shown() > 0.0f);
+	seat.Frames(180);
+	CHECK(gear() == "up");
+	CHECK(shown() == 0.0f);
+	seat.Tap(Jettison::Input::Gamepad::Guide);
+	seat.Frames(180);
+	CHECK(gear() == "down");
+	CHECK(glows() == lit);
+
+	// By a click on it, where it is in the frame.
+	const Jettison::Render::CameraView camera = Jettison::Render::ActiveCameraView(seat.scene);
+	const glm::dvec3 to =
+	    glm::conjugate(glm::dquat{camera.orientation}) * (PlaceOf(seat.scene, lever) - camera.position);
+	const double half = Jettison::Render::TanHalfFov(camera);
+	const double aspect = double{Cockpit::kWidth} / Cockpit::kHeight;
+	seat.ui.Context().ProcessMouseMove(
+	    static_cast<int>((0.5 + (0.5 * to.x / -to.z / half / aspect)) * Cockpit::kWidth),
+	    static_cast<int>((0.5 - (0.5 * to.y / -to.z / half)) * Cockpit::kHeight), 0);
+	seat.Frames(2);
+	CHECK(glows() > lit);
+	seat.Tap({Jettison::Input::Device::MouseButton, 0});
+	CHECK(gear() == "moving");
+	CHECK_FALSE(seat.game.Model()->Readout().gearOut);
 	CHECK(seat.ui.Problems() == 0);
 }
 
@@ -696,7 +770,7 @@ TEST_CASE("The client hears the ship flown from the camera, and each bus's volum
 		CHECK(PlaceOf(seat.scene, entity) == Jettison::Render::ActiveCameraView(seat.scene).position);
 		CHECK(sound.drive == (sound.sound == "cabin-hum" ? 1.0f : 0.0f));
 	}
-	CHECK(heard == 4);
+	CHECK(heard == 5);
 
 	seat.game.Show(ClientGame::kControls);
 	seat.Frames(1);

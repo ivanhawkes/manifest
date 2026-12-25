@@ -127,7 +127,7 @@ struct TargetReadings
 };
 
 // The docking page: the target, with the speed and how fast the ship nears it until it is landing, and
-// from there the clamp's five limits.
+// from there the clamp's five limits and the landing gear.
 struct DockingReadings
 {
 	TargetReadings target;
@@ -139,6 +139,9 @@ struct DockingReadings
 	ScreenLimit top;
 	ScreenLimit nose;
 	ScreenLimit match;
+
+	// HelmReadout::gear, while landing.
+	std::string gear;
 
 	bool operator==(const DockingReadings &) const = default;
 };
@@ -185,8 +188,8 @@ ThrustReadings ReadThrust(const HelmReadout &readout);
 StoresReadings ReadStoresPage(const HelmReadout &readout, std::string_view stage);
 
 // A line every page has at its foot: hard (a landing too fast, with its speed), damage and owed (with
-// their credits), oxygen, mass or pellets (low), docks (they fly the ship) or assist (it is off); empty
-// for none.
+// their credits), gear (up by its berth), oxygen, mass or pellets (low), docks (they fly the ship) or
+// assist (it is off); empty for none.
 struct CabinWarning
 {
 	std::string name;

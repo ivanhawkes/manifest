@@ -130,6 +130,13 @@ write(
 	),
 )
 
+# The landing gear: its jacks' motors as they run, with the wash of the fluid they push; and a leg home against its stop,
+# with the lock behind it.
+JACKS = ((92, 1.0, 3), (184, 0.7, 4), (276, 0.35, 6), (552, 0.2, 9), (828, 0.08, 14))
+write('hull-gear', loop('jacks', 5, lambda f: 0.1 * band(f, 60, 140, 900, 2600) * (300 / np.maximum(f, 1)) ** 0.5 + rings(f, JACKS)))
+STOP = ((44, 1.0, 0.18), (76, 0.8, 0.12), (131, 0.5, 0.08), (305, 0.2, 0.04))
+write('hull-gear-home', once(blow('stop', 1.0, STOP, 0.3, 0.008) + 0.5 * blow('lock', 1.0, LATCH, 0.2, 0.006, 0.13)))
+
 # The cabin's air: its fans' note, well over the drive's, and what they move.
 FANS = ((118, 14, 0.06), (236, 9, 0.06), (354, 4, 0.08))
 write(

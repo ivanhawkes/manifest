@@ -209,12 +209,15 @@ TEST_CASE("The docking page has the way and the speed to the berth, and over it 
 	helm.distance = 49.0;
 	helm.across = {3.21, 2.0, false};
 	helm.nose = {4.0, 15.0, true};
+	helm.gear = "up";
+	CHECK(held.gear.empty());
 	const DockingReadings landing = ReadDocking(helm, "landing");
 	CHECK(landing.target.stage == "landing");
 	CHECK(landing.target.distance == ScreenFigure{49.0, 0});
 	CHECK(landing.across.value == ScreenFigure{3.2, 1});
 	CHECK_FALSE(landing.across.met);
 	CHECK(landing.nose.met);
+	CHECK(landing.gear == "up");
 	CHECK(landing.nose.limit == 15.0);
 	helm.bearing = 170;
 	helm.speed = 9.0;
@@ -269,6 +272,13 @@ TEST_CASE(
 	// While there is one, no screen is without.
 	helm.pelletsLow = true;
 	CHECK(names(helm) == Names{"pellets", "pellets", "pellets"});
+
+	// The gear, which the docks put out where they fly.
+	helm.gearWarning = true;
+	CHECK(names(helm) == Names{"gear", "pellets", "gear"});
+	helm.autoDocking = true;
+	CHECK(names(helm) == Names{"pellets", "docks", "pellets"});
+	helm.gearWarning = helm.autoDocking = false;
 	helm.assist = false;
 	CHECK(names(helm) == Names{"pellets", "assist", "pellets"});
 	helm.autoDocking = true;

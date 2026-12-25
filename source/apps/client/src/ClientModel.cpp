@@ -435,6 +435,9 @@ void RegisterTypes()
 		    .Field<&HelmReadout::assist>("assist", kSaved)
 		    .Field<&HelmReadout::reference>("reference", kSaved)
 		    .Field<&HelmReadout::speed>("speed", kSaved)
+		    .Field<&HelmReadout::gear>("gear", kSaved)
+		    .Field<&HelmReadout::gearOut>("gearOut", kSaved)
+		    .Field<&HelmReadout::gearWarning>("gearWarning", kSaved)
 		    .Field<&HelmReadout::berth>("berth", kSaved)
 		    .Field<&HelmReadout::distance>("distance", kSaved)
 		    .Field<&HelmReadout::bearing>("bearing", kSaved)
@@ -530,7 +533,8 @@ void RegisterTypes()
 		    .Field<&DockingReadings::height>("height", kSaved)
 		    .Field<&DockingReadings::top>("top", kSaved)
 		    .Field<&DockingReadings::nose>("nose", kSaved)
-		    .Field<&DockingReadings::match>("match", kSaved);
+		    .Field<&DockingReadings::match>("match", kSaved)
+		    .Field<&DockingReadings::gear>("gear", kSaved);
 		RegisterType<ThrustReadings>("Manifest.Client.ThrustReadings")
 		    .Field<&ThrustReadings::ahead>("ahead", kSaved)
 		    .Field<&ThrustReadings::right>("right", kSaved)
@@ -645,6 +649,7 @@ void RegisterTypes()
 		    .Field<&ShipLook::buttons>("buttons", kSaved)
 		    .Field<&ShipLook::lamps>("lamps", kSaved)
 		    .Field<&ShipLook::lampSwitch>("lampSwitch", kSaved)
+		    .Field<&ShipLook::gearLever>("gearLever", kSaved)
 		    .Field<&ShipLook::glows>("glows", kSaved);
 		RegisterType<FineRow>("Manifest.Client.FineRow")
 		    .Field<&FineRow::companyId>("companyId", kSaved)
@@ -3492,6 +3497,21 @@ Receipt ClientModel::Undock()
 	namespace Journeys = Manifest::Travel;
 	return Send(
 	    Journeys::kUndock, Journeys::kHelmVersion, Journeys::Undock{ChosenShip(m_screen)->shipId});
+}
+
+
+Receipt ClientModel::Gear(bool out)
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	namespace Journeys = Manifest::Travel;
+	const Receipt receipt = Send(
+	    Journeys::kGear, Journeys::kHelmVersion, Journeys::Gear{ChosenShip(m_screen)->shipId, out});
+
+	// Over a connection, predicted from the step it is sent at, as a Fly is.
+	if (m_pPrediction && receipt.status == Receipt::Status::Queued)
+		m_pPrediction->Gear(out);
+	return receipt;
 }
 
 

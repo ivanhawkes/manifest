@@ -154,6 +154,18 @@ struct Hosted
 	}
 
 
+	Result Gear(bool out, const Actor &actor = kAda)
+	{
+		return Run(actor, Travel::kGear, Travel::kHelmVersion, Travel::Gear{"Ship1", out});
+	}
+
+
+	const Jettison::Physics::Part &GearPart() const
+	{
+		return world.Registry().get<Jettison::Physics::Parts>(Ship()).parts.front();
+	}
+
+
 	// The ship's helm taken at its pad and the ship lifted off it, held for its pilot.
 	void Lifted()
 	{
@@ -385,6 +397,7 @@ TEST_CASE(
 	        "manifest.brokers",
 	        "manifest.policy",
 	        "spatial",
+	        "parts",
 	        "steering",
 	        "flight",
 	        "physics",
@@ -395,6 +408,7 @@ TEST_CASE(
 	        std::string{Travel::kSystem},
 	        std::string{Travel::kHelmSystem},
 	        std::string{Travel::kRescueSystem},
+	        std::string{Travel::kGearSystem},
 	        std::string{Travel::kPassengerSystem},
 	        std::string{Travel::kDamageSystem},
 	        std::string{Company::kLifeSupportSystem},
@@ -875,6 +889,110 @@ TEST_CASE("The helm is refused while a journey departs, clears or cruises, and t
 	REQUIRE(hosted.Helm(false) == Result::Succeeded);
 	CHECK(registry.get<Dock::Docking>(ship).fly);
 	CHECK(hosted.RunJourney().back() == Leg::Arrived);
+}
+
+
+TEST_CASE("The docks work a ship's gear: out until it is clear, up for the journey, out to land")
+{
+	Hosted hosted;
+	const entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship();
+	const std::string belly = "hull-lone-trader-starter-belly";
+	hosted.Step();
+	CHECK(Travel::GearOut(registry, ship));
+	CHECK(registry.get<Jettison::Physics::Body>(ship).shape == belly + "+gear");
+
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
+	bool arrivedUp = false;
+	for (std::uint64_t step = 0; step < kJourneySteps && hosted.Journey().leg != Leg::Arrived; ++step)
+	{
+		hosted.Step();
+		const auto *pDocking = registry.try_get<Dock::Docking>(ship);
+		if (pDocking && pDocking->stage == Dock::Stage::Leaving)
+			CHECK(Travel::GearOut(registry, ship));
+		// A ship cruising has no body, so its shape with the gear up is seen on the way in.
+		const auto *pBody = registry.try_get<Jettison::Physics::Body>(ship);
+		if (hosted.Journey().leg == Leg::Arriving && pBody && hosted.GearPart().position == 0.0)
+		{
+			arrivedUp = true;
+			CHECK(pBody->shape == belly);
+		}
+	}
+	CHECK(arrivedUp);
+	CHECK(hosted.Journey().leg == Leg::Arrived);
+	CHECK(Travel::GearOut(registry, ship));
+}
+
+
+TEST_CASE("A pilot works the gear, and a ship brought down with it up is clamped only once it is out")
+{
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship();
+
+	// A second with its pilot holding the helm, which is left with no Fly.
+	const auto second = [](Hosted &flown)
+	{
+		REQUIRE(flown.Fly({"Ship1", {}, {}, true, std::string{kPhestos}}) == Result::Succeeded);
+		for (int step = 1; step < 60; ++step)
+			flown.Step();
+	};
+	CHECK(hosted.Gear(false) == Result::NotAuthorised);
+	REQUIRE(hosted.Helm(true) == Result::Succeeded);
+	CHECK(hosted.Gear(false) == Result::NotAuthorised);
+	REQUIRE(hosted.Undock() == Result::Succeeded);
+	for (int wait = 0; wait < 60 && registry.all_of<Dock::Docking>(ship); ++wait)
+		second(hosted);
+	REQUIRE_FALSE(registry.all_of<Dock::Docking>(ship));
+
+	// Left as its pilot has it: out, then drawn up, and saved part way.
+	CHECK(Travel::GearOut(registry, ship));
+	REQUIRE(hosted.Gear(false) == Result::Succeeded);
+	second(hosted);
+	CHECK(hosted.GearPart().position > 0.0);
+	CHECK(hosted.GearPart().position < 1.0);
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	for (int wait = 0; wait < 3; ++wait)
+	{
+		second(loaded);
+		second(hosted);
+	}
+	CHECK(hosted.GearPart().position == 0.0);
+	CHECK(loaded.GearPart() == hosted.GearPart());
+
+	// Its pad asked for, and the ship held within the clamp's reach there: not clamped.
+	REQUIRE(hosted.Go(kAda, kPhestos) == Result::Succeeded);
+	for (int step = 0; step < 60 && !registry.all_of<Dock::Docking>(ship); ++step)
+		hosted.Step();
+	REQUIRE(registry.all_of<Dock::Docking>(ship));
+	const auto stage = [&] { return registry.get<Dock::Docking>(ship).stage; };
+	const auto putOn = [&]
+	{
+		const entt::entity berth = registry.get<Dock::Docking>(ship).berth;
+		const auto &at = registry.get<Jettison::Sim::Transform>(berth);
+		const double rest =
+		    hosted.fleet->Content().dockHulls.at("hull-lone-trader-starter").height * 0.5;
+		registry.replace<Jettison::Sim::Transform>(
+		    ship, Jettison::Sim::Transform{
+		              at.position + at.orientation * glm::dvec3{0.0, rest, 0.0}, at.orientation});
+		registry.replace<Jettison::Physics::Velocity>(
+		    ship, registry.get<Jettison::Physics::Velocity>(registry.get<Dock::Berth>(berth).platform));
+	};
+	putOn();
+	second(hosted);
+	CHECK(stage() == Dock::Stage::Inbound);
+	CHECK(hosted.Record().dockedAt.empty());
+
+	// The gear put out, it is.
+	REQUIRE(hosted.Gear(true) == Result::Succeeded);
+	for (int wait = 0; wait < 5 && stage() != Dock::Stage::Docked; ++wait)
+	{
+		putOn();
+		second(hosted);
+	}
+	CHECK(stage() == Dock::Stage::Docked);
+	CHECK(Travel::GearOut(registry, ship));
 }
 
 

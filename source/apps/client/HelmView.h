@@ -24,6 +24,7 @@
 #include "BuggyView.h"
 #include "CabinButtons.h"
 #include "CabinLamps.h"
+#include "CabinThrow.h"
 #include "StationView.h"
 #include "Thrusters.h"
 
@@ -34,6 +35,14 @@ struct VehicleDefinition;
 
 namespace Manifest::Client
 {
+// The lever of a ship's landing gear, down for out.
+inline constexpr CabinThrow::Kind kGearLever{
+    "models/ships/cabin-lever/cabin-lever.glb",
+    "animations/cabin-lever.clip.yaml",
+    "lever",
+    0.18f,
+    {0.02, 0.05, 0.05}};
+
 // The helm's view in the shell's scene (docs/client.md, "The helm"): while the player holds a ship's
 // helm, proxies of the ship, the station it flies by with its pads (StationView) and the ships near
 // it, each ship drawn by its look (ShipLook) with what its thrusters fire, and the engine's pilot
@@ -83,6 +92,12 @@ class HelmView
 		return m_lamps;
 	}
 
+	// The lever of its landing gear, in a cabin that has one.
+	CabinThrow &GearLever()
+	{
+		return m_gearLever;
+	}
+
 	// Where the other ships in sight are in the world shown.
 	std::vector<glm::dvec3> NearbyAt(const entt::registry &world) const;
 
@@ -127,6 +142,9 @@ class HelmView
 	{
 		Jettison::Sim::Transform at;
 		Jettison::Physics::Thrust thrust;
+
+		// How far out its landing gear is, for a hull with any.
+		std::optional<double> gear;
 	};
 
 	// A ship in sight of the one flown, by its ID and the dock hull it is drawn as: an entity of the
@@ -173,6 +191,9 @@ class HelmView
 	    Jettison::App::Shell &shell, const Manifest::Travel::Fleet &fleet,
 	    const Prediction *pPrediction);
 
+	// The ship's landing gear on its model, where the world shown or the server has it.
+	static void ShowGear(Jettison::App::Shell &shell, const ShownShip &ship);
+
 	// The station's pads as the flown ship finds them, and its landing light, and what its clamps and
 	// its buggies have to do at each, which Animate moves them by.
 	void ShowStation(
@@ -188,6 +209,7 @@ class HelmView
 	ShownShip m_flown;
 	CabinButtons m_buttons;
 	CabinLamps m_lamps;
+	CabinThrow m_gearLever;
 	entt::entity m_landingLight{entt::null};
 	entt::entity m_stationProxy{entt::null};
 	ShownStation m_shownStation;

@@ -35,6 +35,7 @@ lamps:
 glows:
   - {at: [0, 0.0051, -0.31122], facing: [0, -0.0995, -0.99504], along: [0.08163, 0, 0], width: 0.00000, glow: 0, reach: 0.09184}
 lampSwitch: {at: [-0.02143, 0.0078, -0.35615], facing: [0, 0.76194, 0.64765]}
+gearLever: {at: [0.02143, 0.00745, -0.35645], facing: [0, 0.76194, 0.64765]}
 ports:
   - {at: [0.23673, -0.00102, 0.5], exhaust: [0, 0, 1], radius: 0.04684, kind: Engine}
   - {at: [-0.23673, -0.00102, 0.5], exhaust: [0, 0, 1], radius: 0.04684, kind: Engine}
