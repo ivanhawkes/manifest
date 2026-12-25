@@ -139,6 +139,15 @@ void PayHaul(
 }
 
 
+const Hauled *FindHauled(
+    const std::vector<Hauled> &goods, std::string_view venueId, std::string_view itemId)
+{
+	const HoldingKey key{venueId, itemId};
+	const auto at = std::ranges::lower_bound(goods, key, {}, HauledKeyOf);
+	return at == goods.end() || HauledKeyOf(*at) != key ? nullptr : &*at;
+}
+
+
 Hauled &HauledAt(std::vector<Hauled> &goods, std::string_view venueId, std::string_view itemId)
 {
 	const HoldingKey key{venueId, itemId};

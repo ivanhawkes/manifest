@@ -2398,36 +2398,19 @@ bool Workable(
 }
 
 
-// Whether what the row makes has stopped selling (D-144): of the totes the employer holds of it at the
-// row's venue, more than production.unsoldBatches are left once its recipes' next inputs are kept.
-bool Glutted(
-    const entt::registry &registry, const Rules &rules, const Economy &economy, const Row &row,
-    std::uint64_t batch, std::uint64_t held)
-{
-	const std::uint64_t most = rules.production.unsoldBatches * batch;
-	if (held <= most)
-		return false;
-	std::uint64_t kept = 0;
-	for (const Row &other : economy.made)
-		if (other.pRecipe != nullptr && other.venueId == row.venueId &&
-		    Workable(registry, rules, economy.regionId, other))
-			if (const std::optional<World::Batch> next = Plan(rules, other))
-				for (const Content::ItemTotes &input : InputsOf(other, *next))
-					if (input.itemId == row.itemId)
-						kept += input.totes;
-	return held > most + kept;
-}
-
-
-// The batch the row starts with what the held function says the employer holds of each input at the
-// row's venue: the planned one, or the whole runs of its recipe those cover, none with none.
-template <typename Held>
-std::optional<World::Batch> Startable(const Rules &rules, const Row &row, Held held)
+// The batch the row starts with what has landed of each input in its employer's store (L128): the
+// planned one, or the whole runs of its recipe those cover, none with none.
+std::optional<World::Batch> Startable(
+    const Rules &rules, const Row &row, const std::vector<World::Hauled> &store)
 {
 	std::uint64_t runs = kPlannedRuns;
 	if (row.pRecipe != nullptr)
 		for (const Content::ItemTotes &input : row.pRecipe->inputs)
-			runs = std::min(runs, held(input.itemId) / std::max<std::uint64_t>(input.totes, 1));
+		{
+			const World::Hauled *pHeld = World::FindHauled(store, row.venueId, input.itemId);
+			runs = std::min(
+			    runs, (pHeld == nullptr ? 0 : pHeld->ground) / std::max<std::uint64_t>(input.totes, 1));
+		}
 	return runs == 0 ? std::nullopt : Plan(rules, row, runs);
 }
 
@@ -2487,59 +2470,55 @@ std::vector<World::Lot> ReservesOf(
 }
 
 
-// The totes of what the row makes from the land that are not yet in its venue's warehouse (L49).
+// The totes of what the row makes that are not yet in its venue's warehouse (L49).
 std::uint64_t Unhauled(const World::Production &production, const Row &row)
 {
-	const auto made = std::ranges::find_if(
-	    production.made, [&](const World::Hauled &each)
-	    { return each.venueId == row.venueId && each.itemId == row.itemId; });
-	return made == production.made.end() ? 0 : made->ground + made->moving;
+	const World::Hauled *pMade = World::FindHauled(production.made, row.venueId, row.itemId);
+	return pMade == nullptr ? 0 : pMade->ground + pMade->moving;
 }
 
 
 // The batch the row can begin, at the wage paid: the planned one, or as many whole runs of its recipe
-// as the employer holds the inputs of, by what the held function says it has free of each item at the
-// row's venue, or as many totes as its region's reserve of it has left. None when its balance does not
-// cover the wages, it holds no run's inputs or is not selling what it makes, or when it would leave the
-// region, of the given population, too few people. Production asks it of the step's ledger, and the
-// forecast of when a step is due asks it of the registry.
-template <typename Held>
+// as the employer's store has the inputs of, or as many totes as its region's reserve of it has left.
+// None when its balance does not cover the wages, no run's inputs have landed, or when it would leave
+// the region, of the given population, too few people; nor while what it makes has stopped selling
+// (D-144), more than production.unsoldBatches of it held, the totes free at the row's venue given and
+// those not yet hauled there. Production asks it of the step's ledger, and the forecast of when a step
+// is due asks it of the registry.
 std::optional<World::Batch> Beginning(
     const entt::registry &registry, const Rules &rules, const Economy &economy, const Row &row,
     double population, std::int64_t balance, const World::Production &production,
-    const std::vector<World::Lot> &reserves, Held held)
+    const std::vector<World::Lot> &reserves, std::uint64_t unsold)
 {
 	const std::optional<World::Batch> planned = Plan(rules, row);
 	const World::Lot *pReserve = ReserveOf(reserves, row);
 	if (!planned || (pReserve != nullptr && pReserve->totes == 0) ||
 	    !Workable(registry, rules, economy.regionId, row) ||
 	    Depopulates(rules, row, *planned, population) ||
-	    Glutted(
-	        registry, rules, economy, row, planned->totes,
-	        held(row.itemId) + Unhauled(production, row)))
+	    unsold + Unhauled(production, row) > rules.production.unsoldBatches * planned->totes)
 		return std::nullopt;
 	std::optional<World::Batch> batch = AtWage(
-	    pReserve != nullptr && pReserve->totes < planned->totes ? Plan(rules, row, pReserve->totes)
-	                                                            : Startable(rules, row, held),
+	    pReserve != nullptr && pReserve->totes < planned->totes
+	        ? Plan(rules, row, pReserve->totes)
+	        : Startable(rules, row, production.store),
 	    PaidBps(registry, rules, economy.regionId));
 	return batch && balance >= batch->wages ? std::move(batch) : std::nullopt;
 }
 
 
 // The row's next batch (Beginning), its wages reserved from the employer's account, its inputs used
-// from its holdings at the row's venue and what it digs from the reserves, which go to events; none
-// when it can begin none.
+// from its store on the ground and what it digs from the reserves, which go to events; none when it
+// can begin none.
 std::optional<World::Batch> Start(
     const entt::registry &registry, Ledger &ledger, const Rules &rules, const Economy &economy,
-    const Row &row, double population, const World::Production &production,
-    std::vector<World::Lot> &reserves, std::vector<EconomyEvent> &events)
+    const Row &row, double population, World::Production &production, std::vector<World::Lot> &reserves,
+    std::vector<EconomyEvent> &events)
 {
 	const std::string &regionId = economy.regionId;
 	World::Account &account = ledger.Account(Kind::EmployerAccount, regionId);
 	std::optional<World::Batch> batch = Beginning(
 	    registry, rules, economy, row, population, account.balance, production, reserves,
-	    [&](const std::string &itemId)
-	    { return ledger.Holding(Kind::Employer, regionId, row.venueId, itemId).available; });
+	    ledger.Holding(Kind::Employer, regionId, row.venueId, row.itemId).available);
 	if (!batch)
 		return std::nullopt;
 	if (World::Lot *pReserve = ReserveOf(reserves, row))
@@ -2547,9 +2526,10 @@ std::optional<World::Batch> Start(
 	const std::vector<Content::ItemTotes> inputs = InputsOf(row, *batch);
 	for (const Content::ItemTotes &input : inputs)
 	{
-		ledger.Holding(Kind::Employer, regionId, row.venueId, input.itemId).available -= input.totes;
+		World::HauledAt(production.store, row.venueId, input.itemId).ground -= input.totes;
 		events.emplace_back(Consumed{input.itemId, input.totes, row.venueId});
 	}
+	World::Settled(production.store);
 	account.balance -= batch->wages;
 	return batch;
 }
@@ -2614,11 +2594,9 @@ struct Worked
 };
 
 
-// The region's batches worked for a step at its rate; a finished batch's totes are on the ground where
-// they were made from the land, to be hauled up (Haul), or in the employer's holding at its venue where
-// a recipe made them, in the station's own works, and the rest of its wages are paid, and the next
-// starts with the work left. A finished batch with no room for its totes waits, finished, for room.
-// Nothing is worked in a strike.
+// The region's batches worked for a step at its rate; a finished batch's totes are on the ground, to be
+// hauled up (Haul), and the rest of its wages are paid, and the next starts with the work left. A
+// finished batch with no room for its totes waits, finished, for room. Nothing is worked in a strike.
 Worked Working(
     const entt::registry &registry, const Rules &rules, const Economy &economy, double fixedStep,
     std::uint64_t step)
@@ -2690,20 +2668,9 @@ Worked Working(
 			}
 			batch->progress = batch->duration;
 			work -= left;
-			if (row.pRecipe == nullptr)
-			{
-				if (Unhauled(production, row) > Core::kMaxWarehouseTotes - batch->totes)
-					break;
-				World::HauledAt(production.made, row.venueId, row.itemId).ground += batch->totes;
-			}
-			else
-			{
-				World::Holding &holding =
-				    ledger.Holding(Kind::Employer, economy.regionId, row.venueId, row.itemId);
-				if (holding.available + holding.reserved > Core::kMaxWarehouseTotes - batch->totes)
-					break;
-				holding.available += batch->totes;
-			}
+			if (Unhauled(production, row) > Core::kMaxWarehouseTotes - batch->totes)
+				break;
+			World::HauledAt(production.made, row.venueId, row.itemId).ground += batch->totes;
 			if (Emigrates(rules, row))
 				population = std::max(0.0, population - PeopleIn(rules, row, *batch));
 			worked.events.emplace_back(Produced{row.itemId, batch->totes, row.venueId});
@@ -2828,8 +2795,53 @@ void Payroll(SimWorld &world, const Rules &rules)
 }
 
 
-// A region's goods of an item waiting at a venue for its shuttles: its employer's to go up or its
-// households' to go down.
+// Totes by venue and item.
+using TotesAt = std::map<std::pair<std::string, std::string>, std::uint64_t>;
+
+
+// How many of the row's planned batches its employer keeps the inputs of (DrawsKept), as fast as it is
+// worked now.
+std::uint64_t BatchesKept(
+    const entt::registry &registry, const Rules &rules, const Economy &economy, const Row &row,
+    const World::Batch &planned)
+{
+	const entt::entity region = rules.identities.Require(Kind::Region, economy.regionId);
+	const double rate =
+	    WorkedAt(registry, rules, region) * RankRate(
+	                                            rules, registry.get<const World::Knowledge>(region),
+	                                            registry.get<const World::Facilities>(region), row);
+	return DrawsKept(planned.duration / rate, rules.pContent->tuning.haulage.pantryHours);
+}
+
+
+// What the region's employer keeps in store for its own use (L128): the inputs of the next batches of
+// each row it may work.
+TotesAt Wanted(const entt::registry &registry, const Rules &rules, const Economy &economy)
+{
+	TotesAt wanted;
+	for (const Row &row : economy.made)
+		if (row.pRecipe != nullptr && Workable(registry, rules, economy.regionId, row))
+			if (const std::optional<World::Batch> planned = Plan(rules, row))
+				for (const Content::ItemTotes &input : InputsOf(row, *planned))
+					wanted[{row.venueId, input.itemId}] +=
+					    input.totes * BatchesKept(registry, rules, economy, row, *planned);
+	return wanted;
+}
+
+
+// What the employer has of the item for its own use there: in its store or on its way to it, and what
+// it has made and not yet sent up, of which the next round keeps what the store lacks (Haul).
+std::uint64_t Kept(
+    const World::Production &production, const std::string &venueId, const std::string &itemId)
+{
+	const World::Hauled *pStored = World::FindHauled(production.store, venueId, itemId);
+	const World::Hauled *pMade = World::FindHauled(production.made, venueId, itemId);
+	return (pStored == nullptr ? 0 : pStored->ground + pStored->moving) +
+	       (pMade == nullptr ? 0 : pMade->ground);
+}
+
+
+// A region's goods of an item waiting at a venue for its shuttles.
 struct Load
 {
 	const Economy *pEconomy{nullptr};
@@ -2840,7 +2852,8 @@ struct Load
 
 
 // The totes an hour the venue's shuttles carry: haulage.headroom times what its market is laid out to
-// have made from the land there and its regions' people use, at least leastTotesPerHour.
+// have made there, and used by the recipes that make it and by its regions' people, at least
+// leastTotesPerHour.
 std::uint64_t Capacity(const entt::registry &registry, const Rules &rules, const std::string &venueId)
 {
 	const Content::HaulageTuning &tuning = rules.pContent->tuning.haulage;
@@ -2848,8 +2861,15 @@ std::uint64_t Capacity(const entt::registry &registry, const Rules &rules, const
 	for (const Economy &economy : rules.economies)
 	{
 		for (const Row &row : economy.made)
-			if (row.venueId == venueId && row.pRecipe == nullptr)
-				perDay += row.perDay / rules.unitsPerTote.at(row.itemId);
+			if (row.venueId == venueId)
+			{
+				const double made = row.perDay / rules.unitsPerTote.at(row.itemId);
+				perDay += made;
+				if (row.pRecipe != nullptr)
+					for (const Content::ItemTotes &input : row.pRecipe->inputs)
+						perDay += made * static_cast<double>(input.totes) /
+						          static_cast<double>(row.pRecipe->outputs.front().totes);
+			}
 		if (economy.venueId != venueId)
 			continue;
 		const double thousands =
@@ -2869,12 +2889,19 @@ std::uint64_t Capacity(const entt::registry &registry, const Rules &rules, const
 }
 
 
-// The loads set out as far as the room given goes, shared among them (Rationed), each region's owner
-// paying once for all of its own: as far as its account goes, for a station may strand neither a
-// region's people nor its industry. The totes that set out.
+enum class Way
+{
+	Up,
+	Down
+};
+
+
+// The loads, all of one kind of owner, set out as far as the room given goes, shared among them
+// (Rationed), each region's owner paying once for all of its own: as far as its account goes, for a
+// station may strand neither a region's people nor its industry. The totes that set out.
 std::uint64_t SetOut(
     SimWorld &world, const Rules &rules, const std::string &venueId, const std::vector<Load> &loads,
-    std::uint64_t room)
+    Way way, std::uint64_t room)
 {
 	entt::registry &registry = world.Registry();
 	std::vector<std::uint64_t> wanted;
@@ -2888,7 +2915,7 @@ std::uint64_t SetOut(
 		if (sent[at] == 0)
 			continue;
 		const entt::entity owner = rules.identities.Require(load.owner, load.pEconomy->regionId);
-		if (load.owner == Kind::Employer)
+		if (way == Way::Up)
 		{
 			World::Hauled &made =
 			    World::HauledAt(registry.get<World::Production>(owner).made, venueId, load.itemId);
@@ -2901,8 +2928,10 @@ std::uint64_t SetOut(
 			ledger.Holding(load.owner, load.pEconomy->regionId, venueId, load.itemId).available -=
 			    sent[at];
 			ledger.Commit();
-			World::HauledAt(registry.get<World::Pantry>(owner).store, venueId, load.itemId).moving +=
-			    sent[at];
+			std::vector<World::Hauled> &store = load.owner == Kind::Employer
+			                                        ? registry.get<World::Production>(owner).store
+			                                        : registry.get<World::Pantry>(owner).store;
+			World::HauledAt(store, venueId, load.itemId).moving += sent[at];
 		}
 		worth[load.pEconomy] += Decimal::FromRaw(rules.basePrices.at(load.itemId)).ToDouble() *
 		                        rules.unitsPerTote.at(load.itemId) * static_cast<double>(sent[at]);
@@ -2923,14 +2952,17 @@ std::uint64_t SetOut(
 
 
 // The hour's round of every venue's shuttles (L49): what set out the hour before lands, in its
-// employer's holding as far as the warehouse has room, or on the ground with its households; then what
-// they have bought sets out down to them, and what the employers have made from the land up, in what
-// room that and the companies' own goods leave, which go up next (Company::kExtractionSystem).
+// employer's holding as far as the warehouse has room, or on the ground with those who use it; the
+// employers keep what their stores lack of what they have made (L128), which never leaves the ground;
+// then what the households have bought sets out down to them, then what the employers have for their
+// own use, and what the employers have made up, in what room that and the companies' own goods leave,
+// which go up next (Company::kExtractionSystem).
 void Haul(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Haul");
 	entt::registry &registry = world.Registry();
 	std::map<std::string, std::vector<Load>, std::less<>> down;
+	std::map<std::string, std::vector<Load>, std::less<>> used;
 	std::map<std::string, std::vector<Load>, std::less<>> up;
 	for (const Economy &economy : rules.economies)
 	{
@@ -2940,21 +2972,20 @@ void Haul(SimWorld &world, const Rules &rules)
 
 		// What they use, each once: a colony's people hold the goods of its terraforming at the venue
 		// too.
-		std::set<std::string> used;
+		std::set<std::string> eaten;
 		for (const Need &need : rules.needs)
-			used.insert(need.items.begin(), need.items.end());
+			eaten.insert(need.items.begin(), need.items.end());
 		for (const Row &row : economy.wanted)
-			used.insert(row.itemId);
-		for (const std::string &itemId : used)
+			eaten.insert(row.itemId);
+		for (const std::string &itemId : eaten)
 			if (const std::uint64_t held = Available(registry, household, economy.venueId, itemId);
 			    held > 0)
 				down[economy.venueId].push_back({&economy, Kind::Household, itemId, held});
 
 		Ledger ledger{registry, rules.identities};
-		std::vector<World::Hauled> &made =
-		    registry.get<World::Production>(rules.identities.Require(Kind::Employer, economy.regionId))
-		        .made;
-		for (World::Hauled &each : made)
+		World::Production &production =
+		    registry.get<World::Production>(rules.identities.Require(Kind::Employer, economy.regionId));
+		for (World::Hauled &each : production.made)
 		{
 			World::Holding &holding =
 			    ledger.Holding(Kind::Employer, economy.regionId, each.venueId, each.itemId);
@@ -2962,11 +2993,36 @@ void Haul(SimWorld &world, const Rules &rules)
 			    std::min(each.moving, Core::kMaxWarehouseTotes - holding.available - holding.reserved);
 			holding.available += landed;
 			each.moving -= landed;
-			if (each.ground > 0)
-				up[each.venueId].push_back({&economy, Kind::Employer, each.itemId, each.ground});
+		}
+		for (World::Hauled &each : production.store)
+			each.ground += std::exchange(each.moving, 0);
+		for (const auto &[key, totes] : Wanted(registry, rules, economy))
+		{
+			const auto &[venueId, itemId] = key;
+			const World::Hauled *pStored = World::FindHauled(production.store, venueId, itemId);
+			const std::uint64_t stored = pStored == nullptr ? 0 : pStored->ground;
+			std::uint64_t lacking = totes - std::min(totes, stored);
+			if (lacking == 0)
+				continue;
+			if (World::FindHauled(production.made, venueId, itemId) != nullptr)
+			{
+				World::Hauled &made = World::HauledAt(production.made, venueId, itemId);
+				const std::uint64_t kept = std::min(lacking, made.ground);
+				made.ground -= kept;
+				World::HauledAt(production.store, venueId, itemId).ground += kept;
+				lacking -= kept;
+			}
+			const std::uint64_t held =
+			    ledger.Holding(Kind::Employer, economy.regionId, venueId, itemId).available;
+			if (const std::uint64_t sent = std::min(lacking, held); sent > 0)
+				used[venueId].push_back({&economy, Kind::Employer, itemId, sent});
 		}
 		ledger.Commit();
-		World::Settled(made);
+		World::Settled(production.store);
+		World::Settled(production.made);
+		for (const World::Hauled &each : production.made)
+			if (each.ground > 0)
+				up[each.venueId].push_back({&economy, Kind::Employer, each.itemId, each.ground});
 	}
 	for (const std::string &venueId : rules.venueOrder)
 	{
@@ -2976,9 +3032,12 @@ void Haul(SimWorld &world, const Rules &rules)
 			return found == waiting.end() ? std::vector<Load>{} : found->second;
 		};
 		const std::vector<Load> bought = loads(down);
+		const std::vector<Load> kept = loads(used);
 		const std::vector<Load> produced = loads(up);
 		World::Haulage round{.capacity = Capacity(registry, rules, venueId)};
-		round.down = SetOut(world, rules, venueId, bought, round.capacity);
+		for (const std::vector<Load> *pLoads : {&bought, &kept})
+			round.down +=
+			    SetOut(world, rules, venueId, *pLoads, Way::Down, round.capacity - round.down);
 
 		// A batch is a day's goods at once, hours of the shuttles' room, so what companies' projects
 		// have waiting, an hour's at a time, keeps its room ahead of it.
@@ -2988,27 +3047,13 @@ void Haul(SimWorld &world, const Rules &rules)
 				for (const World::Lot &lot : extraction.surface)
 					mined += lot.totes;
 		const std::uint64_t room = round.capacity - round.down;
-		round.up = SetOut(world, rules, venueId, produced, room - std::min(room, mined));
-		for (const std::vector<Load> *pLoads : {&bought, &produced})
+		round.up = SetOut(world, rules, venueId, produced, Way::Up, room - std::min(room, mined));
+		for (const std::vector<Load> *pLoads : {&bought, &kept, &produced})
 			for (const Load &load : *pLoads)
 				round.waiting += load.totes;
 		round.waiting -= round.down + round.up;
 		registry.replace<World::Haulage>(rules.identities.Require(Kind::Market, venueId), round);
 	}
-}
-
-
-// What the next batch of each of the employer's rows it may work uses, by venue and item.
-std::map<std::pair<std::string, std::string>, std::uint64_t> KeptInputs(
-    const entt::registry &registry, const Rules &rules, const Economy &economy)
-{
-	std::map<std::pair<std::string, std::string>, std::uint64_t> kept;
-	for (const Row &row : economy.made)
-		if (row.pRecipe != nullptr && Workable(registry, rules, economy.regionId, row))
-			if (const std::optional<World::Batch> batch = Plan(rules, row))
-				for (const Content::ItemTotes &input : InputsOf(row, *batch))
-					kept[{row.venueId, input.itemId}] += input.totes;
-	return kept;
 }
 
 
@@ -3043,7 +3088,7 @@ void Gained(entt::registry &registry, const Rules &rules, const Economy &economy
 }
 
 
-// Each employer sells everything it has made, but its next batches' inputs, into the bids at its
+// Each employer sells everything it has made, but what its store lacks (Wanted), into the bids at its
 // venue, down to a floor, a share of its base price (D-102): what does not sell at once stays in its
 // warehouse, offered again next turn.
 void Sell(SimWorld &world, const Rules &rules)
@@ -3057,14 +3102,18 @@ void Sell(SimWorld &world, const Rules &rules)
 		const std::vector<World::Holding> holdings =
 		    registry.get<const World::Stock>(rules.identities.Require(Kind::Employer, economy.regionId))
 		        .holdings;
-		const auto kept = KeptInputs(registry, rules, economy);
+		const auto &production = registry.get<const World::Production>(
+		    rules.identities.Require(Kind::Employer, economy.regionId));
+		const TotesAt wanted = Wanted(registry, rules, economy);
 		const int paidBps = PaidBps(registry, rules, economy.regionId);
 		const std::int64_t before = Funds(registry, rules, economy);
 		for (const World::Holding &holding : holdings)
 		{
 			const std::optional<std::int64_t> floor = SaleFloor(rules, holding.itemId, paidBps);
-			const auto inputs = kept.find({holding.venueId, holding.itemId});
-			const std::uint64_t held = inputs == kept.end() ? 0 : inputs->second;
+			const auto use = wanted.find({holding.venueId, holding.itemId});
+			const std::uint64_t most = use == wanted.end() ? 0 : use->second;
+			const std::uint64_t held =
+			    most - std::min(most, Kept(production, holding.venueId, holding.itemId));
 			if (holding.available <= held || !floor ||
 			    BannedAt(registry, rules, holding.venueId, holding.itemId))
 				continue;
@@ -3137,22 +3186,23 @@ std::uint64_t BuyTotes(
 }
 
 
-// Whether the employer is done buying for the batch of the row: it holds all its inputs past what the
-// rows before claim, or has bought what it lacks, all at once. It buys only when the asks resting at
-// the venue now supply all of it, and that with their fees and the wages of the runs it makes possible
-// costs no more than those runs' output fetches now from the bids there at or over its sale floor, net
-// of fees, past what the runs it holds every input of already would take, keeping back the wages of the
-// batches under way and the batch's own. So an input never waits on a deeper book, and what it
+// Whether the employer is done buying for the batch of the row: it holds all its inputs, on the ground
+// or on their way there, past what the rows before claim, or has bought what it lacks, all at once. It
+// buys only when the asks resting at the venue now supply all of it, and that with their fees, the
+// wages of the runs it makes possible and the haul both ways (L128) costs no more than those runs'
+// output fetches now from the bids there at or over its sale floor, net of fees, past what the runs it
+// holds every input of already would take, keeping back the wages of the batches under way and the
+// batch's own. So an input never waits on a deeper book, and what it
 // spends on a batch is covered by a sale it could make.
 bool Bought(
     SimWorld &world, const Rules &rules, const Economy &economy, const Row &row,
-    const World::Batch &batch, std::int64_t floor,
-    const std::map<std::pair<std::string, std::string>, std::uint64_t> &claimed, std::int64_t wages)
+    const World::Batch &batch, std::int64_t floor, const TotesAt &claimed, std::int64_t wages)
 {
 	entt::registry &registry = world.Registry();
 	const std::uint64_t step = world.Clock().Step();
 	const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
 	const entt::entity account = rules.identities.Require(Kind::EmployerAccount, economy.regionId);
+	const auto &production = registry.get<const World::Production>(employer);
 	std::vector<std::pair<std::string, std::uint64_t>> lacking;
 
 	// The batch's runs, and those of them it holds every input of already.
@@ -3163,7 +3213,8 @@ bool Bought(
 	{
 		const auto before = claimed.find({row.venueId, input.itemId});
 		const std::uint64_t used = before == claimed.end() ? 0 : before->second;
-		const std::uint64_t held = Available(registry, employer, row.venueId, input.itemId);
+		const std::uint64_t held = Available(registry, employer, row.venueId, input.itemId) +
+		                           Kept(production, row.venueId, input.itemId);
 		if (held < used + input.totes)
 			lacking.emplace_back(input.itemId, used + input.totes - std::max(held, used));
 		if (input.totes > 0)
@@ -3177,6 +3228,8 @@ bool Bought(
 	std::vector<std::int64_t> limits;
 	std::int64_t cost = 0;
 	__int128 reserved = 0;
+	const std::uint64_t outputs = (runs - ready) * perRun;
+	double hauled = World::BaseWorth(*rules.pContent, row.itemId, outputs);
 	for (const auto &[itemId, totes] : lacking)
 	{
 		const double units = rules.unitsPerTote.at(itemId);
@@ -3188,6 +3241,7 @@ bool Bought(
 			return false;
 		limits.push_back(bought.limit);
 		cost += bought.credits;
+		hauled += World::BaseWorth(*rules.pContent, itemId, totes);
 		reserved += static_cast<__int128>(*perTote) * totes;
 	}
 	const std::vector<const World::Order *> bids =
@@ -3204,7 +3258,10 @@ bool Bought(
 	                                    .value_or(batch.wages);
 	const std::int64_t spendable =
 	    registry.get<const World::Account>(account).balance - wages - batch.wages;
-	if (cost > added - wagesAdded || reserved > spendable)
+	const std::int64_t haul = World::ChargeOf(
+	    hauled,
+	    registry.get<const World::Fees>(rules.identities.Require(Kind::Market, row.venueId)).haulBps);
+	if (cost > added - wagesAdded - haul || reserved > spendable)
 		return false;
 
 	// A buy short of its walk is one its warehouse is too full for, which a later sale makes room in.
@@ -3217,7 +3274,8 @@ bool Bought(
 }
 
 
-// Each employer buys what its recipes' next batches lack at their venues (Bought): the planned batch's
+// Each employer buys what its recipes' next batches lack at their venues (Bought), as many batches as
+// it keeps the inputs of and a later one only once those before lack nothing: the planned batch's
 // inputs, or fewer of its runs while the asks there lack those or the bids do not pay for them, down to
 // one. A broker's ladder shows half its target stock at a time, so a batch bigger than that is started
 // smaller rather than never.
@@ -3235,7 +3293,7 @@ void Supply(SimWorld &world, const Rules &rules)
 		const std::int64_t before = Funds(registry, rules, economy);
 
 		// What the rows before have of what is held, so two rows do not count one tote.
-		std::map<std::pair<std::string, std::string>, std::uint64_t> claimed;
+		TotesAt claimed;
 		for (const Row &row : economy.made)
 		{
 			const std::optional<World::Batch> planned = Plan(rules, row);
@@ -3243,13 +3301,21 @@ void Supply(SimWorld &world, const Rules &rules)
 			if (row.pRecipe == nullptr || !planned || !floor ||
 			    !Workable(registry, rules, economy.regionId, row))
 				continue;
-			for (std::uint64_t runs = planned->totes / row.pRecipe->outputs.front().totes; runs > 0;
-			     --runs)
-				if (const std::optional<World::Batch> batch = AtWage(Plan(rules, row, runs), paidBps);
-				    batch && Bought(world, rules, economy, row, *batch, *floor, claimed, wages))
-					break;
-			for (const Content::ItemTotes &input : InputsOf(row, *planned))
-				claimed[{row.venueId, input.itemId}] += input.totes;
+			const std::uint64_t most = planned->totes / row.pRecipe->outputs.front().totes;
+			bool whole = true;
+			for (std::uint64_t batches = BatchesKept(registry, rules, economy, row, *planned);
+			     batches > 0; --batches)
+			{
+				std::uint64_t runs = whole ? most : 0;
+				for (; runs > 0; --runs)
+					if (const std::optional<World::Batch> batch =
+					        AtWage(Plan(rules, row, runs), paidBps);
+					    batch && Bought(world, rules, economy, row, *batch, *floor, claimed, wages))
+						break;
+				whole = runs == most;
+				for (const Content::ItemTotes &input : InputsOf(row, *planned))
+					claimed[{row.venueId, input.itemId}] += input.totes;
+			}
 		}
 		Gained(registry, rules, economy, before);
 	}
@@ -4499,26 +4565,15 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 				                  .get<const World::Account>(
 				                      rules.identities.Require(Kind::EmployerAccount, economy.regionId))
 				                  .balance,
-				              production, *reserves, [&](const std::string &itemId)
-				              { return Available(registry, employer, row.venueId, itemId); })
+				              production, *reserves,
+				              Available(registry, employer, row.venueId, row.itemId))
 				              .has_value();
 				    continue;
 			    }
 			    if (batch->progress >= batch->duration)
 			    {
-				    // Finished and waiting for room, which only a turn's sales, a trade or a haul
-				    // makes.
-				    const World::Holding *pHeld =
-				        row.pRecipe == nullptr
-				            ? nullptr
-				            : World::Find(
-				                  registry.get<const World::Stock>(employer).holdings, row.venueId,
-				                  row.itemId);
-				    const std::uint64_t stocked = row.pRecipe == nullptr ? Unhauled(production, row)
-				                                  : pHeld == nullptr
-				                                      ? 0
-				                                      : pHeld->available + pHeld->reserved;
-				    due = stocked <= Core::kMaxWarehouseTotes - batch->totes;
+				    // Finished and waiting for room, which only a haul makes.
+				    due = Unhauled(production, row) <= Core::kMaxWarehouseTotes - batch->totes;
 				    continue;
 			    }
 

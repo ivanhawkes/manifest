@@ -6,6 +6,9 @@
 #include <limits>
 #include <numeric>
 
+#include <jettison/math/Integer.h>
+#include <jettison/time/FixedStep.h>
+
 namespace Manifest::Trade
 {
 namespace
@@ -269,6 +272,13 @@ std::int64_t Earned(std::int64_t wages, double progress, double duration)
 // the grid, unless the work is exactly half a spacing over a whole number of them, when the rounding
 // to even depends on the point. Those additions are made at once; a tie, an addition leaving the
 // range and a subnormal progress are made one at a time.
+std::uint64_t DrawsKept(double periodSeconds, double hours)
+{
+	return Jettison::Math::SaturatingCast<std::uint64_t>(
+	    1.0 + std::floor(hours * Jettison::Time::kSecondsPerHour / periodSeconds));
+}
+
+
 std::vector<std::uint64_t> Rationed(std::span<const std::uint64_t> wanted, std::uint64_t room)
 {
 	const std::uint64_t all = std::accumulate(wanted.begin(), wanted.end(), std::uint64_t{0});

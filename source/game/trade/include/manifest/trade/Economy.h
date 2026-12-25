@@ -110,6 +110,11 @@ void Earn(
 // the room as its is of what they all want, the few totes left by rounding to the first of them.
 std::vector<std::uint64_t> Rationed(std::span<const std::uint64_t> wanted, std::uint64_t room);
 
+// How many draws of a good its user keeps in store (L128), one made each so many seconds and never at
+// an infinity of them: the next, and every further one that falls in the hours given, which must be
+// more than the two a tote can take from its buying to the ground.
+std::uint64_t DrawsKept(double periodSeconds, double hours);
+
 // A household's consumption of one item, in the need's unit, the one rule the economy's households and
 // a colony's people (L13) both eat by: the quantity left is taken from the tote the pantry has opened,
 // and then from whole totes opened one at a time for as long as take() gives one (it takes a tote from

@@ -54,8 +54,12 @@ void PayHaul(
     std::string_view venueId, std::string_view regionId, Account &payer, std::int64_t charge,
     int haulBps);
 
-// The goods of the item at the venue among those listed, listed in their place with none where they are
-// not; Settled takes out those left with none.
+// The goods of the item at the venue among those listed, null for none.
+const Hauled *FindHauled(
+    const std::vector<Hauled> &goods, std::string_view venueId, std::string_view itemId);
+
+// Those goods, listed in their place with none where they are not; Settled takes out those left with
+// none.
 Hauled &HauledAt(std::vector<Hauled> &goods, std::string_view venueId, std::string_view itemId);
 void Settled(std::vector<Hauled> &goods);
 } // namespace Manifest::World

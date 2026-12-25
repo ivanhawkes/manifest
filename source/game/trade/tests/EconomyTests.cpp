@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
@@ -11,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <jettison/serialise/Archive.h>
@@ -23,6 +25,7 @@
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Pricing.h>
 #include <manifest/world/Customs.h>
+#include <manifest/world/Haulage.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::Trade;
@@ -227,6 +230,16 @@ struct Hosted
 			if (each.itemId == item)
 				totes += each.ground + each.moving;
 		return totes;
+	}
+
+
+	// The totes of the item on the ground, and on their way down to it, for the employer's own use.
+	std::pair<std::uint64_t, std::uint64_t> Stored(std::string_view region, std::string_view item) const
+	{
+		for (const World::Hauled &each : Get<World::Production>(Kind::Employer, region).store)
+			if (each.itemId == item)
+				return {each.ground, each.moving};
+		return {0, 0};
 	}
 
 
@@ -782,29 +795,64 @@ TEST_CASE(
 	hosted.StepTo(59);
 	CHECK(production.batches.empty());
 
-	// The turn's last step buys the tote, and the next starts the batch with it, its wages a quarter of
-	// what it adds to the copper's base price.
+	// The turn's last step buys the tote, which waits at the station for the hour's round (L128).
 	hosted.world.Step();
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
 	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 1);
-	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) < 1'000'000);
+	const std::int64_t funds = hosted.Balance(Kind::EmployerAccount, kBriseisCoast);
+	CHECK(funds < 1'000'000);
+	hosted.StepTo(3'599);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
+	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) == funds);
+	CHECK(production.batches.empty());
+
+	// It sets out, paid for once, at 1% of what it is worth at base prices.
+	hosted.world.Step();
+	const std::int64_t charge = World::ChargeOf(World::BaseWorth(hosted.content, kCopper, 1), 100);
+	CHECK(hosted.Stored(kBriseisCoast, kCopper) == std::pair<std::uint64_t, std::uint64_t>{0, 1});
+	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) == funds - charge);
+	CHECK(hosted.Get<World::Haulage>(Kind::Market, kBriseis).down == 1);
+	hosted.StepTo(7'199);
+	CHECK(production.batches.empty());
+
+	// Landed, the next step starts the batch with it, its wages a quarter of what it adds to the
+	// copper's base price.
+	hosted.world.Step();
+	CHECK(hosted.Stored(kBriseisCoast, kCopper) == std::pair<std::uint64_t, std::uint64_t>{1, 0});
+	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) == funds - charge);
+	CHECK(production.batches.empty());
 	hosted.world.Step();
 	REQUIRE(production.batches.size() == 1);
 	CHECK(production.batches[0].totes == 40);
 	CHECK(production.batches[0].duration == kDuration);
 	CHECK(production.batches[0].wages > 0);
 	CHECK(production.batches[0].wages < 164 * 40);
-	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
+	CHECK(production.store.empty());
 
-	// The next batch's tote is bought and kept, not sold back, until this one is done.
-	hosted.StepTo(300);
+	// The next batch's tote is bought, kept from sale and brought down while this one is worked, and no
+	// more is.
+	hosted.StepTo(7'500);
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
 	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 2);
+	hosted.StepTo(20'000);
+	CHECK(hosted.Stored(kBriseisCoast, kCopper) == std::pair<std::uint64_t, std::uint64_t>{1, 0});
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
 
-	// Steps passed over leave the bytes stepping does, across the batch's end and the next's start.
+	// The step after its last starts the next, and what it made is on the ground, to be hauled up and
+	// sold.
+	hosted.StepTo(7'200 + kDuration - 1);
+	CHECK(hosted.Unhauled(kBriseisCoast, kMedical) == 0);
+	hosted.world.Step();
+	CHECK(hosted.Unhauled(kBriseisCoast, kMedical) == 40);
+	hosted.world.Step();
+	REQUIRE(production.batches.size() == 1);
+	CHECK(production.batches[0].progress == 1.0);
+
+	// Steps passed over leave the bytes stepping does, across the first tote's landing with nothing
+	// under way, the batch's end and the next's start.
 	Hosted passed{recipe(1, false)};
-	Manifest::Host::ForwardTo(passed.world, kDuration + 200);
-	hosted.StepTo(kDuration + 200);
+	Manifest::Host::ForwardTo(passed.world, 7'200 + kDuration + 200);
+	hosted.StepTo(7'200 + kDuration + 200);
 	CHECK(passed.world.StateHash() == hosted.world.StateHash());
 	CHECK(production.batches.size() == 1);
 
@@ -821,7 +869,7 @@ TEST_CASE(
 	locked.world.Registry()
 	    .get<World::Knowledge>(locked.identities.Find(Kind::Region, std::string{kBriseisCoast}))
 	    .recipes = {"RecipeTest"};
-	locked.StepTo(181);
+	Manifest::Host::ForwardTo(locked.world, 7'201);
 	CHECK(locked.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.size() == 1);
 
 	// One that needs a skill waits for its region to know it (L31d).
@@ -833,7 +881,7 @@ TEST_CASE(
 	unskilled.world.Registry()
 	    .get<World::Knowledge>(unskilled.identities.Find(Kind::Region, std::string{kBriseisCoast}))
 	    .skills = {{"SkillAdvancedLithography", 1}};
-	unskilled.StepTo(181);
+	Manifest::Host::ForwardTo(unskilled.world, 7'201);
 	CHECK(unskilled.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.size() == 1);
 
 	// One worked in a facility of its own waits for that to stand (L31c), its inputs not bought.
@@ -845,7 +893,7 @@ TEST_CASE(
 	waiting.world.Registry()
 	    .get<World::Facilities>(waiting.identities.Find(Kind::Region, std::string{kBriseisCoast}))
 	    .facilities = {{"FacilityMill", Content::FacilityKind::SteelMill, true}};
-	waiting.StepTo(181);
+	Manifest::Host::ForwardTo(waiting.world, 7'201);
 	CHECK(waiting.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.size() == 1);
 }
 
@@ -890,7 +938,7 @@ TEST_CASE("A recipe's batch bigger than the book pays for starts with the whole 
 		return hosted;
 	};
 	const auto pWhole = offered(2);
-	pWhole->StepTo(61);
+	pWhole->StepTo(7'201);
 	const auto &whole = pWhole->Get<World::Production>(Kind::Employer, kBriseisCoast);
 	REQUIRE(whole.batches.size() == 1);
 	CHECK(whole.batches[0].totes == 80);
@@ -900,32 +948,205 @@ TEST_CASE("A recipe's batch bigger than the book pays for starts with the whole 
 	Hosted &hosted = *pHosted;
 	hosted.StepTo(60);
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
-	hosted.world.Step();
+	hosted.StepTo(7'201);
 	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
 	REQUIRE(production.batches.size() == 1);
 	CHECK(production.batches[0].totes == 40);
 	CHECK(production.batches[0].duration == 24'000);
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
+	CHECK(production.store.empty());
 
 	// Steps passed over leave the bytes stepping does.
 	const auto pPassed = offered(1);
-	Manifest::Host::ForwardTo(pPassed->world, 300);
-	hosted.StepTo(300);
+	Manifest::Host::ForwardTo(pPassed->world, 7'500);
+	hosted.StepTo(7'500);
 	CHECK(pPassed->world.StateHash() == hosted.world.StateHash());
 
 	// For the next, a tote that pays and one that does not, past what the first run's output already
 	// has of the bids: refused this turn and the turns after, the first one held or not.
 	hosted.Offer(kBriseis, kCopper, 1, std::int64_t{16'000} * 1'000'000);
 	hosted.Offer(kBriseis, kCopper, 1, std::int64_t{38'000} * 1'000'000);
-	hosted.StepTo(360);
+	hosted.StepTo(7'560);
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
-	hosted.StepTo(480);
+	hosted.StepTo(7'680);
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
 
 	// One that does pay is bought on top.
 	hosted.Offer(kBriseis, kCopper, 1, std::int64_t{16'000} * 1'000'000);
-	hosted.StepTo(540);
+	hosted.StepTo(7'740);
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 2);
+}
+
+
+TEST_CASE("A store keeps the next draw and every one that can fall while its goods are on their way")
+{
+	// Two rounds of an hour from the worst purchase to its landing, and the turn before it is made.
+	constexpr double kWait = 2 * 3'600.0 + 60.0;
+	for (double period = 60.0; period < 200'000.0; period += 7.0)
+		if (static_cast<double>(DrawsKept(period, 3.0)) < std::floor(kWait / period) + 1.0)
+			FAIL("too few kept of one drawn every " << period << " s");
+	CHECK(DrawsKept(86'400.0, 3.0) == 1);
+	CHECK(DrawsKept(6'840.0, 3.0) == 2);
+	CHECK(DrawsKept(60.0, 3.0) == 181);
+	CHECK(DrawsKept(std::numeric_limits<double>::infinity(), 3.0) == 1);
+}
+
+
+TEST_CASE(
+    "A factory whose station holds its input never stops for the haul, wherever a batch ends in the "
+    "hour")
+{
+	// Batches of one run of the minutes given: of 114, each ends six minutes sooner in its hour than
+	// the one before, so 26 hours put one at every tenth of an hour, and the others at theirs.
+	for (const double minutes : {31.0, 61.0, 97.0, 114.0, 119.0, 121.0, 187.0})
+	{
+		CAPTURE(minutes);
+		ContentSet content = Recipe(1, false, 40);
+		content.tuning.production.batchSeconds = 1.0;
+		Entry(content, kBriseis, kCopper).stock = 0;
+		Content::MarketEntry &medical = Entry(content, kBriseis, kMedical);
+		medical.production = medical.demand = 6'300.0 / 144.0 * 40.0 * 1'440.0 / minutes;
+		Hosted hosted{std::move(content)};
+		entt::registry &registry = hosted.world.Registry();
+		hosted.Offer(kBriseis, kCopper, 1'000, std::int64_t{2'000} * 1'000'000);
+		auto &shelf =
+		    registry.get<World::Stock>(hosted.identities.Find(Kind::Broker, std::string{kBriseis}))
+		        .holdings;
+		std::int64_t &purse =
+		    registry
+		        .get<World::Account>(hosted.identities.Find(Kind::BrokerAccount, std::string{kBriseis}))
+		        .balance;
+		const std::int64_t held = purse;
+		const std::uint64_t stocked = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical);
+		const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
+		const std::uint64_t first = 7'200;
+		for (std::uint64_t hour = 1; hour <= 28; ++hour)
+		{
+			// A step into the hour, as a batch that ends with one is followed in the next step.
+			Manifest::Host::ForwardTo(hosted.world, hour * 3'600 + 1);
+
+			// What it makes is taken off its broker's hands each hour, so that only its goods can stop
+			// it.
+			for (World::Holding &holding : shelf)
+				if (holding.itemId == kMedical)
+					holding.available = stocked - std::min(stocked, holding.reserved);
+			purse = std::max(purse, held);
+			if (hour * 3'600 <= first)
+				continue;
+			CAPTURE(hour);
+			REQUIRE(production.batches.size() == 1);
+			const double worked = static_cast<double>(hour * 3'600 + 1 - first);
+			CHECK(
+			    production.batches[0].progress ==
+			    doctest::Approx(std::fmod(worked, minutes * 60.0)).epsilon(1e-6));
+		}
+	}
+}
+
+
+TEST_CASE("Goods that land while a factory stands idle wake it, steps passed over or taken")
+{
+	const auto offered = []
+	{
+		ContentSet content = Recipe(1, false, 40);
+		Entry(content, kBriseis, kCopper).stock = 0;
+		return std::make_unique<Hosted>(std::move(content));
+	};
+
+	// Its first tote comes on sale in the second hour, so sets out at its end and lands at the third's.
+	const auto pTaken = offered();
+	const auto pPassed = offered();
+	pTaken->StepTo(5'000);
+	Manifest::Host::ForwardTo(pPassed->world, 5'000);
+	for (const auto *pEach : {&pTaken, &pPassed})
+		(*pEach)->Offer(kBriseis, kCopper, 1, std::int64_t{2'000} * 1'000'000);
+	pTaken->StepTo(9'000);
+	const auto &production = pTaken->Get<World::Production>(Kind::Employer, kBriseisCoast);
+	CHECK(production.batches.empty());
+	CHECK(pTaken->Stored(kBriseisCoast, kCopper) == std::pair<std::uint64_t, std::uint64_t>{0, 1});
+
+	// Saved on its way, it lands as it would have.
+	const auto pLoaded = offered();
+	pLoaded->world.Load(pTaken->world.Save());
+	pTaken->StepTo(10'800);
+	CHECK(production.batches.empty());
+	pTaken->world.Step();
+	CHECK(production.batches.size() == 1);
+	for (Hosted *pEach : {pPassed.get(), pLoaded.get()})
+	{
+		Manifest::Host::ForwardTo(pEach->world, 10'801);
+		CHECK(pEach->world.StateHash() == pTaken->world.StateHash());
+	}
+	pTaken->StepTo(12'000);
+	Manifest::Host::ForwardTo(pPassed->world, 12'000);
+	CHECK(pPassed->world.StateHash() == pTaken->world.StateHash());
+}
+
+
+TEST_CASE("What an employer makes and uses stays on the ground, neither hauled nor charged for")
+{
+	// A tote of copper dug every ten minutes, and none on sale.
+	ContentSet content = Recipe(3, false, 120);
+	Content::MarketEntry &copper = Entry(content, kBriseis, kCopper);
+	copper.regionId = kBriseisCoast;
+	copper.production = 144.0 * 7.616 / 8.0;
+	copper.stock = 0;
+	Hosted hosted{std::move(content)};
+	const std::int64_t venue = hosted.Balance(Kind::VenueAccount, kBriseis);
+	hosted.StepTo(3'600);
+	CHECK(hosted.Stored(kBriseisCoast, kCopper) == std::pair<std::uint64_t, std::uint64_t>{3, 0});
+	CHECK(hosted.Unhauled(kBriseisCoast, kCopper) == 3);
+	CHECK(hosted.Get<World::Haulage>(Kind::Market, kBriseis).up == 3);
+	CHECK(hosted.Get<World::Haulage>(Kind::Market, kBriseis).down == 0);
+	const std::int64_t charge = World::ChargeOf(World::BaseWorth(hosted.content, kCopper, 3), 100);
+	CHECK(hosted.Balance(Kind::VenueAccount, kBriseis) == venue + charge - charge / 2);
+	hosted.world.Step();
+	const auto &batches = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).batches;
+	CHECK(std::ranges::count(batches, kMedical, &World::Batch::itemId) == 1);
+}
+
+
+TEST_CASE("Shuttles short of room bring an employer's goods in turns, and a broke one's all the same")
+{
+	ContentSet content = Recipe(3, false, 120);
+	content.tuning.haulage.leastTotesPerHour = 2;
+	content.tuning.haulage.headroom = 1e-6;
+	Hosted hosted{std::move(content)};
+	hosted.StepTo(3'599);
+	REQUIRE(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 3);
+	auto &funds = hosted.world.Registry()
+	                  .get<World::Account>(
+	                      hosted.identities.Find(Kind::EmployerAccount, std::string{kBriseisCoast}))
+	                  .balance;
+	const std::int64_t held = std::exchange(funds, 0);
+	hosted.world.Step();
+	CHECK(hosted.Get<World::Haulage>(Kind::Market, kBriseis) == World::Haulage{2, 0, 2, 1});
+	CHECK(hosted.Stored(kBriseisCoast, kCopper) == std::pair<std::uint64_t, std::uint64_t>{0, 2});
+	CHECK(funds == 0);
+	Manifest::Host::ForwardTo(hosted.world, 7'200);
+	CHECK(hosted.Stored(kBriseisCoast, kCopper) == std::pair<std::uint64_t, std::uint64_t>{2, 1});
+	funds = held;
+	Manifest::Host::ForwardTo(hosted.world, 10'801);
+	CHECK(hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.size() == 1);
+}
+
+
+TEST_CASE("A haul dear enough that a recipe's output would not pay for it stops the buying")
+{
+	const auto bought = [](int haulBps)
+	{
+		ContentSet content = Recipe(1, false, 40);
+		Entry(content, kBriseis, kCopper).stock = 0;
+		Hosted hosted{std::move(content)};
+		hosted.Offer(kBriseis, kCopper, 1, std::int64_t{16'000} * 1'000'000);
+		hosted.world.Registry()
+		    .get<World::Fees>(hosted.identities.Find(Kind::Market, std::string{kBriseis}))
+		    .haulBps = haulBps;
+		hosted.StepTo(60);
+		return hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper);
+	};
+	CHECK(bought(100) == 1);
+	CHECK(bought(2'000) == 0);
 }
 
 

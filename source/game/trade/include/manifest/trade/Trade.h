@@ -286,8 +286,8 @@ struct SetBasicIncome
 
 using World::Consumed;
 
-// Raised as an employer's finished batch goes into its holding at the venue. Presentation's and the
-// activity log's; not state.
+// Raised as an employer's finished batch is put on the ground, to be hauled to the venue.
+// Presentation's and the activity log's; not state.
 struct Produced
 {
 	std::string itemId;

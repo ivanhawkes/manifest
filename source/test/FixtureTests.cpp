@@ -3311,7 +3311,7 @@ TEST_CASE("Straumfjordr ranks the skills of the industry it has, and makes more 
 	const auto supply = [&]
 	{
 		for (const char *pItem : {"ItemSiliconWafers", "ItemPhotoresist"})
-			give(employer, pItem, 1);
+			++World::HauledAt(registry.get<World::Production>(employer).store, kHighport, pItem).ground;
 	};
 	supply();
 
