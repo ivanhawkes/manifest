@@ -317,10 +317,17 @@ struct Hosted
 	}
 
 
+	// Fixture bootstrap: every input of the project's, as the shuttles would have brought them down.
+	void Land()
+	{
+		Project().store = {
+		    {std::string{kGlaukos}, "ItemCopper", 9, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}};
+	}
+
+
 	void Start()
 	{
-		Deliver(
-		    {{std::string{kGlaukos}, "ItemCopper", 9, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}});
+		Land();
 		world.Step();
 		REQUIRE(Project().phase == ProjectPhase::Working);
 	}
@@ -377,29 +384,103 @@ TEST_CASE("A region's project starts tendering with nothing held, its region's k
 
 TEST_CASE("A project waits for every input, and an idle workshop leaves them unconsumed")
 {
+	const std::string forge{kGlaukos};
+	const std::vector<World::Hauled> whole{{forge, "ItemCopper", 9, 0}, {forge, "ItemTin", 1, 0}};
 	Hosted hosted;
-	hosted.Deliver({{std::string{kGlaukos}, "ItemCopper", 9, 0}});
-	hosted.world.Step();
+	hosted.Deliver({{forge, "ItemCopper", 8, 0}, {forge, "ItemTin", 1, 0}});
+	hosted.FastForwardTo(3 * 3'600);
 	CHECK(hosted.Project().phase == ProjectPhase::Tendering);
-	CHECK(hosted.Held().holdings.size() == 1);
+	CHECK(
+	    hosted.Project().store ==
+	    std::vector<World::Hauled>{{forge, "ItemCopper", 8, 0}, {forge, "ItemTin", 1, 0}});
+	CHECK(hosted.Held().holdings.empty());
 
-	hosted.Deliver(
-	    {{std::string{kGlaukos}, "ItemCopper", 8, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}});
-	hosted.world.Step();
-	CHECK(hosted.Project().phase == ProjectPhase::Tendering);
-
-	hosted.Deliver(
-	    {{std::string{kGlaukos}, "ItemCopper", 9, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}});
+	hosted.Deliver({{forge, "ItemCopper", 1, 0}});
 	hosted.SetWorkshop(false);
-	hosted.world.Step();
-	CHECK(hosted.Project() == World::Project{std::string{kEast}, "ProjectBronzeMetallurgy"});
-	CHECK(hosted.Held().holdings.size() == 2);
+	hosted.FastForwardTo(5 * 3'600 + 1);
+	CHECK(hosted.Project().phase == ProjectPhase::Tendering);
+	CHECK(hosted.Project().store == whole);
 
 	hosted.SetWorkshop(true);
 	hosted.world.Step();
 	CHECK(hosted.Project().phase == ProjectPhase::Working);
 	CHECK(hosted.Project().worked == 1);
+	CHECK(hosted.Project().store.empty());
+}
+
+
+TEST_CASE("A project's goods go down by the haul, paid once by its region's treasury, and start it")
+{
+	const std::string forge{kGlaukos};
+	const std::vector<World::Holding> inputs{{forge, "ItemCopper", 9, 0}, {forge, "ItemTin", 1, 0}};
+	Hosted hosted;
+	hosted.Deliver(inputs);
+	hosted.FastForwardTo(3'599);
+	CHECK(hosted.Project().store.empty());
+	const std::int64_t before = hosted.Balance(Kind::VenueAccount, forge);
+	const std::int64_t funds = hosted.Public();
+	hosted.world.Step();
+	const std::vector<World::Hauled> moving{{forge, "ItemCopper", 0, 9}, {forge, "ItemTin", 0, 1}};
+	CHECK(hosted.Project().store == moving);
 	CHECK(hosted.Held().holdings.empty());
+	CHECK(hosted.Balance(Kind::VenueAccount, forge) > before);
+
+	// Beside a treasury that has them not to carry, all else in the step alike: what it paid is their
+	// charge, less the wage tax on the crew's half of it. A treasury with nothing has them carried all
+	// the same.
+	Hosted idle;
+	idle.FastForwardTo(3'599);
+	const std::int64_t idleFunds = idle.Public();
+	idle.world.Step();
+	const double worth =
+	    World::BaseWorth(Governance(), "ItemCopper", 9) + World::BaseWorth(Governance(), "ItemTin", 1);
+	const std::int64_t charge = World::ChargeOf(worth, 100);
+	const std::int64_t crew = charge / 2;
+	CHECK((idle.Public() - idleFunds) - (hosted.Public() - funds) == charge - crew / 10);
+	Hosted broke;
+	broke.Deliver(inputs);
+	broke.FastForwardTo(3'599);
+	broke.world.Registry()
+	    .get<World::Account>(broke.identities.Find(Kind::PublicAccount, std::string{kEast}))
+	    .balance = 0;
+	broke.world.Step();
+	CHECK(broke.Project().store == moving);
+
+	// Saved on its way, it carries on alike; landed, the next step starts the work, with nothing more
+	// paid and none left over.
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	hosted.FastForwardTo(7'200);
+	CHECK(hosted.Project().phase == ProjectPhase::Tendering);
+	hosted.world.Step();
+	CHECK(hosted.Project().phase == ProjectPhase::Working);
+	CHECK(hosted.Project().store.empty());
+	while (loaded.world.Clock().Step() < 7'201)
+		loaded.world.Step();
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+}
+
+
+TEST_CASE("What a project taken out of the queue was delivered stays where it is, and counts again")
+{
+	const std::string forge{kGlaukos};
+	Hosted hosted;
+	hosted.Direct();
+	hosted.Deliver({{forge, "ItemCopper", 4, 0}});
+	hosted.FastForwardTo(3'600);
+	REQUIRE(
+	    hosted.Run(kAda, kCancelProject, CancelProject{std::string{kEast}, std::string{kBronze}}) ==
+	    Result::Succeeded);
+	hosted.Deliver({{forge, "ItemCopper", 2, 0}});
+	hosted.FastForwardTo(3 * 3'600);
+	CHECK(hosted.Project().store == std::vector<World::Hauled>{{forge, "ItemCopper", 4, 0}});
+	CHECK(hosted.Held().holdings.size() == 1);
+	REQUIRE(
+	    hosted.Run(kAda, kQueue, Queue{std::string{kEast}, std::string{kBronze}}) == Result::Succeeded);
+	CHECK(hosted.Publishes("ItemCopper", 4) == Result::InvalidQuantity);
+	CHECK(hosted.Publishes("ItemCopper", 3) == Result::Succeeded);
+	hosted.FastForwardTo(5 * 3'600);
+	CHECK(hosted.Project().store == std::vector<World::Hauled>{{forge, "ItemCopper", 6, 0}});
 }
 
 
@@ -450,9 +531,10 @@ TEST_CASE("Work passed over leaves the bytes stepping does, across its start, a 
 	for (Hosted *pHosted : {&stepped, &passed})
 		pHosted->Deliver(
 		    {{std::string{kGlaukos}, "ItemCopper", 9, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}});
-	for (int step = 0; step < 5'000; ++step)
+	for (int step = 0; step < 9'000; ++step)
 		stepped.world.Step();
-	passed.FastForwardTo(5'000);
+	passed.FastForwardTo(9'000);
+	CHECK(passed.Project().phase == ProjectPhase::Working);
 	CHECK(passed.world.StateHash() == stepped.world.StateHash());
 
 	for (Hosted *pHosted : {&stepped, &passed})
@@ -497,8 +579,7 @@ TEST_CASE("AI capability speeds a skill's project, a day at a time, and holds on
 	for (Hosted *pHosted : {&stepped, &passed})
 	{
 		setCapability(*pHosted, 0.5);
-		pHosted->Deliver(
-		    {{std::string{kGlaukos}, "ItemCopper", 9, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}});
+		pHosted->Land();
 		pHosted->world.Step();
 		CHECK(pHosted->Project().phase == ProjectPhase::Tendering);
 		setCapability(*pHosted, 1.0);
@@ -1696,9 +1777,10 @@ TEST_CASE("At its delivery close a contract short of its totes is in default, it
 	CHECK(hosted.Balance(Kind::CompanyAccount, "Company1") == credits + 45);
 	CHECK(hosted.identities.Find(Kind::TenderAccount, copper) == entt::null);
 	CHECK(hosted.identities.Find(Kind::BondAccount, copper) == entt::null);
+	CHECK(hosted.Held().holdings.empty());
 	CHECK(
-	    hosted.Held().holdings ==
-	    std::vector<World::Holding>{{std::string{kGlaukos}, "ItemCopper", 4, 0}});
+	    hosted.Project().store ==
+	    std::vector<World::Hauled>{{std::string{kGlaukos}, "ItemCopper", 4, 0}});
 	CHECK(hosted.Cargo("Ship1").lots == std::vector<World::Lot>{{"ItemCopper", 5}});
 
 	// What its default leaves the project needing may be tendered again.
@@ -1929,10 +2011,11 @@ TEST_CASE("A governor's queue runs its projects in order, and a cancel keeps wha
 	loaded.world.Load(hosted.world.Save());
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 
-	// Bronze cannot start where smelting is not known; taken out, the guild starts with its copper,
-	// teaches smelting, and Bronze, queued again, is the head.
+	// Bronze cannot start where smelting is not known; taken out, the guild starts once its copper has
+	// come down, teaches smelting, and Bronze, queued again, is the head.
 	CHECK(cancel(kBronze) == Result::Succeeded);
 	CHECK(queue(kAda, kWest, kBronze) == Result::Succeeded);
+	hosted.FastForwardTo(hosted.world.Clock().Step() + 2 * 3'600 + 1);
 	CHECK(project(kGuild).phase == ProjectPhase::Working);
 	CHECK(project(kBronze).phase == ProjectPhase::Queued);
 	CHECK(cancel(kGuild) == Result::Closed);
@@ -2003,7 +2086,7 @@ TEST_CASE(
 		REQUIRE(first.phase == ProjectPhase::Done);
 		CHECK(second.phase == (nextIsLater ? ProjectPhase::Working : ProjectPhase::Tendering));
 		CHECK(second.worked == (nextIsLater ? 1 : 0));
-		CHECK(registry.get<World::Stock>(entity(next)).holdings.empty() == nextIsLater);
+		CHECK(second.store.empty() == nextIsLater);
 		hosted.world.Step();
 		CHECK(second.phase == ProjectPhase::Working);
 		CHECK(second.worked == (nextIsLater ? 2 : 1));
@@ -2074,7 +2157,8 @@ TEST_CASE("An AI-run region develops its skills rank by rank, as far as goods ar
 	hosted.FastForwardTo(hosted.world.Clock().Step() + kDay);
 	CHECK(registry.get<const World::Project>(project(2)).phase == ProjectPhase::Tendering);
 	hosted.Knows(kWest).skills.at(0).kept = 1.0;
-	registry.get<World::Stock>(project(2)).holdings.clear();
+	REQUIRE(registry.get<World::Stock>(project(2)).holdings.empty());
+	registry.get<World::Project>(project(2)).store.clear();
 	hosted.FastForwardTo(hosted.world.Clock().Step() + kDay);
 	deliver(2, "ItemTin");
 	CHECK(project(3) == entt::null);

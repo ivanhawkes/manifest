@@ -173,6 +173,27 @@ bool Operational(const Plan &plan, const entt::registry &registry, entt::entity 
 }
 
 
+// The totes of the item in the project's store or on their way to it (L128), and those landed alone.
+std::uint64_t Brought(const World::Project &project, std::string_view itemId)
+{
+	std::uint64_t totes = 0;
+	for (const World::Hauled &each : project.store)
+		if (each.itemId == itemId)
+			totes += each.ground + each.moving;
+	return totes;
+}
+
+
+std::uint64_t Landed(const World::Project &project, std::string_view itemId)
+{
+	std::uint64_t totes = 0;
+	for (const World::Hauled &each : project.store)
+		if (each.itemId == itemId)
+			totes += each.ground;
+	return totes;
+}
+
+
 std::uint64_t Held(const World::Stock &stock, std::string_view itemId)
 {
 	std::uint64_t held = 0;
@@ -200,11 +221,11 @@ bool Taught(const Plan &plan, const World::Knowledge &knowledge)
 }
 
 
-bool Startable(const Plan &plan, const World::Stock &stock, const World::Knowledge &knowledge)
+bool Startable(const Plan &plan, const World::Project &project, const World::Knowledge &knowledge)
 {
 	return Known(plan, knowledge) && std::ranges::all_of(
 	                                     plan.needs.inputs, [&](const auto &input)
-	                                     { return Held(stock, input.first) >= input.second; });
+	                                     { return Landed(project, input.first) >= input.second; });
 }
 
 
@@ -318,21 +339,18 @@ void Work(SimWorld &world, const Rules &rules)
 		World::Project &project = registry.get<World::Project>(entity);
 		if (!UnderWay(project.phase))
 			continue;
-		World::Stock &stock = registry.get<World::Stock>(entity);
 		const Plan &plan = rules.plans.at(project.projectId);
 		const Region region = RegionOf(registry, rules, project);
 		if (project.phase == ProjectPhase::Tendering)
 		{
 			if (!region.operational ||
-			    !Startable(plan, stock, registry.get<const World::Knowledge>(region.entity)))
+			    !Startable(plan, project, registry.get<const World::Knowledge>(region.entity)))
 				continue;
 
 			// A project holds no more than its inputs (Unplanned, and delivery owes no more).
-			for (const World::Holding &holding : stock.holdings)
-				world.Events().Emit(
-				    Trade::Consumed{
-				        holding.itemId, holding.available + holding.reserved, holding.venueId});
-			stock.holdings.clear();
+			for (const World::Hauled &each : project.store)
+				world.Events().Emit(Trade::Consumed{each.itemId, each.ground, each.venueId});
+			project.store.clear();
 		}
 		if (!region.operational)
 		{
@@ -366,8 +384,7 @@ std::uint64_t WorkNext(const SimWorld &world, const Rules &rules)
 	const entt::registry &registry = world.Registry();
 	const std::uint64_t now = world.Clock().Step();
 	std::uint64_t next = std::numeric_limits<std::uint64_t>::max();
-	for (const auto [entity, project, stock] :
-	     registry.view<const World::Project, const World::Stock>().each())
+	for (const auto [entity, project] : registry.view<const World::Project>().each())
 	{
 		// Most of a long world's projects are done or queued, and only those under way read a region.
 		if (!UnderWay(project.phase))
@@ -377,7 +394,7 @@ std::uint64_t WorkNext(const SimWorld &world, const Rules &rules)
 		{
 			case ProjectPhase::Tendering:
 				if (region.operational && Startable(
-				                              rules.plans.at(project.projectId), stock,
+				                              rules.plans.at(project.projectId), project,
 				                              registry.get<const World::Knowledge>(region.entity)))
 					return now;
 				break;
@@ -512,13 +529,14 @@ std::uint64_t StillNeeded(
 	{
 		const entt::entity entity =
 		    rules.pIdentities->Require(Kind::Project, World::ProjectId(regionId, projectId));
-		if (registry.get<const World::Project>(entity).phase != ProjectPhase::Tendering)
+		const auto &project = registry.get<const World::Project>(entity);
+		if (project.phase != ProjectPhase::Tendering)
 			return 0;
 		const auto input = rules.plans.at(projectId).needs.inputs.find(itemId);
 		if (input == rules.plans.at(projectId).needs.inputs.end())
 			return 0;
 		needed = input->second;
-		called = Held(registry.get<const World::Stock>(entity), itemId);
+		called = Held(registry.get<const World::Stock>(entity), itemId) + Brought(project, itemId);
 	}
 
 	// What a contract has delivered is held already.

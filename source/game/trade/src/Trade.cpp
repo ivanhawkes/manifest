@@ -31,6 +31,7 @@
 #include <jettison/math/Integer.h>
 #include <jettison/profile/Profile.h>
 #include <jettison/reflect/Reflect.h>
+#include <jettison/sim/Order.h>
 #include <jettison/spatial/FrameIndices.h>
 #include <jettison/time/FixedStep.h>
 
@@ -2892,11 +2893,12 @@ std::uint64_t Kept(
 }
 
 
-// A region's goods of an item waiting at a venue for its shuttles.
+// A region's goods of an item waiting at a venue for its shuttles, and whose they are.
 struct Load
 {
 	const Economy *pEconomy{nullptr};
 	Kind owner{Kind::Employer};
+	std::string ownerId;
 	std::string itemId;
 	std::uint64_t totes{0};
 };
@@ -2948,8 +2950,9 @@ enum class Way
 
 
 // The loads, all of one kind of owner, set out as far as the room given goes, shared among them
-// (Rationed), each region's owner paying once for all of its own: as far as its account goes, for a
-// station may strand neither a region's people nor its industry. The totes that set out.
+// (Rationed), each region's owner paying once for all of its own, its treasury for its projects': as
+// far as its account goes, for a station may strand neither a region's people nor its industry. The
+// totes that set out.
 std::uint64_t SetOut(
     SimWorld &world, const Rules &rules, const std::string &venueId, const std::vector<Load> &loads,
     Way way, std::uint64_t room)
@@ -2965,7 +2968,7 @@ std::uint64_t SetOut(
 		const Load &load = loads[at];
 		if (sent[at] == 0)
 			continue;
-		const entt::entity owner = rules.identities.Require(load.owner, load.pEconomy->regionId);
+		const entt::entity owner = rules.identities.Require(load.owner, load.ownerId);
 		if (way == Way::Up)
 		{
 			World::Hauled &made =
@@ -2976,12 +2979,12 @@ std::uint64_t SetOut(
 		else
 		{
 			Ledger ledger{registry, rules.identities};
-			ledger.Holding(load.owner, load.pEconomy->regionId, venueId, load.itemId).available -=
-			    sent[at];
+			ledger.Holding(load.owner, load.ownerId, venueId, load.itemId).available -= sent[at];
 			ledger.Commit();
-			std::vector<World::Hauled> &store = load.owner == Kind::Employer
-			                                        ? registry.get<World::Production>(owner).store
-			                                        : registry.get<World::Pantry>(owner).store;
+			std::vector<World::Hauled> &store =
+			    load.owner == Kind::Employer  ? registry.get<World::Production>(owner).store
+			    : load.owner == Kind::Project ? registry.get<World::Project>(owner).store
+			                                  : registry.get<World::Pantry>(owner).store;
 			World::HauledAt(store, venueId, load.itemId).moving += sent[at];
 		}
 		worth[load.pEconomy] += Decimal::FromRaw(rules.basePrices.at(load.itemId)).ToDouble() *
@@ -2992,8 +2995,10 @@ std::uint64_t SetOut(
 	for (const Economy &economy : rules.economies)
 		if (const auto carried = worth.find(&economy); carried != worth.end())
 		{
-			World::Account &payer = registry.get<World::Account>(
-			    rules.identities.Require(World::AccountOf(loads.front().owner), economy.regionId));
+			const Kind owner = loads.front().owner;
+			World::Account &payer = registry.get<World::Account>(rules.identities.Require(
+			    owner == Kind::Project ? Kind::PublicAccount : World::AccountOf(owner),
+			    economy.regionId));
 			World::PayHaul(
 			    world, rules.identities, *rules.pContent, venueId, economy.regionId, payer,
 			    std::min(World::ChargeOf(carried->second, haulBps), payer.balance), haulBps);
@@ -3006,8 +3011,8 @@ std::uint64_t SetOut(
 // employer's holding as far as the warehouse has room, or on the ground with those who use it; the
 // employers keep what their stores lack of what they have made (L128), which never leaves the ground;
 // then what the households have bought sets out down to them, then what the employers have for their
-// own use, and what the employers have made up, in what room that and the companies' own goods leave,
-// which go up next (Company::kExtractionSystem).
+// own use, then what its projects have been delivered, and what the employers have made up, in what
+// room that and the companies' own goods leave, which go up next (Company::kExtractionSystem).
 void Haul(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Haul");
@@ -3031,7 +3036,8 @@ void Haul(SimWorld &world, const Rules &rules)
 		for (const std::string &itemId : eaten)
 			if (const std::uint64_t held = Available(registry, household, economy.venueId, itemId);
 			    held > 0)
-				down[economy.venueId].push_back({&economy, Kind::Household, itemId, held});
+				down[economy.venueId].push_back(
+				    {&economy, Kind::Household, economy.regionId, itemId, held});
 
 		Ledger ledger{registry, rules.identities};
 		World::Production &production =
@@ -3066,14 +3072,35 @@ void Haul(SimWorld &world, const Rules &rules)
 			const std::uint64_t held =
 			    ledger.Holding(Kind::Employer, economy.regionId, venueId, itemId).available;
 			if (const std::uint64_t sent = std::min(lacking, held); sent > 0)
-				used[venueId].push_back({&economy, Kind::Employer, itemId, sent});
+				used[venueId].push_back({&economy, Kind::Employer, economy.regionId, itemId, sent});
 		}
 		ledger.Commit();
 		World::Settled(production.store);
 		World::Settled(production.made);
 		for (const World::Hauled &each : production.made)
 			if (each.ground > 0)
-				up[each.venueId].push_back({&economy, Kind::Employer, each.itemId, each.ground});
+				up[each.venueId].push_back(
+				    {&economy, Kind::Employer, economy.regionId, each.itemId, each.ground});
+	}
+
+	// What a cancelled project was delivered waits where it is, in case it is queued again.
+	std::map<std::string, std::vector<Load>, std::less<>> delivered;
+	for (const entt::entity entity :
+	     Jettison::Sim::InEntityOrder<World::Project, World::Stock>(registry))
+	{
+		auto &project = registry.get<World::Project>(entity);
+		for (World::Hauled &each : project.store)
+			each.ground += std::exchange(each.moving, 0);
+		if (project.phase == World::ProjectPhase::Cancelled ||
+		    project.phase == World::ProjectPhase::Done)
+			continue;
+		const auto economy = std::ranges::find(rules.economies, project.regionId, &Economy::regionId);
+		JETTISON_VERIFY(economy != rules.economies.end());
+		for (const World::Holding &holding : registry.get<const World::Stock>(entity).holdings)
+			if (holding.available > 0)
+				delivered[holding.venueId].push_back(
+				    {&*economy, Kind::Project, World::ProjectId(project.regionId, project.projectId),
+				     holding.itemId, holding.available});
 	}
 	for (const std::string &venueId : rules.venueOrder)
 	{
@@ -3084,9 +3111,10 @@ void Haul(SimWorld &world, const Rules &rules)
 		};
 		const std::vector<Load> bought = loads(down);
 		const std::vector<Load> kept = loads(used);
+		const std::vector<Load> building = loads(delivered);
 		const std::vector<Load> produced = loads(up);
 		World::Haulage round{.capacity = Capacity(registry, rules, venueId)};
-		for (const std::vector<Load> *pLoads : {&bought, &kept})
+		for (const std::vector<Load> *pLoads : {&bought, &kept, &building})
 			round.down +=
 			    SetOut(world, rules, venueId, *pLoads, Way::Down, round.capacity - round.down);
 
@@ -3099,7 +3127,7 @@ void Haul(SimWorld &world, const Rules &rules)
 					mined += lot.totes;
 		const std::uint64_t room = round.capacity - round.down;
 		round.up = SetOut(world, rules, venueId, produced, Way::Up, room - std::min(room, mined));
-		for (const std::vector<Load> *pLoads : {&bought, &kept, &produced})
+		for (const std::vector<Load> *pLoads : {&bought, &kept, &building, &produced})
 			for (const Load &load : *pLoads)
 				round.waiting += load.totes;
 		round.waiting -= round.down + round.up;

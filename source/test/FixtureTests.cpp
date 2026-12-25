@@ -2553,13 +2553,17 @@ void FromCassiopea(Hosted &hosted)
 	                                 Tendered(hosted, kTin).tender.bond);
 	CHECK(hosted.Ship1().cargo.empty());
 
-	// The last delivery's step consumed the inputs and began the work; its last step unlocks the
-	// recipe in Glaukos East.
+	// Within two of the shuttles' rounds the inputs are down, consumed and the work begun (L128); its
+	// last step unlocks the recipe in Glaukos East.
+	ForwardTo(
+	    hosted, hosted.world.Clock().Step() +
+	                Manifest::Procurement::Steps(1, hosted.world.FixedStep()) / 12 + 1);
 	const entt::registry &registry = hosted.world.Registry();
 	const entt::entity project = hosted.services.identities.Find(Kind::Project, kProject);
 	const entt::entity region = hosted.services.identities.Find(Kind::Region, "RegionGlaukosEast");
 	CHECK(registry.get<const World::Project>(project).phase == World::ProjectPhase::Working);
 	CHECK(registry.get<const World::Stock>(project).holdings.empty());
+	CHECK(registry.get<const World::Project>(project).store.empty());
 	CHECK(registry.get<const World::Knowledge>(region).recipes.empty());
 	const std::uint64_t worked = registry.get<const World::Project>(project).worked;
 	ForwardTo(
@@ -2627,7 +2631,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x120e83c1b825cd1bULL);
+	CHECK(hosted.world.StateHash() == 0x982e9985d9483d5eULL);
 }
 
 
@@ -2986,7 +2990,7 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x91300773ccfc57c6ULL);
+	CHECK(hosted.world.StateHash() == 0x3676d9a668ac5692ULL);
 }
 
 
@@ -3346,8 +3350,10 @@ TEST_CASE("Straumfjordr ranks the skills of the industry it has, and makes more 
 	    &Manifest::Content::ProjectDefinition::projectId);
 	for (const Manifest::Content::ItemTotes &input : definition.inputs)
 		give(project, input.itemId, input.totes);
+
+	// Two of the shuttles' rounds bring them down (L128), and its days of work follow.
 	ForwardTo(
-	    hosted, hosted.world.Clock().Step() +
+	    hosted, hosted.world.Clock().Step() + day / 12 +
 	                Manifest::Procurement::Steps(definition.workDays, hosted.world.FixedStep()) + 1);
 	REQUIRE(World::RankOf(registry.get<const World::Knowledge>(region), "SkillChipFabrication") == 1);
 
