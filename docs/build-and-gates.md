@@ -17,6 +17,11 @@ ctest --preset clang-debug -R '^console$'                    # one suite
 ./scripts/ci.sh --werror --weekly --tidy --log build/gate.log # the weekly review's run: sanitisers, full suites
 ```
 
+Binary assets (images, sounds, a model's `.bin`) are in Git LFS ([D-222](decision-ledger.md#d-222)),
+by `.gitattributes`. The devenv shell runs `git lfs install` for you; a checkout without LFS has
+pointer files of about 130 bytes in their place, which neither the cook nor the client can read.
+Commits before 2026-12-25 hold them as plain blobs.
+
 ## The SDK and the shell
 
 Manifest builds against one Jettison commit, the [pin](glossary.md#pin):
@@ -337,7 +342,7 @@ its two workers. `.github/workflows/ci.yml` shows instead that a clean checkout 
 distribution and that the bundle runs on a plain Ubuntu and Debian. On an Ubuntu 24.04 runner, within
 45 minutes, it:
 
-1. checks the shell's parity (`test-env-parity.sh`, then `check-env-parity.sh`), before Nix;
+1. checks out with LFS, then checks the shell's parity (`test-env-parity.sh`, then `check-env-parity.sh`), before Nix;
 2. installs Nix and devenv 2.4.0;
 3. in the shell, stages the bundle (`scripts/stage-bundle.sh`: the release build, its
    `check-distribution.sh`, the tarball);
