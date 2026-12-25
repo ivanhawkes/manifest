@@ -2987,8 +2987,7 @@ std::uint64_t SetOut(
 			                                  : registry.get<World::Pantry>(owner).store;
 			World::HauledAt(store, venueId, load.itemId).moving += sent[at];
 		}
-		worth[load.pEconomy] += Decimal::FromRaw(rules.basePrices.at(load.itemId)).ToDouble() *
-		                        rules.unitsPerTote.at(load.itemId) * static_cast<double>(sent[at]);
+		worth[load.pEconomy] += World::BaseWorth(*rules.pContent, load.itemId, sent[at]);
 	}
 	const int haulBps =
 	    registry.get<const World::Fees>(rules.identities.Require(Kind::Market, venueId)).haulBps;
