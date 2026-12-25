@@ -1232,11 +1232,17 @@ TEST_CASE("A rank raises its goods' rate, and unpaid upkeep lowers what it gives
 	CHECK(progress(hosted) == doctest::Approx(1.0 + 2.0 / 1.5));
 	farms(hosted).rank = 1;
 
-	// The day's last step buys a tote and uses half, and the next day's the rest.
+	// The first turn buys a tote, which two rounds bring down (L128). The day's last step opens it and
+	// uses half, and the next day's the rest, another bought in its place and kept.
 	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper);
+	hosted.StepTo(60);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 1);
+	hosted.StepTo(7'200);
+	CHECK(hosted.Stored(kBriseisCoast, kCopper) == std::pair<std::uint64_t, std::uint64_t>{1, 0});
 	Manifest::Host::ForwardTo(hosted.world, kDay);
 	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 1);
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
+	CHECK(hosted.Stored(kBriseisCoast, kCopper) == std::pair<std::uint64_t, std::uint64_t>{0, 0});
 	REQUIRE(hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).opened.size() == 1);
 	CHECK(
 	    hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).opened[0].quantity ==
@@ -1245,7 +1251,8 @@ TEST_CASE("A rank raises its goods' rate, and unpaid upkeep lowers what it gives
 	loaded.world.Load(hosted.world.Save());
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 	Manifest::Host::ForwardTo(hosted.world, 2 * kDay);
-	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 1);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 2);
+	CHECK(hosted.Stored(kBriseisCoast, kCopper) == std::pair<std::uint64_t, std::uint64_t>{1, 0});
 	CHECK(farms(hosted) == World::SkillRank{"SkillAgriculture", 1, 1.0});
 
 	// Half recycled, the day takes a quarter.
@@ -1269,6 +1276,75 @@ TEST_CASE("A rank raises its goods' rate, and unpaid upkeep lowers what it gives
 	Hosted stepped{farming(0.01, {})};
 	stepped.StepTo(kDay + 2);
 	CHECK(stepped.world.StateHash() == poor.world.StateHash());
+}
+
+
+TEST_CASE("A plant burns what was brought down to it, and never stops while its station has fuel")
+{
+	// A plant's people draw 10 MW of its 15, for the totes of copper an hour given.
+	const auto powered = [](double totesPerHour)
+	{
+		ContentSet content = OneBatch();
+		content.tuning.power.householdWatts = 200.0;
+		content.tuning.power.industryWattsPerCredit = 0.0;
+		content.tuning.power.plants = {
+		    {Content::FacilityKind::GasPlant, 15.0, std::string{kCopper}, totesPerHour * 24.0 / 10.0}};
+		for (Content::RegionDefinition &region : ScenarioOf(content).regions)
+			if (region.regionId == kBriseisCoast)
+			{
+				region.population = 50'000.0;
+				region.facilities = {{"FacilityGas", Content::FacilityKind::GasPlant, true}};
+			}
+		Entry(content, kBriseis, kCopper).stock = 0;
+		auto hosted = std::make_unique<Hosted>(std::move(content));
+
+		// Fixture bootstrap: an employer that can always pay.
+		hosted->world.Registry()
+		    .get<World::Account>(
+		        hosted->identities.Find(Kind::EmployerAccount, std::string{kBriseisCoast}))
+		    .balance = 1'000'000'000;
+		return hosted;
+	};
+	const auto served = [](const Hosted &hosted)
+	{
+		const auto &grid = hosted.Get<World::Grid>(Kind::Region, kBriseisCoast);
+		return grid.made / grid.drawn;
+	};
+
+	// A tote bought on the hour's first turn, on its last and in between, at each rate: from its first
+	// landing on, it has fuel each turn of a day.
+	for (const double rate : {0.05, 0.9, 1.0, 7.3})
+	{
+		CAPTURE(rate);
+		const auto pHosted = powered(rate);
+		pHosted->Offer(kBriseis, kCopper, 1'000, std::int64_t{2'000} * 1'000'000);
+		pHosted->StepTo(60);
+		CHECK(served(*pHosted) == 0.0);
+		Manifest::Host::ForwardTo(pHosted->world, 7'199);
+		CHECK(served(*pHosted) == 0.0);
+		for (std::uint64_t turn = 121; turn <= 26 * 60; ++turn)
+		{
+			Manifest::Host::ForwardTo(pHosted->world, turn * 60);
+			if (served(*pHosted) != doctest::Approx(1.0))
+				FAIL("short of fuel at the turn " << turn);
+		}
+	}
+
+	// In a new world its fuel has landed: at full power, three hours of it and a turn's.
+	const auto pNew = powered(1.0);
+	Stagger(pNew->world, pNew->identities, pNew->content);
+	CHECK(pNew->Stored(kBriseisCoast, kCopper) == std::pair<std::uint64_t, std::uint64_t>{5, 0});
+	pNew->StepTo(60);
+	CHECK(served(*pNew) == doctest::Approx(1.0));
+
+	// With none on sale it runs dry, and once some is, starts again when that lands.
+	Manifest::Host::ForwardTo(pNew->world, 6 * 3'600);
+	CHECK(served(*pNew) == 0.0);
+	pNew->Offer(kBriseis, kCopper, 1'000, std::int64_t{2'000} * 1'000'000);
+	Manifest::Host::ForwardTo(pNew->world, 8 * 3'600 - 1);
+	CHECK(served(*pNew) == 0.0);
+	pNew->world.Step();
+	CHECK(served(*pNew) == doctest::Approx(1.0));
 }
 
 

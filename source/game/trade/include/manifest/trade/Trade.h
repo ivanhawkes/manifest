@@ -454,8 +454,8 @@ void Quote(
     Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
 
 // Every employer's first batches started part done, each row's by a different share of a batch, so that
-// their goods come in through the day and not all at once (L76): the initial state's, before the first
-// step. The next turn pays the wages of the work done. Throws as Register does.
+// their goods come in through the day and not all at once (L76), and its plants' fuel and server farms'
+// wear in its store, landed (L128): the initial state's, before the first step. The next turn pays the wages of the work done. Throws as Register does.
 void Stagger(
     Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
 

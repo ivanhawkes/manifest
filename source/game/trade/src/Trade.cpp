@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <format>
 #include <functional>
+#include <initializer_list>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
@@ -174,6 +176,10 @@ struct Rules
 	std::vector<Economy> economies;
 	std::vector<Need> needs;
 
+	// The project that teaches each rank of each skill in ranks.skills, whose inputs its upkeep is a
+	// share of.
+	std::map<std::pair<std::string, int>, const Content::ProjectDefinition *, std::less<>> taughtBy;
+
 	// Each scenario item's base price, raw microcredits per its unit.
 	std::map<std::string, std::int64_t, std::less<>> basePrices;
 	double intervalSeconds{0.0};
@@ -314,6 +320,11 @@ Rules MakeRules(
 			if (items.contains(item.itemId))
 				rule.items.push_back(item.itemId);
 	}
+	for (const Content::ProjectDefinition &project : content.tuning.projects)
+		if (std::ranges::find(
+		        content.tuning.ranks.skills, project.teachesSkill, &Content::RankedSkill::skillId) !=
+		    content.tuning.ranks.skills.end())
+			rules.taughtBy.try_emplace({project.teachesSkill, project.rank}, &project);
 	rules.intervalSeconds = content.tuning.economy.intervalSeconds;
 	rules.wageTax = content.tuning.economy.wageTax;
 	rules.production = content.tuning.production;
@@ -2399,7 +2410,9 @@ bool Workable(
 
 
 // The batch the row starts with what has landed of each input in its employer's store (L128): the
-// planned one, or the whole runs of its recipe those cover, none with none.
+// planned one, or the whole runs of its recipe those cover, none with none. shortcut: in a shortage of
+// a good a recipe takes and a plant burns, it may take the plant's reserve too; keep them apart once a
+// region with such a plant works such a recipe (none in the content does).
 std::optional<World::Batch> Startable(
     const Rules &rules, const Row &row, const std::vector<World::Hauled> &store)
 {
@@ -2814,11 +2827,49 @@ std::uint64_t BatchesKept(
 }
 
 
-// What the region's employer keeps in store for its own use (L128): the inputs of the next batches of
-// each row it may work.
+// A good a region's employer uses up but in a recipe (L128): how much at a time, in its unit, and the
+// seconds from one time to the next.
+struct Use
+{
+	std::string itemId;
+	double quantity{0.0};
+	double periodSeconds{0.0};
+};
+
+
+// Defined with what they supply below: its ranks' upkeep; and its plants' fuel and what its server
+// farms wear out, at full work.
+std::vector<Use> UpkeepUses(const entt::registry &registry, const Rules &rules, const Economy &economy);
+std::vector<Use> PlantUses(const entt::registry &registry, const Rules &rules, const Economy &economy);
+
+
+// The whole totes of each item kept at the region's venue for the uses (DrawsKept), of those it trades.
+TotesAt KeptFor(
+    const Rules &rules, const Economy &economy, std::initializer_list<std::vector<Use>> uses)
+{
+	std::map<std::string, double> units;
+	for (const std::vector<Use> &some : uses)
+		for (const Use &use : some)
+			if (GoodAt(rules, economy.venueId, use.itemId) != nullptr)
+				units[use.itemId] +=
+				    use.quantity * static_cast<double>(DrawsKept(
+				                       use.periodSeconds, rules.pContent->tuning.haulage.pantryHours));
+	TotesAt kept;
+	for (const auto &[itemId, quantity] : units)
+		kept[{economy.venueId, itemId}] = std::min(
+		    Jettison::Math::SaturatingCast<std::uint64_t>(
+		        std::ceil(quantity / rules.unitsPerTote.at(itemId))),
+		    Core::kMaxWarehouseTotes);
+	return kept;
+}
+
+
+// What the region's employer keeps in store for its own use (L128): its ranks' upkeep, its plants' fuel
+// and its server farms' wear, and the inputs of the next batches of each row it may work.
 TotesAt Wanted(const entt::registry &registry, const Rules &rules, const Economy &economy)
 {
-	TotesAt wanted;
+	TotesAt wanted = KeptFor(
+	    rules, economy, {UpkeepUses(registry, rules, economy), PlantUses(registry, rules, economy)});
 	for (const Row &row : economy.made)
 		if (row.pRecipe != nullptr && Workable(registry, rules, economy.regionId, row))
 			if (const std::optional<World::Batch> planned = Plan(rules, row))
@@ -3274,26 +3325,44 @@ bool Bought(
 }
 
 
-// Each employer buys what its recipes' next batches lack at their venues (Bought), as many batches as
-// it keeps the inputs of and a later one only once those before lack nothing: the planned batch's
-// inputs, or fewer of its runs while the asks there lack those or the bids do not pay for them, down to
-// one. A broker's ladder shows half its target stock at a time, so a batch bigger than that is started
-// smaller rather than never.
+// Each employer buys what its ranks' upkeep, its plants and its server farms lack at its region's
+// venue, at up to ranks.upkeepMarkup over the ask, with what it holds over the wages it owes; and then
+// what its recipes' next batches lack at their venues (Bought), as many batches as it keeps the inputs
+// of and a later one only once those before lack nothing: the planned batch's inputs, or fewer of its
+// runs while the asks there lack those or the bids do not pay for them, down to one. A broker's ladder
+// shows half its target stock at a time, so a batch bigger than that is started smaller rather than
+// never.
 void Supply(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Supply");
 	entt::registry &registry = world.Registry();
 	for (const Economy &economy : rules.economies)
 	{
+		const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
+		const std::int64_t wages = WagesKept(registry.get<const World::Production>(employer));
+
+		// What the uses and the rows before have of what is held, so two do not count one tote.
+		TotesAt claimed = KeptFor(
+		    rules, economy,
+		    {UpkeepUses(registry, rules, economy), PlantUses(registry, rules, economy)});
+		for (const auto &[key, totes] : claimed)
+		{
+			const auto &[venueId, itemId] = key;
+			const std::uint64_t held =
+			    Available(registry, employer, venueId, itemId) +
+			    Kept(registry.get<const World::Production>(employer), venueId, itemId);
+			if (held < totes)
+				(void)BuyTotes(
+				    world, rules, Kind::Employer, economy.regionId, venueId, itemId, totes - held,
+				    MarkedUp(
+				        *GoodAt(rules, venueId, itemId), rules.spreadBps,
+				        rules.pContent->tuning.ranks.upkeepMarkup),
+				    Funds(registry, rules, economy) - wages);
+		}
 		if (std::ranges::none_of(economy.made, [](const Row &row) { return row.pRecipe != nullptr; }))
 			continue;
-		const std::int64_t wages = WagesKept(registry.get<const World::Production>(
-		    rules.identities.Require(Kind::Employer, economy.regionId)));
 		const int paidBps = PaidBps(registry, rules, economy.regionId);
 		const std::int64_t before = Funds(registry, rules, economy);
-
-		// What the rows before have of what is held, so two rows do not count one tote.
-		TotesAt claimed;
 		for (const Row &row : economy.made)
 		{
 			const std::optional<World::Batch> planned = Plan(rules, row);
@@ -3944,44 +4013,33 @@ void Strike(SimWorld &world, const Rules &rules)
 }
 
 
-// The quantity of the item, in its unit, the region's employer uses up of it at the region's venue:
-// from what it has opened, and then from totes it buys and opens, at up to ranks.upkeepMarkup over the
-// ask, with what it holds over the wages it owes.
+// The quantity of the item, in its unit, the region's employer uses up of it: from what it has opened,
+// and then from totes it opens of those landed in its store from the region's venue (L128).
 double UseUp(
     SimWorld &world, const Rules &rules, const Economy &economy, const std::string &itemId,
     double quantity)
 {
 	entt::registry &registry = world.Registry();
-	const Good *pGood = GoodAt(rules, economy.venueId, itemId);
-	if (pGood == nullptr)
+	const auto perTote = rules.unitsPerTote.find(itemId);
+	if (perTote == rules.unitsPerTote.end())
 		return 0.0;
-	const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
-	std::vector<World::Opened> &opened = registry.get<World::Production>(employer).opened;
+	World::Production &production =
+	    registry.get<World::Production>(rules.identities.Require(Kind::Employer, economy.regionId));
+	std::vector<World::Opened> &opened = production.opened;
 	auto at = std::ranges::lower_bound(opened, itemId, {}, &World::Opened::itemId);
 	if (at == opened.end() || at->itemId != itemId)
 		at = opened.insert(at, {itemId, 0.0});
-	if (at->quantity < quantity)
+	if (const World::Hauled *pStored = World::FindHauled(production.store, economy.venueId, itemId);
+	    at->quantity < quantity && pStored != nullptr && pStored->ground > 0)
 	{
-		const double lacking = std::ceil((quantity - at->quantity) / pGood->unitsPerTote);
-		const std::int64_t balance = registry
-		                                 .get<const World::Account>(rules.identities.Require(
-		                                     Kind::EmployerAccount, economy.regionId))
-		                                 .balance;
-		const std::uint64_t bought = BuyTotes(
-		    world, rules, Kind::Employer, economy.regionId, economy.venueId, itemId,
-		    static_cast<std::uint64_t>(
-		        std::min(lacking, static_cast<double>(Core::kMaxWarehouseTotes))),
-		    MarkedUp(*pGood, rules.spreadBps, rules.pContent->tuning.ranks.upkeepMarkup),
-		    balance - WagesKept(registry.get<const World::Production>(employer)));
-		if (bought > 0)
-		{
-			Ledger ledger{registry, rules.identities};
-			ledger.Holding(Kind::Employer, economy.regionId, economy.venueId, itemId).available -=
-			    bought;
-			ledger.Commit();
-			world.Events().Emit(Consumed{itemId, bought, economy.venueId});
-			at->quantity += static_cast<double>(bought) * pGood->unitsPerTote;
-		}
+		const std::uint64_t taken = std::min(
+		    Jettison::Math::SaturatingCast<std::uint64_t>(
+		        std::ceil((quantity - at->quantity) / perTote->second)),
+		    pStored->ground);
+		World::HauledAt(production.store, economy.venueId, itemId).ground -= taken;
+		World::Settled(production.store);
+		world.Events().Emit(Consumed{itemId, taken, economy.venueId});
+		at->quantity += static_cast<double>(taken) * perTote->second;
 	}
 	const double used = std::min(at->quantity, quantity);
 	at->quantity -= used;
@@ -3991,50 +4049,72 @@ double UseUp(
 }
 
 
-// Each region's ranks' upkeep for the day (D-139): a share of each one's project's inputs, less what is
-// recycled, which its employer buys at the region's venue and uses up. How much of it was had moves how
-// well the rank is kept up; the rank itself is never lost.
+// What the upkeep of the skill's rank takes a day, by its project's inputs in their order: a share of
+// each, less what is recycled; none for a skill with no upkeep.
+std::vector<Use> UpkeepOf(
+    const Rules &rules, const World::Knowledge &knowledge, const World::SkillRank &skill)
+{
+	const auto taught = rules.taughtBy.find(std::pair{skill.skillId, skill.rank});
+	if (taught == rules.taughtBy.end())
+		return {};
+	const Content::RanksTuning &ranks = rules.pContent->tuning.ranks;
+	const auto recycling = static_cast<std::size_t>(World::RankOf(knowledge, ranks.recyclingSkill));
+	const double recycled = recycling == 0 || ranks.recycled.empty()
+	                            ? 0.0
+	                            : ranks.recycled[std::min(recycling, ranks.recycled.size()) - 1];
+	std::vector<Use> uses;
+	for (const Content::ItemTotes &input : taught->second->inputs)
+	{
+		const auto units = rules.unitsPerTote.find(input.itemId);
+		const bool back =
+		    std::ranges::find(ranks.recycledItems, input.itemId, &Content::ItemSelection::itemId) !=
+		    ranks.recycledItems.end();
+		const double quantity = units == rules.unitsPerTote.end()
+		                            ? 1.0
+		                            : static_cast<double>(input.totes) * units->second /
+		                                  ranks.upkeepDays * (back ? 1.0 - recycled : 1.0);
+		uses.push_back({input.itemId, quantity, static_cast<double>(kSecondsPerDay)});
+	}
+	return uses;
+}
+
+
+std::vector<Use> UpkeepUses(const entt::registry &registry, const Rules &rules, const Economy &economy)
+{
+	const auto &knowledge =
+	    registry.get<const World::Knowledge>(rules.identities.Require(Kind::Region, economy.regionId));
+	std::vector<Use> uses;
+	for (const World::SkillRank &skill : knowledge.skills)
+		std::ranges::move(UpkeepOf(rules, knowledge, skill), std::back_inserter(uses));
+	return uses;
+}
+
+
+// Each region's ranks' upkeep for the day (D-139, UpkeepOf), which its employer uses up from its store.
+// How much of it was had moves how well the rank is kept up; the rank itself is never lost.
 void Upkeep(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Upkeep");
 	entt::registry &registry = world.Registry();
-	const Content::RanksTuning &ranks = rules.pContent->tuning.ranks;
 	for (const Economy &economy : rules.economies)
 	{
 		auto &knowledge =
 		    registry.get<World::Knowledge>(rules.identities.Require(Kind::Region, economy.regionId));
-		if (knowledge.skills.empty() || economy.venueId.empty())
+		if (economy.venueId.empty())
 			continue;
-		const auto recycling = static_cast<std::size_t>(World::RankOf(knowledge, ranks.recyclingSkill));
-		const double recycled = recycling == 0 || ranks.recycled.empty()
-		                            ? 0.0
-		                            : ranks.recycled[std::min(recycling, ranks.recycled.size()) - 1];
-
 		for (World::SkillRank &skill : knowledge.skills)
 		{
-			const auto project = std::ranges::find_if(
-			    rules.pContent->tuning.projects, [&](const Content::ProjectDefinition &each)
-			    { return each.teachesSkill == skill.skillId && each.rank == skill.rank; });
-			if (project == rules.pContent->tuning.projects.end() ||
-			    std::ranges::find(ranks.skills, skill.skillId, &Content::RankedSkill::skillId) ==
-			        ranks.skills.end())
+			const std::vector<Use> uses = UpkeepOf(rules, knowledge, skill);
+			if (uses.empty())
 				continue;
 			double had = 0.0;
-			for (const Content::ItemTotes &input : project->inputs)
-			{
-				const auto units = rules.unitsPerTote.find(input.itemId);
-				const bool back = std::ranges::find(
-				                      ranks.recycledItems, input.itemId,
-				                      &Content::ItemSelection::itemId) != ranks.recycledItems.end();
-				const double quantity = units == rules.unitsPerTote.end()
-				                            ? 1.0
-				                            : static_cast<double>(input.totes) * units->second /
-				                                  ranks.upkeepDays * (back ? 1.0 - recycled : 1.0);
-				had += quantity > 0.0 ? UseUp(world, rules, economy, input.itemId, quantity) / quantity
-				                      : 1.0;
-			}
-			const double share = had / static_cast<double>(project->inputs.size());
-			skill.kept = std::clamp(skill.kept + (share - skill.kept) / ranks.keptDays, 0.0, 1.0);
+			for (const Use &use : uses)
+				had += use.quantity > 0.0
+				           ? UseUp(world, rules, economy, use.itemId, use.quantity) / use.quantity
+				           : 1.0;
+			const double share = had / static_cast<double>(uses.size());
+			skill.kept = std::clamp(
+			    skill.kept + (share - skill.kept) / rules.pContent->tuning.ranks.keptDays, 0.0, 1.0);
 		}
 	}
 }
@@ -4106,16 +4186,72 @@ Centres CentresOf(
 }
 
 
+// The megawatts the region's standing plants of the kind make at the most, as its ranks have them.
+double MostMegawatts(
+    const entt::registry &registry, const Rules &rules, entt::entity region,
+    const Content::PowerPlant &plant)
+{
+	const auto standing = std::ranges::count_if(
+	    registry.get<const World::Facilities>(region).facilities, [&](const World::Facility &facility)
+	    { return facility.kind == plant.kind && facility.operational; });
+	return plant.megawatts * static_cast<double>(standing) *
+	       FacilityRate(
+	           registry.get<const World::Knowledge>(region), *plant.kind, rules.pContent->tuning.ranks);
+}
+
+
+// The fuel, in its unit, the plant burns in a turn to make the megawatts; 0 for one that burns none, or
+// one the scenario does not have.
+double FuelFor(const Rules &rules, const Content::PowerPlant &plant, double megawatts)
+{
+	const auto units = rules.unitsPerTote.find(plant.fuelItem);
+	return units == rules.unitsPerTote.end()
+	           ? 0.0
+	           : megawatts * plant.fuelTotesPerMegawattDay * rules.intervalSeconds / kSecondsPerDay *
+	                 units->second;
+}
+
+
+// What the region's server farms wear out of the good in a turn, in its unit, making the exaflops.
+double WornBy(
+    const Rules &rules, const Centres &centres, const Content::ItemTotes &worn, double compute)
+{
+	const auto units = rules.unitsPerTote.find(worn.itemId);
+	return units == rules.unitsPerTote.end()
+	           ? 0.0
+	           : compute / centres.farmCompute * static_cast<double>(worn.totes) * units->second *
+	                 (rules.intervalSeconds / kSecondsPerDay) / rules.pContent->tuning.compute.wearDays;
+}
+
+
+std::vector<Use> PlantUses(const entt::registry &registry, const Rules &rules, const Economy &economy)
+{
+	const entt::entity region = rules.identities.Require(Kind::Region, economy.regionId);
+	std::vector<Use> uses;
+	if (registry.get<const World::Facilities>(region).facilities.empty())
+		return uses;
+	for (const Content::PowerPlant &plant : rules.pContent->tuning.power.plants)
+		if (const double fuel = FuelFor(rules, plant, MostMegawatts(registry, rules, region, plant));
+		    fuel > 0.0)
+			uses.push_back({plant.fuelItem, fuel, rules.intervalSeconds});
+	if (const Centres centres = CentresOf(registry, rules.pContent->tuning, region);
+	    centres.asked > 0.0)
+		for (const Content::ItemTotes &worn : rules.pContent->tuning.compute.worn)
+			uses.push_back(
+			    {worn.itemId, WornBy(rules, centres, worn, centres.asked), rules.intervalSeconds});
+	return uses;
+}
+
+
 // Each region's power for the turn (D-103, L31a), of those with a power plant: what its households,
 // its industry and its data centres draw, met by its operational plants in the tuning's order, each
-// making as much of what is left as it can and its employer can buy the fuel for. A plant short of fuel
-// leaves the rest to the next.
+// making as much of what is left as it can and has fuel in its employer's store for. A plant short of
+// fuel leaves the rest to the next.
 void Power(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Power");
 	entt::registry &registry = world.Registry();
 	const Content::PowerTuning &tuning = rules.pContent->tuning.power;
-	const double days = rules.intervalSeconds / kSecondsPerDay;
 	for (const Economy &economy : rules.economies)
 	{
 		const entt::entity region = rules.identities.Require(Kind::Region, economy.regionId);
@@ -4139,23 +4275,14 @@ void Power(SimWorld &world, const Rules &rules)
 		grid.drawn = households + industry + centres;
 		for (const Content::PowerPlant &plant : tuning.plants)
 		{
-			const auto standing = std::ranges::count_if(
-			    facilities, [&](const World::Facility &facility)
-			    { return facility.kind == plant.kind && facility.operational; });
-			double most = plant.megawatts * static_cast<double>(standing) *
-			              FacilityRate(
-			                  registry.get<const World::Knowledge>(region), *plant.kind,
-			                  rules.pContent->tuning.ranks);
+			double most = MostMegawatts(registry, rules, region, plant);
 			if (plant.stores)
 				most = std::min(most, grid.capacity);
 			grid.capacity += most;
 			const double asked = std::min(most, grid.drawn - grid.made);
 			if (asked <= 0.0)
 				continue;
-			const auto units = rules.unitsPerTote.find(plant.fuelItem);
-			const double fuel = units == rules.unitsPerTote.end()
-			                        ? 0.0
-			                        : asked * plant.fuelTotesPerMegawattDay * days * units->second;
+			const double fuel = FuelFor(rules, plant, asked);
 			if (plant.fuelItem.empty())
 				grid.made += asked;
 			else if (fuel > 0.0)
@@ -4171,8 +4298,8 @@ void Power(SimWorld &world, const Rules &rules)
 
 
 // Each region's compute for the turn (D-103, L31d), of those with a server farm or an AI lab: its farms
-// make what its lab wants as far as they can, their power goes and its employer can buy what they wear
-// out; and its AI capability moves toward the share of what is wanted that they made.
+// make what its lab wants as far as they can, their power goes and its employer has what they wear out
+// in store; and its AI capability moves toward the share of what is wanted that they made.
 void DataCentres(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.DataCentres");
@@ -4202,12 +4329,7 @@ void DataCentres(SimWorld &world, const Rules &rules)
 		if (compute.made > 0.0)
 			for (const Content::ItemTotes &worn : tuning.worn)
 			{
-				const auto units = rules.unitsPerTote.find(worn.itemId);
-				const double quantity = units == rules.unitsPerTote.end()
-				                            ? 0.0
-				                            : compute.made / centres.farmCompute *
-				                                  static_cast<double>(worn.totes) * units->second *
-				                                  days / tuning.wearDays;
+				const double quantity = WornBy(rules, centres, worn, compute.made);
 				had = std::min(
 				    had, quantity > 0.0 ? UseUp(world, rules, economy, worn.itemId, quantity) / quantity
 				                        : 0.0);
@@ -5127,6 +5249,11 @@ void Stagger(SimWorld &world, World::Identities &identities, const Content::Cont
 			production.batches.push_back(*std::move(batch));
 		}
 		ledger.Commit();
+
+		// Its plants and farms run from the start, as its people eat, on goods landed already (L128).
+		for (const auto &[key, totes] :
+		     KeptFor(*rules, economy, {PlantUses(registry, *rules, economy)}))
+			World::HauledAt(production.store, key.first, key.second).ground += totes;
 		if (!reserves.empty())
 			registry.get<World::Deposits>(rules->identities.Require(Kind::Region, economy.regionId))
 			    .reserves = std::move(reserves);
