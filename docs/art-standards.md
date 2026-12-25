@@ -81,7 +81,9 @@ manifest-art/                            the art repository, outside Manifest's
   and its models are made in Blender by script rather than exported by hand: `hauler-a` and a ship's `nozzle` by
   `scripts/make-demo-models.py` ([L58](kanban/03-done/graphical-client/p2-ft-l58-manifests-model-drawn-by-meshlets.md)),
   and a ship for each hull in play, with its look file, by `scripts/make-ship-models.py`
-  ([L104](kanban/03-done/graphical-client/p0-ft-l104-ship-models.md)), with the button of a cabin's screens and the switch of its lamps; its stations' textures are drawn by
+  ([L104](kanban/03-done/graphical-client/p0-ft-l104-ship-models.md)), with the button of a cabin's screens, the switch of its lamps and the lever of its landing gear; a ship's
+  [landing gear](travel.md#landing-gear) is `Ship.leg`'s, each leg a pad and a strut on bones of their own, with the
+  `gear` clip and the definition of its feet written from it; its stations' textures are drawn by
   `scripts/make-station-textures.py`. The build cooks it (`manifest_cook`, running
   `jettison_cook`) into `cooked/` in the build tree, keeping the cook's record there, so only what
   changed is cooked again.
