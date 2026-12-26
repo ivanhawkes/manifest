@@ -149,7 +149,12 @@ venues:
       - {itemId: ItemDrinkingWater, regionId: RegionGlaukosSouth, production: 320, demand: 0, stock: 8000}
       - {itemId: ItemCopper, regionId: RegionGlaukosEast, production: 3, demand: 0, stock: 27}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 500, stock: 8}
-      - {itemId: ItemTin, production: 0, demand: 0.05, stock: 0}
+      # Three quarters of it what the bronze takes, so that Cassiopea's tin fetches enough to keep coming.
+      - {itemId: ItemTin, production: 0, demand: 0.2, stock: 0}
+      # Glaukos East's once its project is done (L50): two thirds of its copper, a run of ten totes in some five
+      # days, and wanted at Cassiopea at twice the rate, so that it fetches more than its copper and a carried tote
+      # of tin cost. A broker bids for half its stock at a time: twenty, so that it bids for a whole run.
+      - {itemId: ItemBronze, regionId: RegionGlaukosEast, production: 2, demand: 0, recipeId: RecipeBronze, stock: 20}
       - {itemId: ItemOxygen, production: 0, demand: 22.8, stock: 2}
       - {itemId: ItemCarbonScrubberCartridge, production: 0, demand: 1, stock: 4}
       - {itemId: ItemReactionMass, regionId: RegionGlaukosNorth, production: 10000, demand: 0,
@@ -176,6 +181,7 @@ venues:
       - {itemId: ItemDrinkingWater, regionId: RegionCassiopeaLowlands, production: 80, demand: 0, stock: 2400}
       - {itemId: ItemRice, production: 0, demand: 12.5, stock: 110}
       - {itemId: ItemCopper, production: 0, demand: 0.5, stock: 1}
+      - {itemId: ItemBronze, production: 0, demand: 4, stock: 10}
       - {itemId: ItemWheat, production: 0, demand: 0, stock: 10}
       - {itemId: ItemOats, production: 0, demand: 0, stock: 10}
       - {itemId: ItemBarley, production: 0, demand: 0, stock: 10}

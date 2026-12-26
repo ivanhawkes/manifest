@@ -1511,6 +1511,35 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	    "'RegionGlaukosEast' project 'ProjectBronzeMetallurgy' needs 'ItemTin', which no venue "
 	    "produces");
 
+	// Nor may a good wait on itself (L50): bronze on a project that takes bronze, or copper and bronze
+	// each on the other, unless another station makes one of them from the land.
+	CheckRefused(
+	    "defs/tuning/balance.patch.yaml",
+	    "version: 1\nprojects: !merge=projectId\n  - {projectId: ProjectBronzeMetallurgy, inputs: "
+	    "[{itemId: ItemBronze, totes: 1}]}\n",
+	    "'RegionGlaukosEast' makes 'ItemBronze' from 'ItemBronze', which cannot be made before it");
+	const std::string melted = "version: 1\nrecipes: !append\n  - {recipeId: RecipeMelted, inputs: "
+	                           "[{itemId: ItemBronze, totes: "
+	                           "1}], outputs: [{itemId: ItemCopper, totes: 1}]}\n";
+	const auto melting = [](std::string_view elsewhere)
+	{
+		return std::format(
+		    "version: 1\nvenues: !merge=venueId\n  - {{venueId: VenueJorvik, market: !merge=itemId "
+		    "[{{itemId: ItemCopper, recipeId: RecipeMelted}}]}}\n{}",
+		    elsewhere);
+	};
+	CheckRefused(
+	    {{"defs/tuning/balance.patch.yaml", melted}, {governance, melting("")}},
+	    "'RegionGlaukosEast' makes 'ItemCopper' from 'ItemBronze', which cannot be made before it");
+	const Overlay supplied;
+	supplied.Put("defs/tuning/balance.patch.yaml", melted);
+	supplied.Put(
+	    governance,
+	    melting(
+	        "  - {venueId: VenueDyflinn, market: !merge=itemId [{itemId: ItemCopper, regionId: "
+	        "RegionCassiopeaLowlands, production: 1}]}\n"));
+	CHECK_NOTHROW((void)LoadWith(supplied));
+
 	CheckRefused(
 	    trading, "version: 1\nstarterHull: HullNowhere\n", "starterHull 'HullNowhere' names no hull");
 	CheckRefused(trading, "version: 1\nstarterHull: ''\n", "starterHull is required");

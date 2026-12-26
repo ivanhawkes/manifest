@@ -928,7 +928,7 @@ procurement:
     highBelow: 0.75
 
 # The governance scenario's first technology: delivered project inputs, consumed once, then its
-# simulation days of work, unlock the recipe in one region (D-101). The recipe's wage bill is open.
+# simulation days of work, unlock the recipe in one region (D-101), which then works it (production.recipeWageShare).
 # Counts are whole totes (D-087), the 9:1 of copper and tin kept.
 projects:
   - projectId: ProjectBronzeMetallurgy

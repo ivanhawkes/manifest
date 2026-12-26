@@ -123,9 +123,9 @@ from the land.
 - **Who may work it.** A recipe some project unlocks waits until its region knows it and has that
   project's facility operational. One no project unlocks is known to all. One with a `facility` of its own also waits
   for that to stand in the region ([industry](#industry)), and one with a `skillId` for its region to know the skill.
-- **A batch** is whole runs of the recipe, at least one. It starts only with its wages and the inputs of
-  its runs landed in the [employer's store](#an-employers-store), which are used up as it starts: the batch
-  planned, or as many whole runs of it as the inputs there cover. So a recipe short of an input the station holds
+- **A batch** is whole runs of the recipe, at least one, its inputs and what it makes the employer's. It
+  starts only with its wages and the inputs of its runs landed in the [employer's store](#an-employers-store),
+  which are used up as it starts: the batch planned, or as many whole runs of it as the inputs there cover. So a recipe short of an input the station holds
   waits for it to come down.
 - **Wages** are `production.recipeWageShare` (0.25) of the value the batch adds: its output's base price less its
   inputs'.
@@ -729,6 +729,10 @@ need's unit; a category in two buckets; a `demandShare` outside (0, 1]; a `wageS
 a `stepBps` outside [0, 10,000], a `reservePerPerson` below 0 or a `surplusBps` outside [10,000,
 1,000,000]; a `minimumWage.mostBps` below 10,000, or one that with `strikes.mostBps` takes wages past a good's
 base price, a `stepBps` outside [0, 10,000], or a `lowerGainsBps` not below `raiseGainsBps`; and `strikes` of no days, no raise or a most below the normal wage.
+It refuses too a scenario in which a good waits on itself (`CheckSupply`): made only by recipes whose inputs, or
+the inputs of the projects that unlock the recipe, build its facility or teach its skill where its region starts
+without them, cannot be made before it at any venue. A good only in stock counts as supplied. It does not ask
+whether a ship can reach the venue that makes one.
 
 ### A region in a scenario
 
@@ -990,8 +994,11 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 
 ## Limits and open work
 
-- A batch is never interrupted or cancelled. The selected settlement for cancellation (earned wages
-  rounded up once, the rest of the reservation released) waits for facilities that can stop.
+- A batch is paused by a strike and otherwise never stopped ([D-226](decision-ledger.md#d-226)). Nothing in the game
+  takes away what it needs: a region's facilities, recipes and skills are only ever added to, a world opens only
+  with the content that made it, and a ban lets what is under way finish. The selected settlement for cancellation
+  (earned wages rounded up once, the rest of the reservation released) waits for a facility that can stop
+  ([L50](kanban/01-to-do/economy/p8-ft-l50-recipe-production.md)).
 - One employer and one household pool per region; work and residence in different regions have no
   rules yet. Population does not change but a company's colony's growth and a core world's settlers leaving
   ([a company's colony](#a-companys-colony)): no decline or other migration.

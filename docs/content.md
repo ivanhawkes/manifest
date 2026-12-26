@@ -409,7 +409,8 @@ Three scenarios ship, each a test fixture whose numbers are initial test values,
   gate site a stargate pair opens it by ([L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md)).
 - `governance`: system Cales, four regions on Glaukos served by one public highport, and
   Cassiopea's region selling tin and industrial goods from a corporation's dock; Glaukos East works
-  the Bronze project, and Glaukos South is the frontier, tin in its ground. 19 goods.
+  the Bronze project and then its recipe, whose bronze Cassiopea wants, and Glaukos South is the frontier, tin in
+  its ground. 20 goods.
 
 ### Tuning
 

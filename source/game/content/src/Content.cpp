@@ -2056,6 +2056,66 @@ void CheckProjects(
 }
 
 
+// No good waits on itself: each a venue makes is made from the land, or by a recipe whose inputs, and
+// those of the projects its region must finish first to work it, can be made before it, here or at
+// another venue. A good no venue makes is only stock, and waited on by none.
+void CheckSupply(
+    const Checker &checker, const ScenarioDefinition &scenario, const TuningDefinition &tuning)
+{
+	std::vector<const MarketEntry *> rows;
+	std::set<std::string, std::less<>> unmade;
+	for (const VenueDefinition &venue : scenario.venues)
+		for (const MarketEntry &entry : venue.market)
+			if (entry.production > 0.0)
+			{
+				rows.push_back(&entry);
+				unmade.insert(entry.itemId);
+			}
+
+	// The first good the row waits on, empty for none.
+	const auto waitsOn = [&](const MarketEntry &entry) -> std::string
+	{
+		if (entry.recipeId.empty())
+			return {};
+		const RecipeDefinition &recipe =
+		    *std::ranges::find(tuning.recipes, entry.recipeId, &RecipeDefinition::recipeId);
+		const RegionDefinition &region =
+		    *std::ranges::find(scenario.regions, entry.regionId, &RegionDefinition::regionId);
+		const bool standing = !recipe.facility ||
+		                      std::ranges::any_of(
+		                          region.facilities, [&](const FacilityDefinition &facility)
+		                          { return facility.kind == recipe.facility && facility.operational; });
+		const bool known =
+		    recipe.skillId.empty() || Contains(region.skills, recipe.skillId, &SkillRank::skillId);
+		std::vector<ItemTotes> needed = recipe.inputs;
+		for (const ProjectDefinition &project : tuning.projects)
+			if (project.unlocksRecipe == recipe.recipeId ||
+			    (!standing && project.builds == recipe.facility) ||
+			    (!known && project.teachesSkill == recipe.skillId && project.rank == 1))
+				needed.insert(needed.end(), project.inputs.begin(), project.inputs.end());
+		const auto lacking = std::ranges::find_if(
+		    needed, [&](const ItemTotes &input) { return unmade.contains(input.itemId); });
+		return lacking == needed.end() ? std::string{} : lacking->itemId;
+	};
+	for (bool more = true; more;)
+	{
+		more = false;
+		for (const MarketEntry *pRow : rows)
+			if (unmade.contains(pRow->itemId) && waitsOn(*pRow).empty())
+			{
+				unmade.erase(pRow->itemId);
+				more = true;
+			}
+	}
+	for (const MarketEntry *pRow : rows)
+		checker.Require(
+		    !unmade.contains(pRow->itemId), "venues",
+		    std::format(
+		        "'{}' makes '{}' from '{}', which cannot be made before it", pRow->regionId,
+		        pRow->itemId, waitsOn(*pRow)));
+}
+
+
 // A scenario's systems, resolved, in its order, and its galaxy of them and its lanes.
 struct Prepared
 {
@@ -2486,6 +2546,8 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 				            Core::kMaxWarehouseTotes)));
 			}
 		}
+
+		CheckSupply(checker, scenario, tuning);
 
 		// Every region trades every essential at each venue serving it, at the least.
 		for (const VenueDefinition &venue : scenario.venues)

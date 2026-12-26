@@ -614,5 +614,5 @@ sections, and the original proposals in
 | `company` | Founding: each refusal, a race of two founders, a save. Buying: the price, each refusal, a governor's dearer second, a race of two buyers. Lobbying: each refusal, the price into the treasury, the quota through its term, resistance, a player's purchase, a save and a broken one. |
 | `policy` | An NPC company buying the cheapest region at three times its price, and one alone. A job's influence only from its allowance, and only on a government that can be swayed. |
 | `query` | The region view for its founder, a rival and the host. |
-| `fixture_governance` | Glaukos East's Bronze project tendered, supplied by a ship, worked and unlocked; saved and replayed. |
+| `fixture_governance` | Glaukos East's Bronze project tendered, supplied by a ship, worked and unlocked, and its recipe then worked; saved and replayed. |
 | `fixture_development` | A founded homeworld developed with no client beside AI neighbours; a late joiner founds; the rest are refused. |

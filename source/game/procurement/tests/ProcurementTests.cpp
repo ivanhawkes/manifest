@@ -2114,8 +2114,12 @@ TEST_CASE("An AI-run region develops its skills rank by rank, as far as goods ar
 	fields(1, "ItemCopper");
 	fields(2, "ItemTin");
 
-	// Nothing in the scenario makes bronze, so the AI leaves the third rank be.
+	// With nothing in the scenario to make bronze, the AI leaves the third rank be.
 	fields(3, "ItemBronze");
+	for (Manifest::Content::VenueDefinition &venue : content.scenarios.at("governance").venues)
+		std::erase_if(
+		    venue.market,
+		    [](const Manifest::Content::MarketEntry &entry) { return entry.itemId == "ItemBronze"; });
 	Hosted hosted{content};
 	entt::registry &registry = hosted.world.Registry();
 	const auto project = [&](int rank)

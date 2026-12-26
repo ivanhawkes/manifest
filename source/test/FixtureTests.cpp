@@ -2389,6 +2389,7 @@ namespace
 constexpr std::string_view kGlaukos = "VenueJorvik";
 constexpr std::string_view kCassiopea = "VenueDyflinn";
 constexpr std::string_view kTin = "ItemTin";
+constexpr std::string_view kAlloy = "ItemBronze";
 constexpr std::string_view kBronze = "ProjectBronzeMetallurgy";
 const std::string kProject = World::ProjectId("RegionGlaukosEast", kBronze);
 
@@ -2505,15 +2506,69 @@ void ToCassiopea(Hosted &hosted)
 }
 
 
+// The recipe just unlocked in Glaukos East and worked (L50): nothing made of the copper and tin at its
+// station until then, nor till they have come down; then one batch, ten totes of nine of copper and one
+// of tin; and no other, for want of tin. The steps it starts and ends in are the ledger's to check.
+void Bronze(Hosted &hosted)
+{
+	const entt::registry &registry = hosted.world.Registry();
+	const auto minute = static_cast<std::uint64_t>(std::llround(60.0 / hosted.world.FixedStep()));
+	const std::uint64_t hour = 60 * minute;
+	const std::pair<std::string, std::string> row{kGlaukos, kAlloy};
+	const auto worked = [&] { return Underway(registry).contains(row); };
+	const auto bronze = [&] { return Totes(registry)[std::string{kAlloy}]; };
+	const std::int64_t seeded = bronze();
+	CHECK(seeded == 30);
+	CHECK_FALSE(worked());
+
+	// What a round brings down lands on an hour's last step, and the next step starts the batch.
+	std::uint64_t rounds = 0;
+	for (; !worked() && rounds < 4; ++rounds)
+	{
+		ForwardTo(hosted, (hosted.world.Clock().Step() / hour + 1) * hour);
+		CHECK_FALSE(worked());
+		hosted.Step();
+	}
+	CHECK(rounds >= 2);
+	REQUIRE(worked());
+	const World::Batch batch = Underway(registry).at(row);
+	CHECK(batch.totes == 10);
+	CHECK(batch.wages > 0);
+
+	// Within twice its time at the full rate, an hour at a time, then a minute, then a step.
+	const auto left = [&]
+	{
+		const World::Batch held = Underway(registry).at(row);
+		return held.duration - held.progress;
+	};
+	const std::uint64_t end =
+	    hosted.world.Clock().Step() +
+	    static_cast<std::uint64_t>(std::ceil(2.0 * batch.duration / hosted.world.FixedStep()));
+	while (worked() && hosted.world.Clock().Step() < end)
+		if (const double seconds = left(); seconds > 2.0 * 3'600.0)
+			ForwardTo(hosted, hosted.world.Clock().Step() + hour);
+		else if (seconds > 2.0 * 60.0)
+			ForwardTo(hosted, hosted.world.Clock().Step() + minute);
+		else
+			hosted.Step();
+	CHECK_FALSE(worked());
+	CHECK(bronze() == seeded + 10);
+	ForwardTo(hosted, hosted.world.Clock().Step() + 24 * hour);
+	CHECK_FALSE(worked());
+	CHECK(bronze() == seeded + 10);
+	CHECK(Credits(registry) + hosted.sunk == hosted.credits);
+}
+
+
 // Docked at Cassiopea, the tin bought and loaded and flown to Glaukos; the two awards Ada's at the bid
 // close, the copper and the tin delivered, the project worked and the recipe unlocked.
 void FromCassiopea(Hosted &hosted)
 {
 	Fly(hosted, kCassiopea);
 	REQUIRE(
-	    hosted.Place(kCassiopea, kTin, Side::Buy, 1, Reach(hosted, kCassiopea, kTin, 1)) ==
+	    hosted.Place(kCassiopea, kTin, Side::Buy, 2, Reach(hosted, kCassiopea, kTin, 2)) ==
 	    Result::Succeeded);
-	REQUIRE(hosted.Move(Company::kLoad, kCassiopea, kTin, 1) == Result::Succeeded);
+	REQUIRE(hosted.Move(Company::kLoad, kCassiopea, kTin, 2) == Result::Succeeded);
 
 	// Delivered before the bid close, refused: the tender is not yet a contract.
 	CHECK(
@@ -2548,11 +2603,18 @@ void FromCassiopea(Hosted &hosted)
 	}
 
 	// Paid each total less the warehouse's handling of it (L49), the bonds returned, and the hold
-	// empty.
+	// empty but for a tote of tin of her own.
 	CHECK(
 	    hosted.Seen().credits == before + paid - handled + Tendered(hosted, kGood).tender.bond +
 	                                 Tendered(hosted, kTin).tender.bond);
-	CHECK(hosted.Ship1().cargo.empty());
+	CHECK(hosted.Ship1().cargo == std::vector<World::Lot>{{std::string{kTin}, 1}});
+
+	// That tote she sells to the broker, for the bronze to come of (L50).
+	REQUIRE(hosted.Move(Company::kUnload, kGlaukos, kTin, 1) == Result::Succeeded);
+	REQUIRE(
+	    hosted.Place(kGlaukos, kTin, Side::Sell, 1, hosted.Quote(kGlaukos, kTin).Bid()) ==
+	    Result::Succeeded);
+	CHECK(HoldingOf(hosted.Seen(), kGlaukos, kTin).available == 0);
 
 	// Within two of the shuttles' rounds the inputs are down, consumed and the work begun (L128); its
 	// last step unlocks the recipe in Glaukos East.
@@ -2575,6 +2637,7 @@ void FromCassiopea(Hosted &hosted)
 	    registry.get<const World::Knowledge>(region).recipes ==
 	    std::vector<std::string>{"RecipeBronze"});
 	CHECK(Credits(registry) + hosted.sunk == hosted.credits);
+	Bronze(hosted);
 	CHECK_FALSE(hosted.creditBreach);
 	CHECK_FALSE(hosted.activityBreach);
 	CHECK_FALSE(hosted.goodsBreach);
@@ -2632,7 +2695,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x76274598b8cf7985ULL);
+	CHECK(hosted.world.StateHash() == 0x653a263d8eafd5aaULL);
 }
 
 
@@ -2991,7 +3054,7 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x977a4bdc71ae4b56ULL);
+	CHECK(hosted.world.StateHash() == 0x4c9111192af06735ULL);
 }
 
 

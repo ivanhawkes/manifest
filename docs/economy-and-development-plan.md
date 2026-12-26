@@ -113,7 +113,8 @@ flowchart LR
 A [recipe](glossary.md#recipe) turns inputs into outputs at a [facility](glossary.md#facility).
 The Bronze project already unlocks `RecipeBronze` in one region's [knowledge](glossary.md#knowledge)
 ([governance](governance.md)), and an employer works a recipe for a market row that names it
-([recipes](economy.md#recipes)). What is left is a shipped row that does, and cancelling a batch.
+([recipes](economy.md#recipes)). The `governance` scenario's Glaukos East works it once its project is done
+([D-226](decision-ledger.md#d-226)). What is left is cancelling a batch.
 Queue: [L50](kanban/01-to-do/economy/p8-ft-l50-recipe-production.md).
 
 **Selected**
@@ -127,13 +128,15 @@ Queue: [L50](kanban/01-to-do/economy/p8-ft-l50-recipe-production.md).
   inputs.
 - Cancelling a batch pays the wages earned so far, rounded up once to whole credits and capped at
   the reservation, less what was already paid, and releases the rest.
-- The content check must find dependency cycles across recipes, facilities, resources and
-  transport: a region must never need a material only its own locked technology makes, unless an
-  external supplier it can reach has it.
+- A region must never need a material only its own locked technology makes, unless an external supplier
+  it can reach has it. The content check finds such cycles across recipes, projects, facilities and
+  goods ([the rules](economy.md#tuning)), but not whether a ship can reach the supplier.
 
 **Open**
 
-- What interrupts or cancels a batch. Nothing in the game stops a workshop yet.
+- What stops a facility, and so cancels a batch, and what becomes of that batch's inputs. Nothing in
+  the game stops one, takes away knowledge or drops a market row
+  ([limits](economy.md#limits-and-open-work)).
 - The workshop's construction and operating costs.
 
 ## L16 Consignment storage
