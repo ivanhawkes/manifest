@@ -2400,6 +2400,62 @@ TEST_CASE("A job whose ship's air would not last any trip stays where it is dock
 }
 
 
+TEST_CASE("A ship its tanks hold at its pad looks for a trade each turn without pricing every route")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship("Ship1");
+	const std::string docked = registry.get<const World::Ship>(ship).dockedAt;
+	const std::vector<Manifest::Content::VenueDefinition> &venues =
+	    Manifest::Content::SelectedScenario(hosted.content).venues;
+	const std::vector<std::uint32_t> &thrusts = hosted.content.tuning.fuel.thrustSharesBps;
+
+	// The pellets left, in kilograms, and the most cruises a look may estimate: none on tanks that
+	// cover no burn at all, else one to each other venue at each thrust listed and at the least.
+	double pellets = 0.0;
+	std::uint64_t most = 0;
+	SUBCASE("Dry")
+	{
+	}
+	SUBCASE("With the two grams a burn of the most its tanks could leaves")
+	{
+		pellets = 0.002;
+	}
+	SUBCASE("Short of anywhere")
+	{
+		pellets = 0.004;
+		most = (venues.size() - 1) * (thrusts.size() + 1);
+	}
+	registry.emplace_or_replace<World::Refuel>(ship, false);
+	registry.get<World::Fuel>(ship).pellets = pellets;
+
+	// What is not estimated is what the estimate refuses.
+	for (const Manifest::Content::VenueDefinition &venue : venues)
+		if (venue.venueId != docked)
+			for (const std::uint32_t thrustBps : {1U, thrusts.back(), thrusts.front()})
+				CHECK_FALSE(EstimateRoute(
+				                registry, hosted.identities, hosted.content, ship,
+				                hosted.world.Clock().Now(), {}, venue.venueId, thrustBps, 0.0)
+				                .fuelled);
+
+	constexpr std::uint64_t kTurns = 5;
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+	const std::uint64_t before = Manifest::Space::CruisesEstimated();
+	hosted.PassTo(hosted.world.Clock().Step() + kTurns * 3'600);
+	CHECK(hosted.Job().blockage == World::Blockage::NoTrade);
+	CHECK(Manifest::Space::CruisesEstimated() - before <= kTurns * most);
+
+	// Its magazine full, it has a trade to make, and weighs it.
+	const std::uint64_t fed = Manifest::Space::CruisesEstimated();
+	registry.get<World::Fuel>(ship).pellets =
+	    hosted.identities.FuelTanks(registry.get<const World::Ship>(ship), nullptr)->pellets;
+	hosted.PassTo(hosted.world.Clock().Step() + 2 * 3'600);
+	CHECK(Manifest::Space::CruisesEstimated() > fed);
+	CHECK_FALSE(hosted.Job().itemId.empty());
+}
+
+
 TEST_CASE("A job whose ship is rescued trades on from where the tug leaves it")
 {
 	Hosted hosted;

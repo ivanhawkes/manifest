@@ -73,6 +73,9 @@ using World::Phase;
 // rounding up of its own sums never refuses a thrust chosen as the most the tanks allow.
 constexpr double kFuelMarginKilograms = 0.001;
 
+// The least pellets a drive that lights at all burns: Travel::Burned rounds up to the gram.
+constexpr double kLeastBurnKilograms = 1.0 / Core::kGramsPerKilogram;
+
 // What a leg's estimated burn is multiplied by to be held against its tanks: the course travel settles
 // is to the step and goes round what the estimate does not. A best guess, past all but the slowest
 // burns between a planet's own stations.
@@ -501,11 +504,14 @@ bool AirLasts(
 
 
 // The route's legs flown at the thrust, as EstimateRoute is. lotTonnes is the mass of a lot not yet
-// bought; a lot already aboard is counted by Travel::TonnesAboard, so callers pass 0 for it.
+// bought; a lot already aboard is counted by Travel::TonnesAboard, so callers pass 0 for it. For a
+// caller with no use for a route its tanks cannot fly, not whole, it stops at the first leg they
+// cannot, its other fields then unset or short.
 Route Priced(
     const entt::registry &registry, const World::Identities &identities,
     const Content::ContentSet &content, entt::entity ship, const World::Markets &markets, double now,
-    const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes, Cruises &cruises)
+    const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes, Cruises &cruises,
+    bool whole = true)
 {
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	const Content::FuelTuning &tuning = content.tuning.fuel;
@@ -573,6 +579,8 @@ Route Priced(
 	World::Fuel left = current;
 	for (const Leg &leg : legs)
 	{
+		if (!whole && !route.fuelled)
+			return route;
 		route.fuelled = route.fuelled && leg.reachable;
 
 		// Each leg's crossings, its ends' as travel works them out.
@@ -589,6 +597,53 @@ Route Priced(
 			flown->departureClearance = exclusion.departureClearance;
 			flown->arrivalClearance = exclusion.arrivalClearance;
 		}
+
+		// Each fuel the venue the leg leaves sells, where the ship refuels, at its ask, its tanks
+		// filled by whole totes; at the last price paid with what is left in them where not.
+		const auto sold = [&](const std::string &itemId) -> const World::Line *
+		{
+			const World::Line *pLine =
+			    refuels && !leg.fromId.empty() &&
+			            Trade::MayBuy(
+			                registry, identities, content, record.companyId, leg.fromId, itemId)
+			        ? LineOf(markets, leg.fromId, itemId)
+			        : nullptr;
+			return pLine && !pLine->asks.empty() ? pLine : nullptr;
+		};
+		const World::Line *pMass = sold(tuning.reactionMassItemId);
+		const World::Line *pPellets = burns ? sold(pClass->pelletItemId) : nullptr;
+
+		// A venue selling pellets fills the magazine from the pellets aboard and the totes its room
+		// needs past them, as far as the hold has room, as Company's refuel buys them; what the
+		// magazine has no room for stays in the hold, and its mass with it.
+		// shortcut: the hold's room and the pellets aboard are the ship's as it is now, for every leg;
+		// refine when a route of several refuels is seen estimated past what its hold can take.
+		double bought = 0.0;
+		if (pPellets && tanks && pelletKilogramsPerTote > 0.0)
+			bought =
+			    std::min(
+			        static_cast<double>(Company::PelletTotes(
+			            tuning, tanks->pellets, left.pellets, pelletsAboard, pelletKilogramsPerTote)),
+			        holdRoom) *
+			    pelletKilogramsPerTote;
+		const World::Fuel start{
+		    pMass && tanks ? refuelled(left.reactionMass) : left.reactionMass,
+		    pPellets && tanks ? std::min(tanks->pellets, left.pellets + pelletsAboard + bought)
+		                      : left.pellets};
+		const auto covers = [](double held, double kilograms)
+		{ return (kilograms * kEstimatedFuelShare) + kFuelMarginKilograms <= held; };
+
+		// Tanks that cover no burn at all need no cruise estimated to say so: a ship flown at the most
+		// thrust its tanks could lands all but dry, and looks for a trade every turn it stays so. A leg
+		// with a clearance at both ends may be all crossing and burn nothing.
+		const bool lights =
+		    burns && !(flown->departureClearance > 0.0 && flown->arrivalClearance > 0.0);
+		if (!whole && burns && !covers(start.pellets, lights ? kLeastBurnKilograms : 0.0))
+		{
+			route.fuelled = false;
+			return route;
+		}
+
 		static const std::optional<Manifest::Space::CruiseEstimate> kNone;
 		const auto estimated = [&]() -> const std::optional<Manifest::Space::CruiseEstimate> &
 		{
@@ -619,45 +674,11 @@ Route Priced(
 			continue;
 		}
 
-		// Each fuel the venue the leg leaves sells, where the ship refuels, at its ask, its tanks
-		// filled by whole totes; at the last price paid with what is left in them where not.
-		const auto sold = [&](const std::string &itemId) -> const World::Line *
-		{
-			const World::Line *pLine =
-			    refuels && !leg.fromId.empty() &&
-			            Trade::MayBuy(
-			                registry, identities, content, record.companyId, leg.fromId, itemId)
-			        ? LineOf(markets, leg.fromId, itemId)
-			        : nullptr;
-			return pLine && !pLine->asks.empty() ? pLine : nullptr;
-		};
-		const World::Line *pMass = sold(tuning.reactionMassItemId);
-		const World::Line *pPellets = sold(pClass->pelletItemId);
-
-		// A venue selling pellets fills the magazine from the pellets aboard and the totes its room
-		// needs past them, as far as the hold has room, as Company's refuel buys them; what the
-		// magazine has no room for stays in the hold, and its mass with it.
-		// shortcut: the hold's room and the pellets aboard are the ship's as it is now, for every leg;
-		// refine when a route of several refuels is seen estimated past what its hold can take.
-		double bought = 0.0;
-		if (pPellets && tanks && pelletKilogramsPerTote > 0.0)
-			bought =
-			    std::min(
-			        static_cast<double>(Company::PelletTotes(
-			            tuning, tanks->pellets, left.pellets, pelletsAboard, pelletKilogramsPerTote)),
-			        holdRoom) *
-			    pelletKilogramsPerTote;
-		const World::Fuel start{
-		    pMass && tanks ? refuelled(left.reactionMass) : left.reactionMass,
-		    pPellets && tanks ? std::min(tanks->pellets, left.pellets + pelletsAboard + bought)
-		                      : left.pellets};
 		const World::Fuel burned = Travel::Burned(
 		    *pClass, cruise->pushes,
 		    dry + (start.reactionMass + left.pellets + bought) / Core::kKilogramsPerTonne +
 		        (leg.laden ? lotTonnes : 0.0),
 		    pelletKilogramsPerUnit);
-		const auto covers = [](double held, double kilograms)
-		{ return (kilograms * kEstimatedFuelShare) + kFuelMarginKilograms <= held; };
 		route.fuelled = route.fuelled &&
 		                (!pClass->exhaustKms || covers(start.reactionMass, burned.reactionMass)) &&
 		                covers(start.pellets, burned.pellets);
@@ -746,11 +767,13 @@ struct Context
 
 	// What the route from where the ship is comes to at the thrust, with that many tonnes of lot, its
 	// seconds with the job's wait at each docking (L76).
-	Route Priced(const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes) const
+	Route Priced(
+	    const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes,
+	    bool whole = true) const
 	{
 		Route route = ::Manifest::Policy::Priced(
 		    Registry(), rules.identities, rules.content, ship, Markets(), world.Clock().Now(), legs,
-		    thrustBps, lotTonnes, cruises);
+		    thrustBps, lotTonnes, cruises, whole);
 		route.seconds += static_cast<double>(std::ranges::count_if(legs, &Leg::docks)) *
 		                 static_cast<double>(Handicap().dockedSteps) * world.FixedStep();
 		return route;
@@ -1116,7 +1139,8 @@ std::optional<Count> Most(Count highest, const std::function<bool(Count)> &holds
 std::optional<std::uint32_t> ThrustFor(
     const Context &context, const std::vector<Leg> &legs, double tonnes)
 {
-	const auto fuelled = [&](std::uint32_t bps) { return context.Priced(legs, bps, tonnes).fuelled; };
+	const auto fuelled = [&](std::uint32_t bps)
+	{ return context.Priced(legs, bps, tonnes, false).fuelled; };
 	const std::uint32_t fixed = context.Policy().thrustBps;
 	const std::uint32_t most = fixed != 0 ? fixed : World::kFullThrustBps;
 	if (fuelled(most))
@@ -1417,6 +1441,20 @@ Choice ChooseTrade(const Context &context)
 	std::vector<bool> fits(venues.size());
 	for (std::size_t venue = 0; venue < venues.size(); ++venue)
 		fits[venue] = context.Fits(venues[venue]);
+
+	// The venues the ship's tanks reach at some thrust a trade is weighed at, before a route on from
+	// them is priced: every trade's first journey is to its source or, docked there, its destination.
+	std::vector<bool> reached(venues.size());
+	for (std::size_t venue = 0; venue < venues.size(); ++venue)
+		if (fits[venue] && venues[venue] != record.dockedAt)
+		{
+			const std::vector<Leg> legs = context.Legs({}, venues[venue]);
+			const auto fuelled = [&](std::uint32_t thrustBps)
+			{ return context.Priced(legs, thrustBps, 0.0, false).fuelled; };
+			reached[venue] = std::ranges::any_of(listed, fuelled) || (fixed == 0 && fuelled(1));
+		}
+	if (std::ranges::find(reached, true) == reached.end())
+		return {};
 	std::vector<std::vector<std::string>> bans(venues.size());
 	for (std::size_t venue = 0; venue < venues.size(); ++venue)
 		if (const Content::VenueDefinition *pVenue =
@@ -1500,7 +1538,8 @@ Choice ChooseTrade(const Context &context)
 
 				// No charge is below 0, so a bid no higher than the ask makes nothing.
 				if (destination == source || !pBid || pBid->Bid() <= pAsk->Ask() ||
-				    !fits[destination] || banned(destination, item.itemId))
+				    !fits[destination] || banned(destination, item.itemId) ||
+				    !reached[venues[source] == record.dockedAt ? destination : source])
 					continue;
 				const auto totes =
 				    static_cast<double>(std::min({Totes(pAsk->asks), Totes(pBid->bids), free}));
@@ -1529,7 +1568,8 @@ Choice ChooseTrade(const Context &context)
 		const auto priced = [&](std::uint32_t thrustBps, std::uint64_t totes)
 		{
 			return context.Priced(
-			    candidate.pWay->legs, thrustBps, static_cast<double>(totes) * item.tonnesPerTote);
+			    candidate.pWay->legs, thrustBps, static_cast<double>(totes) * item.tonnesPerTote,
+			    false);
 		};
 		std::vector<std::uint32_t> thrusts = listed;
 		const std::uint64_t most =
@@ -1645,7 +1685,7 @@ std::optional<Sale> ChooseDestination(const Context &context)
 		const World::Line *pBid = LineOf(context.Markets(), venueId, job.itemId);
 		if (!pBid || pBid->bids.empty() || !context.Fits(venueId))
 			continue;
-		const Route route = context.Priced(context.Legs({}, venueId), context.Thrust(), 0.0);
+		const Route route = context.Priced(context.Legs({}, venueId), context.Thrust(), 0.0, false);
 		if (!route.fuelled || !route.airLasts)
 			continue;
 		const std::int64_t charges =
@@ -2409,7 +2449,8 @@ void Buy(const Context &context)
 	const std::uint32_t thrustBps = context.Thrust();
 	const ChargesOf chargesOf = [&](std::uint64_t totes)
 	{
-		const Route route = context.Priced(legs, thrustBps, static_cast<double>(totes) * tonnesPerTote);
+		const Route route =
+		    context.Priced(legs, thrustBps, static_cast<double>(totes) * tonnesPerTote, false);
 		return route.fuelled && route.airLasts
 		           ? std::optional{SaturatingAdd(
 		                 route.charges, context.Handling(job.sourceId, job.itemId, totes) +

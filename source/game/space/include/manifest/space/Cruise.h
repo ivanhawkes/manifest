@@ -504,4 +504,8 @@ Settlement SettleCruise(
 std::optional<CruiseEstimate> EstimateCruise(
     const StarSystem &system, const CruiseDrive &drive, const glm::dvec3 &from, std::string_view frame,
     std::string_view target, double now);
+
+// How many cruises the process has estimated: what choosing trades costs, for a test to bound. No part
+// of a world, and nothing in one reads it.
+std::uint64_t CruisesEstimated();
 } // namespace Manifest::Space

@@ -23,7 +23,9 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <memory>
@@ -920,6 +922,9 @@ std::optional<Planner> PlannerOf(
 	planner.leaving = planner.VelocityRelative(frameIndex, now) + velocity;
 	return planner;
 }
+
+
+std::atomic<std::uint64_t> g_estimated{0};
 } // namespace
 
 
@@ -927,6 +932,7 @@ std::optional<CruiseEstimate> EstimateCruise(
     const StarSystem &system, const CruiseDrive &drive, const glm::dvec3 &from, std::string_view frame,
     std::string_view target, double now)
 {
+	g_estimated.fetch_add(1, std::memory_order_relaxed);
 	std::optional<Planner> planner =
 	    drive.profile
 	        ? PlannerOf(
@@ -950,6 +956,12 @@ std::optional<CruiseEstimate> EstimateCruise(
 	return CruiseEstimate{
 	    seconds, planner->MotionOver(solved->course.points, now + seconds)
 	                 .Pushes(solved->course.points, seconds)};
+}
+
+
+std::uint64_t CruisesEstimated()
+{
+	return g_estimated.load(std::memory_order_relaxed);
 }
 
 
