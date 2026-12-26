@@ -2250,12 +2250,18 @@ TEST_CASE("A ship flown on a server shows the ships streamed near it, and not on
 	REQUIRE(until([&] { return !model.View().ships.empty(); }));
 	REQUIRE(model.Helm(true).status == Receipt::Status::Queued);
 	REQUIRE(until([&] { return model.Predicted() != nullptr && !model.Predicted()->Near().empty(); }));
+	// Asked for at each use: a stall drops it and another is made.
+	const auto predicted = [&]() -> const Manifest::Client::Prediction &
+	{
+		REQUIRE(until([&] { return model.Predicted() != nullptr; }));
+		return *model.Predicted();
+	};
 
 	// The other ship is in the Flights, by its ID and its dock hull, and not in the predicted world.
-	const std::vector<Manifest::Remote::ShipMotion> near = model.Predicted()->Near();
+	const std::vector<Manifest::Remote::ShipMotion> near = predicted().Near();
 	REQUIRE(near.size() == 1);
 	CHECK_FALSE(near.front().hull.empty());
-	CHECK(model.Predicted()->World().Registry().view<Jettison::Dock::Vehicle>().size() == 1);
+	CHECK(predicted().World().Registry().view<Jettison::Dock::Vehicle>().size() == 1);
 
 	// Docked, it rests on its berth whenever it is asked for, though the station moves on with each
 	// step.
@@ -2265,9 +2271,9 @@ TEST_CASE("A ship flown on a server shows the ships streamed near it, and not on
 	const glm::dvec3 rests = world.get<Jettison::Physics::OnRails>(other).offset;
 	for (int flight = 0; flight < 5; ++flight)
 	{
-		const std::uint64_t heard = model.Predicted()->Newest().step;
-		REQUIRE(until([&] { return model.Predicted()->Newest().step > heard; }));
-		CHECK(glm::distance(model.Predicted()->Near().front().transform.position, rests) < 0.01);
+		const std::uint64_t heard = predicted().Newest().step;
+		REQUIRE(until([&] { return predicted().Newest().step > heard; }));
+		CHECK(glm::distance(predicted().Near().front().transform.position, rests) < 0.01);
 	}
 
 	// The server names only the ships within 10 km (Remote::kNearMetres): a Flight that leaves one out
@@ -2275,7 +2281,7 @@ TEST_CASE("A ship flown on a server shows the ships streamed near it, and not on
 	// in the server's world cannot be moved off from outside it.
 	const Manifest::Content::ContentSet content =
 	    Manifest::Host::Validate({MANIFEST_MOD_DIRECTORY, {}, "trading"});
-	Manifest::Remote::Flight flight = model.Predicted()->Newest();
+	Manifest::Remote::Flight flight = predicted().Newest();
 	Manifest::Client::Prediction streamed{
 	    content, flight, model.View().ships.front().hullId, model.View().companyId};
 	streamed.Take(flight);
@@ -2333,23 +2339,45 @@ TEST_CASE("A server's ships show the client what they fired as the server's own 
 	const entt::entity beasShip =
 	    services.identities.Find(Manifest::World::Kind::Ship, bea.View().ships.front().shipId);
 
+	// Asked for at each use: a stall drops it and another is made.
+	const auto predicted = [&]() -> const Manifest::Client::Prediction &
+	{
+		REQUIRE(until([&] { return ada.Predicted() != nullptr; }));
+		return *ada.Predicted();
+	};
+	// Whether one prediction has been held for a second of the server's steps: a new one has fired
+	// nothing yet, whatever its pilot asks.
+	std::shared_ptr<Manifest::Client::Prediction> pHeld;
+	std::uint64_t since = 0;
+	const auto held = [&]
+	{
+		if (ada.Predicting() != pHeld)
+		{
+			pHeld = ada.Predicting();
+			since = pHeld ? pHeld->Newest().step : 0;
+		}
+		return pHeld && pHeld->Newest().step > since + 60;
+	};
+
 	// What Ada sees Bea's ship fire, and what her own predicted ship does.
 	const auto seen = [&]
 	{
-		const auto near = ada.Predicted()->Near();
+		const auto near = predicted().Near();
 		return near.empty() ? Physics::Thrust{}
 		                    : Physics::Thrust{
 		                          Manifest::Travel::OfSteps(near.front().thrust),
 		                          Manifest::Travel::OfSteps(near.front().turn)};
 	};
 	const auto own = [&]
-	{ return Manifest::Travel::Fired(ada.Predicted()->World().Registry(), ada.ShipEntity()); };
+	{
+		const Manifest::Client::Prediction &mine = predicted();
+		return Manifest::Travel::Fired(mine.World().Registry(), mine.Ship());
+	};
 	const auto beas = [&] { return Manifest::Travel::Fired(world, beasShip); };
 
 	// Docked, neither fires, whatever their pilots ask.
 	adaAsks.linear.y = beaAsks.linear.y = 1.0f;
-	const std::uint64_t asked = ada.Predicted()->Newest().step;
-	REQUIRE(until([&] { return ada.Predicted()->Newest().step > asked + 60; }));
+	REQUIRE(until(held));
 	CHECK(world.get<Physics::FlightControls>(beasShip).linear.y == 1.0f);
 	CHECK(beas() == Physics::Thrust{});
 	CHECK(seen() == Physics::Thrust{});
@@ -2373,17 +2401,17 @@ TEST_CASE("A server's ships show the client what they fired as the server's own 
 	const auto coasting = [](const Physics::Thrust &thrust)
 	{ return glm::length(thrust.linear) < 0.02f; };
 	adaAsks.linear.y = beaAsks.linear.y = 0.05f;
-	CHECK(until([&] { return coasting(seen()) && coasting(beas()) && coasting(own()); }));
+	CHECK(until([&] { return held() && coasting(seen()) && coasting(beas()) && coasting(own()); }));
 
 	// Bea's landing gear is seen to draw up.
 	REQUIRE(bea.Gear(false).status == Receipt::Status::Queued);
 	CHECK(until(
 	    [&]
 	    {
-		    const std::vector<Manifest::Remote::ShipMotion> near = ada.Predicted()->Near();
+		    const std::vector<Manifest::Remote::ShipMotion> near = predicted().Near();
 		    return near.size() == 1 && near.front().gear > 0.1f && near.front().gear < 0.9f;
 	    }));
-	CHECK(until([&] { return ada.Predicted()->Near().front().gear == 0.0f; }));
+	CHECK(until([&] { return predicted().Near().front().gear == 0.0f; }));
 	CHECK(Manifest::Travel::GearOf(world, beasShip)->position == 0.0);
 }
 
