@@ -1353,6 +1353,12 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	    "starterHull 'HullLoneTraderStarter' is not one of mode 'manifest''s hulls");
 	CheckRefused(trading, "version: 1\nbrokerTreasury: -1\n", "brokerTreasury must be in [0, 2^62]");
 	CheckRefused(
+	    trading, "version: 1\nopenShare: {least: 0.5, most: 0.1}\n",
+	    "openShare needs least and most in [0, 1], least no more than most");
+	CheckRefused(
+	    "defs/tuning/balance.patch.yaml", "version: 1\nfrontier: {mostSystems: 0}\n",
+	    "mostSystems in [1, 100]");
+	CheckRefused(
 	    trading, "version: 1\nsystems: !append [{systemId: SystemAlba}]\n",
 	    "systems 'SystemAlba' is given twice");
 	CheckRefused(

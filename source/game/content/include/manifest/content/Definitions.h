@@ -875,8 +875,10 @@ struct MoongateTuning
 // beyond the farthest from the galaxy's middle, of one to mostPlanets planets (at most
 // kMostFrontierPlanets, lettered b to z), each with a gate site and a frontier region no one lives in,
 // whose deposits are each of these, of half its totes to all of them, and whose kind of world is one of
-// colony.worlds'.
+// colony.worlds'. A scenario with an OpenShare has more generated to keep it (L42), mostSystems at most
+// (up to kMostFrontierSystems) in one interval, a crowded world's among them.
 inline constexpr std::uint32_t kMostFrontierPlanets = 25;
+inline constexpr std::uint32_t kMostFrontierSystems = 100;
 
 struct FrontierTuning
 {
@@ -884,6 +886,7 @@ struct FrontierTuning
 	std::uint32_t intervalDays{0};
 	double edgeLightYears{0.0};
 	std::uint32_t mostPlanets{0};
+	std::uint32_t mostSystems{0};
 	std::vector<ItemTotes> deposits;
 };
 
@@ -1549,6 +1552,16 @@ struct VenueSelection
 	std::string venueId;
 };
 
+// The range, of 0 to 1, a world keeps the share of its regions no one governs in, those a player may
+// found a homeworld in (L42, D-076): below least, systems are generated until it is reached
+// (FrontierTuning), and a launch stops short at most or over it (Company::LaunchRegions). A crowded map
+// grows whatever the share (L12).
+struct OpenShare
+{
+	double least{0.0};
+	double most{0.0};
+};
+
 struct ScenarioDefinition
 {
 	std::string gameMode;
@@ -1587,6 +1600,9 @@ struct ScenarioDefinition
 
 	// Its own BrokerTuning::treasury, at least 0; none for the tuning's.
 	std::optional<std::int64_t> brokerTreasury{};
+
+	// None leaves the map to grow by its crowding alone (L12).
+	std::optional<OpenShare> openShare{};
 	std::vector<CivilisationDefinition> civilisations;
 	std::vector<OrganisationDefinition> organisations;
 	std::vector<RegionDefinition> regions;

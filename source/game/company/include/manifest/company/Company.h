@@ -213,6 +213,7 @@ struct SetRefuel
 // (MalformedPayload), a region with no governor (Governed), a sender who directs no region's governor
 // yet (AlreadyFounded), the price in the company's account (InsufficientFunds) and room for it in the
 // public account (CapacityExceeded). The region records the company gained it (World::Acquired, L87).
+// A generated region (L12) is founded as any other, and settled then by StartColony (L42).
 struct Found
 {
 	std::string regionId;
@@ -379,6 +380,19 @@ struct ObserveRunning
 	std::uint64_t milliseconds{0};
 };
 
+// The administrator's command that launches a new world with this many generated regions (L42, D-076),
+// sent by the host in the world's first step, so it is journalled and replayed as it ran: systems as
+// the frontier's (kFrontierSystem), one after another outward, the last of no more planets than are
+// left to make, stopping short once the share of regions no one governs is at the scenario's
+// openShare.most. Refused for none or more than kMostLaunchRegions (InvalidQuantity), and in a world
+// that has generated a system or has nothing to make one as (Closed).
+struct LaunchRegions
+{
+	std::uint32_t regions{0};
+};
+
+inline constexpr std::uint32_t kMostLaunchRegions = 100;
+
 // The players' command by which their company starts an extraction project in a frontier region
 // (L06, D-160), its haul received at a venue serving the region that has a station and takes it
 // without leave: a public one, or a port the sender's own organisation operates. Exploitation needs
@@ -412,10 +426,11 @@ struct DeliverExtraction
 };
 
 // The players' command by which their company starts a colony on a frontier region no one governs
-// (L87), its puppet government to take the display name: a Kind::Colony gathering colony.inputs, its
+// (L87), its puppet government to take the display name, or on their own homeworld where no one lives
+// (L42), which keeps its government: a Kind::Colony gathering colony.inputs, its
 // equipment and life support (DeliverColony). It checks before it writes: the region and the company
 // (UnknownTarget), that the sender's principal owns the company (NotAuthorised), a display name
-// (MalformedPayload), a frontier region (Closed), no governor there (Governed), no colony there
+// (MalformedPayload), a frontier region (Closed), no other governor there (Governed), no colony there
 // already but one failed or lapsed (AlreadyQueued), and colony.deposit in the company's account
 // (InsufficientFunds). Its claim (L110) holds the deposit from the account until it is founded, when
 // it comes back whole, or abandoned (AbandonColony) or still gathering colony.deadlineDays on, when it
@@ -435,13 +450,14 @@ struct StartColony
 // the colony is founded in this step: colony.founders people join its region's, and a new polity of its
 // display name, its ID issued, directed by the sender, with a puppet's control link to the company
 // (World::Puppet), governs the region, whose treasury stays public money. The region records the
-// company gained it (World::Acquired). Founded on a generated region (L13), in no economy, it delivers
+// company gained it (World::Acquired). On the sender's homeworld (StartColony) its government governs
+// on and no polity is made. Founded on a generated region (L13), in no economy, it delivers
 // instead every good a need names, or its terraforming still uses (L90), aboard into its people's
 // stock, which they live on and work from. Refused, writing nothing, for a colony or ship the world
 // does not have (UnknownTarget), another's ship (NotAuthorised), a colony of another company, failed or
-// founded in an economy (Closed), a region governed since it started (Governed), a ship not docked
-// (NotDocked) or docked at a venue not serving the region (WrongVenue), and none of the goods still
-// needed aboard (InsufficientStock).
+// founded in an economy (Closed), a region another governs since it started (Governed), a ship not
+// docked (NotDocked) or docked at a venue not serving the region (WrongVenue), and none of the goods
+// still needed aboard (InsufficientStock).
 struct DeliverColony
 {
 	std::string colonyId;
@@ -662,6 +678,7 @@ inline constexpr std::string_view kDeliverPort = "Manifest.Company.DeliverPort";
 inline constexpr std::string_view kAbandonPort = "Manifest.Company.AbandonPort";
 inline constexpr std::string_view kBidOperation = "Manifest.Company.BidOperation";
 inline constexpr std::string_view kObserveRunning = "Manifest.Company.ObserveRunning";
+inline constexpr std::string_view kLaunchRegions = "Manifest.Company.LaunchRegions";
 inline constexpr std::string_view kStartExtraction = "Manifest.Company.StartExtraction";
 inline constexpr std::string_view kDeliverExtraction = "Manifest.Company.DeliverExtraction";
 inline constexpr std::string_view kStartColony = "Manifest.Company.StartColony";
@@ -735,7 +752,8 @@ inline constexpr std::string_view kExtractionSystem = "manifest.extraction";
 // region's households went without no more than colony.shortShare of any need since the last day's end
 // grows its region's people by colony.growthPerDay, and one short of more through colony.failDays days
 // in a row fails (L110): its people gone, its region empty and governed by none, free to claim again,
-// and the colony kept as World::ColonyPhase::Failed. No other region's people change.
+// but its founder's homeworld (L42), which they govern still, and the colony kept as
+// World::ColonyPhase::Failed. No other region's people change.
 inline constexpr std::string_view kColonySystem = "manifest.colonies";
 
 // The lobbies' system after it (L14, D-173), before the berths: as each day's last step ends, each
@@ -749,7 +767,9 @@ inline constexpr std::string_view kLobbySystem = "manifest.lobbies";
 // frontier.peoplePerShip for each ship, it generates a star system at the map's edge from the world's
 // seed and the count of those generated, its frame, gate sites and gates and an empty frontier region
 // on each of its planets published in that step (Space::GeneratedSystem); none in a world whose content
-// has no jump point over a planet to make one as.
+// has no jump point over a planet to make one as. In a scenario with an openShare (L42, D-076) it
+// generates more while the share of regions no one governs is below openShare.least,
+// frontier.mostSystems in all as one interval ends, the crowd's among them.
 inline constexpr std::string_view kFrontierSystem = "manifest.frontier";
 
 // The system after it that charges the berth fee (D-097, D-100): as each simulation hour's last step

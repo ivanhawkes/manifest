@@ -191,7 +191,7 @@ and side by side on 1, 3 and 7 workers to the same state hashes.
 | 20 | `manifest.seizure` | `policy` | after berths, before observe | each day's last step, while a ship owes arrears | a held ship's cargo sold or put to auction, arrears, a job's lot |
 | 21 | `manifest.purchases` | `policy` | after seizure, before observe | each day's last step, while the world has an NPC | an NPC company's region bought, through `Buy`, and its credit offered, through `OfferCredit` |
 | 22 | `manifest.observe` | `trade` | after travel and the helm, and after ports when they are registered | each step that runs | players' market reports |
-| 23 | `manifest.frontier` | `company` | after berths, and after observe when it is registered | each `frontier.intervalDays`' last step | a generated star system, its frame, gates and regions ([D-167](decision-ledger.md#d-167)) |
+| 23 | `manifest.frontier` | `company` | after berths, and after observe when it is registered | each `frontier.intervalDays`' last step | generated star systems, their frames, gates and regions ([D-167](decision-ledger.md#d-167), [D-076](decision-ledger.md#d-076)) |
 
 What the order guarantees:
 

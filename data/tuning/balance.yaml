@@ -885,12 +885,16 @@ moongates:
 # ship, ships earned 811 credits a day over the last five of 15 days and lost money on the second, and at
 # 32,000 nothing (L12's measurements, 2026-12-08); a week is an expedition's origin gate's work; 4 light years
 # is Pylos from Tiryns; the deposits are a resource-rich frontier's (D-018), about the governance world's tin. Each
-# region's kind of world is drawn by colony.worlds' weights (L33).
+# region's kind of world is drawn by colony.worlds' weights (L33). In a scenario with an openShare (L42, D-076) the
+# same interval's end generates more while the share of regions no one governs is below its least, never more than
+# mostSystems systems at once, a crowded map's among them: two a week are some four regions, so a rush of founders is
+# answered over weeks and no step makes many. A best guess.
 frontier:
   peoplePerShip: 63000
   intervalDays: 7
   edgeLightYears: 4
   mostPlanets: 3
+  mostSystems: 2
   deposits:
     - {itemId: ItemCopper, totes: 480}
     - {itemId: ItemTin, totes: 480}

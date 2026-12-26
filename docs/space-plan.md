@@ -296,7 +296,8 @@ built it and settled what that left open as [D-167](decision-ledger.md#d-167):
 - **When.** People a ship is the measure, the card's runs showed: at the end of every `frontier.intervalDays`
   (7), while the world has fewer people than `frontier.peoplePerShip` (63,000) for each ship, one system is
   generated, so at most one a week. At 63,000 a ship earned 811 credits a day and lost money on the second
-  day; at 32,000, nothing.
+  day; at 32,000, nothing. A scenario with an `openShare` has more generated to keep regions open to founding
+  ([region supply](governance.md#region-supply), L42).
 - **What.** From the world's seed and the count of systems generated, the same in every run: a star, one to
   `frontier.mostPlanets` (3) planets, each with a gate site and an empty frontier region whose deposits are
   `frontier.deposits`, half to all of each, and whose [kind of world](economy.md#kinds-of-world) is drawn by

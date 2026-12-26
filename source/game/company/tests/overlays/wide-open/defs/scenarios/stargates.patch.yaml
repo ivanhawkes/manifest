@@ -1,0 +1,3 @@
+version: 1
+# More regions open to founding than one interval may make (L42), so its bound is met.
+openShare: {least: 0.5, most: 0.5}

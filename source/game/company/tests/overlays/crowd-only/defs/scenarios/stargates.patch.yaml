@@ -1,0 +1,4 @@
+version: 1
+# The map grows by its crowding alone (L12), so a case that counts the systems generated meets none made to
+# keep regions open to founding (L42).
+openShare: {least: 0, most: 1}

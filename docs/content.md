@@ -366,6 +366,7 @@ are whole credits.
 | `passengers` | | Whether people at its stations want [rides](travel.md#passengers); off if absent. |
 | `lending` | | Whether its NPC companies lend its regions [credit](economy.md#credit); off if absent. |
 | `brokerTreasury` | | What each venue's broker starts with, in whole credits; optional, else `brokers.treasury`. |
+| `openShare` | `least`, `most` | The range its share of regions open to founding is kept in ([region supply](governance.md#region-supply)), each 0 to 1, `least` no more than `most`; optional, else none is generated for it. |
 | `lanes`, `tollPerLightYear`, `moongateSecondsPerAu`, `moongateTollPerAu` | `laneId`, `fromPlanetId`, `fromGate`, `toPlanetId`, `toGate`, `transitSeconds` | A pair of gates. Each is a jump point of that name over its planet, in one lane only, and no two gates share a name. Stargates join planets of different systems, at a toll of the light years between the systems' `position`s at `tollPerLightYear`. Moongates join two planets of one system and leave out `transitSeconds`: their time and toll are the astronomical units between them as a ship enters, at the two moongate rates. |
 | `starterVenues` | `venueId` | Where else a new player may start ([companies](companies.md)), each fit to be the starter venue. |
 | `planets` | `planetId`, `systemId`, `displayName`, `gateOperatorId` | A planet or moon of that name in its system's record. No population or account of its own. Its gates' operator is one of the scenario's organisations, or left out ([gate fares](travel.md#gate-fares)). |
@@ -429,7 +430,7 @@ explains it; the loader holds each value to its range and its references.
 | `colony`, `remediation` | [A company's colony](economy.md#a-companys-colony), [kinds of world](economy.md#kinds-of-world) |
 | `concessions`, `extraction` | [Frontier concessions and extraction](economy.md#frontier-concessions-and-extraction) |
 | `haulage` | [The haul](economy.md#the-haul) and the warehouse's [handling](stations.md#fees-by-fee-class) |
-| `frontier` | [A generated frontier](space-plan.md#a-generated-frontier-l12) |
+| `frontier` | [A generated frontier](space-plan.md#a-generated-frontier-l12), [region supply](governance.md#region-supply) |
 | `moongates` | [Hauled moongates](travel.md#hauled-moongates) |
 
 A need, project or recipe patches by its ID (`!merge=needId`). A need's items must be traded in

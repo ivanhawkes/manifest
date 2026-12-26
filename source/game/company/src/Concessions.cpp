@@ -470,6 +470,18 @@ void Work(
 }
 
 
+// Whether the principal's company may settle the region: no one governs it, or it is their homeworld
+// and no one lives there, as one founded on a generated world (L42).
+bool Settleable(
+    const entt::registry &registry, const ExtractionRules &rules, const World::Region &region,
+    std::string_view principalId)
+{
+	return region.governorId.empty() ||
+	       (region.population <= 0.0 &&
+	        World::DirectorOf(registry, rules.identities, region) == principalId);
+}
+
+
 Result ColonyStarted(
     SimWorld &world, const ExtractionRules &rules, const Actor &actor, const StartColony &start)
 {
@@ -485,7 +497,7 @@ Result ColonyStarted(
 	const auto *pDeposits = registry.try_get<const World::Deposits>(region);
 	if (!pDeposits || !pDeposits->frontier)
 		return Result::Closed;
-	if (!registry.get<const World::Region>(region).governorId.empty())
+	if (!Settleable(registry, rules, registry.get<const World::Region>(region), actor.id))
 		return Result::Governed;
 	for (const auto [entity, colony] : registry.view<const World::Colony>().each())
 		if (colony.regionId == start.regionId &&
@@ -576,24 +588,27 @@ Result ColonyAbandoned(
 
 
 // The colony founded, its goods consumed: its founders arrive and a puppet government the sender
-// directs, linked to its company, governs its region.
+// directs, linked to its company, governs its region, but the sender's homeworld (L42), whose
+// government governs on.
 void Settle(SimWorld &world, const ExtractionRules &rules, const Actor &actor, entt::entity entity)
 {
 	entt::registry &registry = world.Registry();
 	World::Colony &colony = registry.get<World::Colony>(entity);
 	registry.remove<World::Stock>(entity);
-	const std::string organisationId = rules.identities.MustIssue(Kind::Organisation);
-	const entt::entity polity =
-	    rules.identities.MustCreate(registry, Kind::Organisation, organisationId);
-	registry.emplace<World::Organisation>(
-	    polity, Content::OrganisationKind::Polity, colony.displayName, actor.id);
-	registry.emplace<World::Puppet>(polity, colony.companyId);
 	const entt::entity region = rules.identities.Require(Kind::Region, colony.regionId);
 	World::Region &governed = registry.get<World::Region>(region);
-	governed.governorId = organisationId;
+	if (governed.governorId.empty())
+	{
+		governed.governorId = rules.identities.MustIssue(Kind::Organisation);
+		const entt::entity polity =
+		    rules.identities.MustCreate(registry, Kind::Organisation, governed.governorId);
+		registry.emplace<World::Organisation>(
+		    polity, Content::OrganisationKind::Polity, colony.displayName, actor.id);
+		registry.emplace<World::Puppet>(polity, colony.companyId);
+		registry.emplace_or_replace<World::Acquired>(region, colony.companyId, world.Clock().Step());
+	}
 	governed.population += rules.content.tuning.colony.founders;
 	colony.people = rules.content.tuning.colony.founders;
-	registry.emplace_or_replace<World::Acquired>(region, colony.companyId, world.Clock().Step());
 	colony.phase = ColonyPhase::Founded;
 	colony.unmet =
 	    registry.get<const World::Pantry>(rules.identities.Require(Kind::Household, colony.regionId))
@@ -666,8 +681,10 @@ Result ColonySupplied(
 	     !OnGeneratedWorld(registry, rules, colony.regionId)))
 		return Result::Closed;
 	if (!founded &&
-	    !registry.get<const World::Region>(rules.identities.Require(Kind::Region, colony.regionId))
-	         .governorId.empty())
+	    !Settleable(
+	        registry, rules,
+	        registry.get<const World::Region>(rules.identities.Require(Kind::Region, colony.regionId)),
+	        actor.id))
 		return Result::Governed;
 	if (record.dockedAt.empty())
 		return Result::NotDocked;
@@ -779,12 +796,14 @@ void Terraform(
 
 // The colony failed (L110): its people gone, any who lived there before it staying, and its region
 // ungoverned, free for any company to claim. Its polity is kept, governing nothing, as licences and
-// fines may still name it.
-void Fail(SimWorld &world, World::Colony &colony, World::Region &region)
+// fines may still name it. Its founder's homeworld (L42) is no puppet's: they govern it still.
+void Fail(SimWorld &world, const ExtractionRules &rules, World::Colony &colony, World::Region &region)
 {
 	colony.phase = ColonyPhase::Failed;
 	region.population = std::max(0.0, region.population - colony.people);
-	region.governorId.clear();
+	if (world.Registry().all_of<World::Puppet>(
+	        rules.identities.Require(Kind::Organisation, region.governorId)))
+		region.governorId.clear();
 	world.Events().Emit(
 	    World::Activity{
 	        .what = "colony-failed", .companyId = colony.companyId, .placeId = colony.regionId});
@@ -844,7 +863,7 @@ void Grow(SimWorld &world, const ExtractionRules &rules)
 		colony.shortDays = shortDay && counts ? colony.shortDays + 1 : 0;
 		if (colony.shortDays >= tuning.failDays)
 		{
-			Fail(world, colony, region);
+			Fail(world, rules, colony, region);
 			continue;
 		}
 		if (OnGeneratedWorld(registry, rules, colony.regionId))

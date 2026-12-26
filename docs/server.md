@@ -448,7 +448,12 @@ sessions: 128                # admitted at once: a guild's 60 players, two front
 waiting: 64                  # connections not yet admitted, places enough for players joining
 connectionsPerAddress: 10    # 0 for no bound
 failedAttemptsPerMinute: 4   # 0 for no bound
+launchRegions: 0             # generated regions a new world starts with, 100 at most
 ```
+
+`launchRegions` is read as a world is made and changes nothing in one already made: the regions are generated in the
+world's first step ([region supply](governance.md#region-supply)). In a scenario with an `openShare` they stop short
+once the share open to founding reaches its `most`.
 
 An address past `connectionsPerAddress` is ignored, as a server past its waiting places is. A
 handshake refused for any reason but a full server counts against its address, and one refused

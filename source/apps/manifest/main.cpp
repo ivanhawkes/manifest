@@ -20,6 +20,8 @@
 // directory made private when it is first written to. A server's crash writes a report
 // (Jettison::Platform::InstallCrashHandler) to $XDG_STATE_HOME/manifest/crashes. A failed start-up
 // exits 1, a bad command line 2.
+#include <manifest/command/Requests.h>
+#include <manifest/company/Company.h>
 #include <manifest/host/ActivityLog.h>
 #include <manifest/host/Journal.h>
 #include <manifest/host/Locations.h>
@@ -317,6 +319,10 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 		settings = Manifest::Remote::ReadServerSettings(own);
 	settings.address = serve.address.value_or(settings.address);
 	settings.port = serve.port.value_or(settings.port);
+	if (settings.launchRegions > Manifest::Company::kMostLaunchRegions)
+		throw std::runtime_error{std::format(
+		    "launchRegions is {}, more than {}", settings.launchRegions,
+		    Manifest::Company::kMostLaunchRegions)};
 
 	// Before the world is touched, so a crash in its recovery is reported too. A release's reports are
 	// named against its kept debug files (scripts/symbolise-crash.sh, scripts/stage-bundle.sh).
@@ -347,6 +353,14 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 	    {},
 	    storage};
 	journal.Recover(world);
+
+	// A new world's regions, a request as any other, so its journal makes them again (L42).
+	if (settings.launchRegions > 0 && world.Clock().Step() == 0)
+		(void)Manifest::Host::HostedServices(session).requests.Submit(
+		    world,
+		    {Manifest::Command::ActorKind::Administrator, std::string{Manifest::Command::kClockActor}},
+		    Manifest::Company::kLaunchRegions, Manifest::Company::kVersion,
+		    Manifest::Company::LaunchRegions{settings.launchRegions});
 	Manifest::Host::ActivityLog activity{directory.root / "activity", world.FixedStep()};
 
 	// The mods' scripts read the world as the last steps left it, as a client's shell has them do.

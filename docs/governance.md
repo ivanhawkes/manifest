@@ -90,6 +90,29 @@ is refused `Governed`. No command takes a region from the player who governs it,
 bought region stays theirs while they are away. When no region is left ungoverned, founding is
 refused and the region view lists none open.
 
+A region the frontier [generated](space-plan.md#a-generated-frontier-l12) is founded by the same command, but no one
+lives there, so its founder then settles it: `StartColony` and `DeliverColony` are accepted on the
+sender's own region while no one lives in it, as they are on one no one governs
+([economy: a company's colony](economy.md#a-companys-colony)). Its goods and settlers go by a stargate pair opened to
+its system, and once they are in, its company may build its port, which opens its market. The homeworld keeps the
+government its founding made, so there is no puppet, and if the colony fails its people leave and the region stays its
+founder's to settle again.
+
+#### Region supply
+
+A world keeps some of its regions open to founding as players take them ([D-076](decision-ledger.md#d-076),
+[L42](kanban/03-done/corporate-power/p7-ft-l42-region-supply.md)). The share open is the regions no one governs over all its
+regions, and a scenario's `openShare` is the range it is kept in; `stargates`, which the servers run, has one, and a
+scenario without one never generates for this.
+
+- **As players found.** At the end of each `frontier.intervalDays`, a share below `least` has star systems generated
+  until it is reached, `frontier.mostSystems` at most in the interval, so a rush of founders is met over weeks. They
+  are the frontier's: beyond the farthest system, made from the world's seed, moving and changing nothing there is.
+- **At launch.** The server's `launchRegions` ([the settings file](server.md#the-settings-file)) has a new world make
+  exactly that many regions in its first step (`Manifest.Company.LaunchRegions`), fewer if the share reaches `most`.
+- **A crowded map** grows its system whatever the share ([D-167](decision-ledger.md#d-167)), so crowding may take the
+  share past `most`. That system counts towards the interval's `frontier.mostSystems`.
+
 ### Buying a region
 
 A region the AI runs is for sale ([D-147](decision-ledger.md#d-147)). `Manifest.Company.Buy`
@@ -565,8 +588,7 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
   colony with its puppet government ([economy](economy.md#a-companys-colony),
   [L87](kanban/03-done/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)) (all in
   the [planetary plan](planetary-development-plan.md)).
-- Generating regions as players join ([D-076](decision-ledger.md#d-076)) and abandoned regions are
-  unresolved server policy ([kanban](kanban/README.md)).
+- What becomes of an abandoned region is unresolved server policy ([kanban](kanban/README.md)).
 - A region's creditors have no say in what its governor does ([credit](economy.md#credit)).
 
 ## Decisions

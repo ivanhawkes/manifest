@@ -181,8 +181,9 @@ inline constexpr std::size_t kPendingPerActor = 32;
 inline constexpr std::size_t kQueueCapacity = 1024;
 inline constexpr std::size_t kMaxPayloadBytes = 4096;
 
-// The administrator as whom a host observes its world's running time. The queue's last place is kept
-// for it, so a queue full of others' requests never holds the clock up.
+// The administrator as whom a host observes its world's running time and launches a new world's
+// regions. The queue's last place is kept for it, so a queue full of others' requests never holds the
+// clock up.
 inline constexpr std::string_view kClockActor = "Clock";
 
 // An actor's ID, so a journal batch of the most requests stays under what a start reads.

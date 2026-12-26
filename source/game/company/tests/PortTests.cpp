@@ -666,15 +666,16 @@ TEST_CASE("Each region the stargates world's sites serve can have a port built t
 	--at;
 
 	const Actor player{ActorKind::Principal, "Player" + std::to_string(at)};
-	hosted.StartWorking(pSite->venueId, player, at);
-	hosted.PassTo(hosted.Construction(pSite->venueId)->begun + hosted.WorkSteps());
+	const std::string site = pSite->venueId;
+	hosted.StartWorking(site, player, at);
+	hosted.PassTo(hosted.Construction(site)->begun + hosted.WorkSteps());
 	hosted.Step();
-	CHECK(hosted.Construction(pSite->venueId)->phase == PortPhase::Built);
-	CHECK(hosted.Stations(pSite->venueId) == 1);
+	CHECK(hosted.Construction(site)->phase == PortPhase::Built);
+	CHECK(hosted.Stations(site) == 1);
 
 	// Fixture bootstrap: the player's ship docked at the port. Others still join.
 	hosted.world.Registry().get<World::Ship>(hosted.Find(Kind::Ship, Hosted::ShipOf(at))).dockedAt =
-	    pSite->venueId;
+	    site;
 	hosted.Provision("Late");
 }
 
@@ -931,7 +932,7 @@ std::int64_t SupplyByTender(
 
 
 // The stargates world's first player to start where a port site's region is served: their index and
-// that site.
+// that site, which dangles once the map grows (L12).
 std::pair<std::size_t, const Manifest::Content::VenueDefinition *> SitedPlayer(Hosted &hosted)
 {
 	const Manifest::Content::ScenarioDefinition &scenario =
@@ -966,8 +967,8 @@ TEST_CASE("A region's public port is supplied by tender, built with public money
 	const auto [at, pSite] = SitedPlayer(hosted);
 	const Actor player{ActorKind::Principal, "Player" + std::to_string(at)};
 	const std::string companyId = Hosted::CompanyOf(at);
-	const std::string &regionId = pSite->site;
-	const std::string &venueId = pSite->venueId;
+	const std::string regionId = pSite->site;
+	const std::string venueId = pSite->venueId;
 	const Procurement::Queue queue{regionId, std::string{kPublicPort}};
 	CHECK(
 	    hosted.Run(player, Procurement::kQueue, Procurement::kVersion, queue) == Result::NotAuthorised);
@@ -1807,8 +1808,8 @@ TEST_CASE(
 	prepare(pilot);
 	prepare(plain);
 	REQUIRE(pilot.pSite->venueId == plain.pSite->venueId);
-	const std::string &regionId = pilot.pSite->site;
-	const std::string &venueId = pilot.pSite->venueId;
+	const std::string regionId = pilot.pSite->site;
+	const std::string venueId = pilot.pSite->venueId;
 	Hosted &hosted = pilot.hosted;
 	const std::string operatorId = Hosted::CompanyOf(pilot.at + 1);
 	const Actor operating{ActorKind::Principal, "Operator"};
@@ -1837,7 +1838,7 @@ TEST_CASE(
 	REQUIRE(Operation(hosted, venueId)->companyId == operatorId);
 	const std::uint64_t awarded = Operation(hosted, venueId)->awarded;
 
-	const std::string &firstVenue = [&]() -> const std::string &
+	const std::string firstVenue = [&]
 	{
 		for (const Manifest::Content::VenueDefinition &venue :
 		     hosted.services.fleet.Content().scenarios.at("stargates").venues)

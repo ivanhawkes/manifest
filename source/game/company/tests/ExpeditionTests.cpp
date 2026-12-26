@@ -113,9 +113,11 @@ struct Hosted
 	Manifest::Host::Services services{Manifest::Host::HostedServices(*session)};
 
 
+	// Its map grows by its crowding alone (L12), unless given other overlays: none for the scenario as
+	// it ships, its regions kept open to founding (L42).
 	explicit Hosted(
 	    std::vector<std::string> players = {"Ada", "Bea"},
-	    std::vector<std::filesystem::path> worldOverlays = {})
+	    std::vector<std::filesystem::path> worldOverlays = {MANIFEST_CROWD_ONLY_OVERLAY})
 	    : overlays{worldOverlays},
 	      session{Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, overlays, "stargates"})}
 	{
@@ -514,6 +516,13 @@ struct Hosted
 		    Run(kAda, Company::kStartColony,
 		        Company::StartColony{std::string{kFrontierRegion}, "Company1", "New Ithaca"}) ==
 		    Result::Succeeded);
+		Settle();
+	}
+
+
+	// Ada's colony started on that region supplied and founded through her pair there.
+	void Settle()
+	{
 		OpenPair(kFrontier, kFrontierGate);
 		World::Ship &ship = world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship1"));
 		const std::string was = ship.dockedAt;
@@ -803,6 +812,39 @@ struct Hosted
 	std::size_t GeneratedCount() const
 	{
 		return world.Registry().view<const Space::GeneratedSystem>().size();
+	}
+
+
+	Result LaunchWith(std::uint32_t regions)
+	{
+		return Run(kHost, Company::kLaunchRegions, Company::LaunchRegions{regions});
+	}
+
+
+	// The share of the world's regions no one governs.
+	double ShareOpen() const
+	{
+		double open = 0.0;
+		double all = 0.0;
+		for (const auto [entity, region] : world.Registry().view<const World::Region>().each())
+		{
+			open += region.governorId.empty() ? 1.0 : 0.0;
+			all += 1.0;
+		}
+		return open / all;
+	}
+
+
+	// Fixture bootstrap: every region no one governs founded, by a polity of the scenario's.
+	void GovernAll()
+	{
+		const std::string council =
+		    world.Registry()
+		        .get<const World::Region>(Find(Kind::Region, std::string{kOriginRegion}))
+		        .governorId;
+		for (auto [entity, region] : world.Registry().view<World::Region>().each())
+			if (region.governorId.empty())
+				region.governorId = council;
 	}
 
 
@@ -1925,6 +1967,220 @@ TEST_CASE("A generated system is published whole in its step, and recovered from
 	CHECK(grown(later));
 	later.world.Step();
 	CHECK(later.world.StateHash() == hosted.world.StateHash());
+}
+
+
+TEST_CASE("Regions are generated as the share open to founding falls below its range, and none within")
+{
+	Hosted hosted{{"Ada", "Bea"}, {}};
+	const entt::registry &registry = hosted.world.Registry();
+	const Content::OpenShare range = Content::SelectedScenario(hosted.Contents()).openShare.value();
+	const Content::FrontierTuning &tuning = hosted.Contents().tuning.frontier;
+	REQUIRE(hosted.ShareOpen() < range.least);
+
+	// The same world with no range, uncrowded, generates none.
+	Hosted control;
+	for (Hosted *pHosted : {&hosted, &control})
+	{
+		pHosted->PassTo(pHosted->IntervalEnd());
+		CHECK(pHosted->GeneratedCount() == 0);
+	}
+	const std::vector<std::byte> before = hosted.world.Save();
+	hosted.world.Step();
+	control.world.Step();
+	CHECK(control.GeneratedCount() == 0);
+	const std::size_t made = hosted.GeneratedCount();
+	REQUIRE(made >= 1);
+	CHECK(made <= tuning.mostSystems);
+	CHECK((hosted.ShareOpen() >= range.least || made == tuning.mostSystems));
+
+	// Every region, account and stock of the world without them is as it is there, and every system is
+	// where it was; what is new holds no money and no goods.
+	const entt::registry &without = control.world.Registry();
+	std::size_t regions = 0;
+	for (const auto [entity, identity, region] :
+	     without.view<const World::Identity, const World::Region>().each())
+	{
+		CHECK(registry.get<const World::Region>(hosted.Find(Kind::Region, identity.id)) == region);
+		++regions;
+	}
+	CHECK(regions > 0);
+	std::size_t added = 0;
+	for (const auto [entity, identity, account] :
+	     registry.view<const World::Identity, const World::Account>().each())
+	{
+		const entt::entity same = control.services.identities.Find(identity.kind, identity.id);
+		added += same == entt::null ? 1 : 0;
+		CHECK(
+		    account.balance ==
+		    (same == entt::null ? 0 : without.get<const World::Account>(same).balance));
+	}
+	CHECK(added > 0);
+	for (const auto [entity, identity, stock] :
+	     registry.view<const World::Identity, const World::Stock>().each())
+	{
+		const entt::entity same = control.services.identities.Find(identity.kind, identity.id);
+		CHECK(
+		    stock.holdings == (same == entt::null ? std::vector<World::Holding>{}
+		                                          : without.get<const World::Stock>(same).holdings));
+	}
+	const auto &galaxy = hosted.Contents().galaxy.systems;
+	const auto &old = control.Contents().galaxy.systems;
+	REQUIRE(galaxy.size() == old.size() + made);
+	for (std::size_t at = 0; at < old.size(); ++at)
+	{
+		CHECK(galaxy[at].name == old[at].name);
+		CHECK(galaxy[at].position == old[at].position);
+	}
+	for (std::size_t at = old.size(); at < galaxy.size(); ++at)
+		for (std::size_t inner = 0; inner < at; ++inner)
+			CHECK(glm::distance(galaxy[at].position, galaxy[inner].position) >= tuning.edgeLightYears);
+
+	// Replayed from the save before the step, or loaded from the one after it, it is the same world.
+	Hosted replayed{{"Ada", "Bea"}, {}};
+	replayed.world.Load(before);
+	CHECK(replayed.GeneratedCount() == 0);
+	replayed.world.Step();
+	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
+	Hosted loaded{{"Ada", "Bea"}, {}};
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+
+	// Within the range, an interval generates nothing.
+	while (hosted.ShareOpen() < range.least)
+		hosted.Interval();
+	const std::size_t enough = hosted.GeneratedCount();
+	hosted.Interval();
+	CHECK(hosted.GeneratedCount() == enough);
+
+	// Founded by those who joined, the next is made, those before it as they were.
+	const Space::GeneratedSystem first = *hosted.Generated();
+	hosted.GovernAll();
+	hosted.Interval();
+	CHECK(hosted.GeneratedCount() > enough);
+	CHECK(hosted.GeneratedCount() <= enough + tuning.mostSystems);
+	CHECK(*hosted.Generated() == first);
+	CHECK_FALSE(
+	    registry.get<const World::Region>(hosted.Find(Kind::Region, std::string{kFrontierRegion}))
+	        .governorId.empty());
+}
+
+
+TEST_CASE("One interval generates no more systems than its bound, a crowded map's among them")
+{
+	Hosted hosted{{"Ada", "Bea"}, {MANIFEST_WIDE_OPEN_OVERLAY}};
+	const std::uint32_t most = hosted.Contents().tuning.frontier.mostSystems;
+	hosted.GovernAll();
+	hosted.Interval();
+	CHECK(hosted.GeneratedCount() == most);
+	hosted.Crowd();
+	hosted.Interval();
+	CHECK(hosted.GeneratedCount() == 2 * most);
+
+	// Past the range's most, a crowded map still grows its one system (L12), and no more.
+	for (auto [entity, region] : hosted.world.Registry().view<World::Region>().each())
+		region.governorId.clear();
+	REQUIRE(hosted.ShareOpen() >= Content::SelectedScenario(hosted.Contents()).openShare.value().most);
+	hosted.Interval();
+	CHECK(hosted.GeneratedCount() == 2 * most + 1);
+}
+
+
+TEST_CASE("A world is launched with as many generated regions as it is asked for, once")
+{
+	Hosted hosted{{"Ada", "Bea"}, {}};
+	const auto regions = [](const Hosted &of)
+	{ return of.world.Registry().view<const World::Region>().size(); };
+	const std::size_t written = regions(hosted);
+	CHECK(hosted.LaunchWith(0) == Result::InvalidQuantity);
+	CHECK(hosted.LaunchWith(Company::kMostLaunchRegions + 1) == Result::InvalidQuantity);
+	CHECK(regions(hosted) == written);
+	const std::vector<std::byte> before = hosted.world.Save();
+	constexpr std::uint32_t kLaunched = 7;
+	REQUIRE(hosted.LaunchWith(kLaunched) == Result::Succeeded);
+	CHECK(regions(hosted) == written + kLaunched);
+	CHECK(hosted.LaunchWith(kLaunched) == Result::Closed);
+	CHECK(regions(hosted) == written + kLaunched);
+
+	// From the same save and seed, the same world, which goes on alike from a save after it.
+	Hosted again{{"Ada", "Bea"}, {}};
+	again.world.Load(before);
+	REQUIRE(again.LaunchWith(kLaunched) == Result::Succeeded);
+	CHECK(again.LaunchWith(kLaunched) == Result::Closed);
+	CHECK(again.world.StateHash() == hosted.world.StateHash());
+	Hosted loaded{{"Ada", "Bea"}, {}};
+	loaded.world.Load(hosted.world.Save());
+	for (Hosted *pHosted : {&hosted, &loaded})
+		pHosted->PassTo(pHosted->world.Clock().Step() + pHosted->DaySteps());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+
+	// Asked for more than its range has room for, it stops as it reaches the range's most.
+	Hosted full{{"Ada", "Bea"}, {}};
+	const Content::OpenShare range = Content::SelectedScenario(full.Contents()).openShare.value();
+	REQUIRE(full.LaunchWith(Company::kMostLaunchRegions) == Result::Succeeded);
+	CHECK(full.ShareOpen() >= range.most);
+	CHECK(regions(full) < written + Company::kMostLaunchRegions);
+}
+
+
+TEST_CASE("A homeworld is founded on a generated world, and its founder settles it and builds its port")
+{
+	Hosted hosted{{"Ada", "Bea"}, {}};
+	const entt::registry &registry = hosted.world.Registry();
+	REQUIRE(hosted.LaunchWith(1) == Result::Succeeded);
+	const std::string region{kFrontierRegion};
+	const auto found = [&](const Actor &actor, const std::string &companyId)
+	{
+		return hosted.Run(
+		    actor, Company::kFound, Company::Found{region, companyId, companyId + " Homeworld"});
+	};
+	const auto start = [&](const Actor &actor, const std::string &companyId)
+	{
+		return hosted.Run(
+		    actor, Company::kStartColony, Company::StartColony{region, companyId, "New Ithaca"});
+	};
+	REQUIRE(found(kAda, "Company1") == Result::Succeeded);
+	const World::Region &home = registry.get<const World::Region>(hosted.Find(Kind::Region, region));
+	const std::string governor = home.governorId;
+	REQUIRE_FALSE(governor.empty());
+
+	// No one else's to found or settle; hers to settle, under the government it has.
+	CHECK(found(kBea, "Company2") == Result::Governed);
+	CHECK(start(kBea, "Company2") == Result::Governed);
+	REQUIRE(start(kAda, "Company1") == Result::Succeeded);
+	hosted.Settle();
+	CHECK(home.population == hosted.Contents().tuning.colony.founders);
+	CHECK(home.governorId == governor);
+	CHECK_FALSE(registry.all_of<World::Puppet>(hosted.Find(Kind::Organisation, governor)));
+	CHECK(World::GovernedBy(registry, hosted.services.identities, "Ada") == 1);
+	CHECK(start(kAda, "Company1") == Result::Governed);
+
+	// Failed, its people leave and it is her homeworld still, hers to settle again.
+	Hosted failing{{"Ada", "Bea"}, {}};
+	failing.world.Load(hosted.world.Save());
+	const Content::ColonyTuning &colony = failing.Contents().tuning.colony;
+	World::Colony &record =
+	    failing.world.Registry().get<World::Colony>(failing.Find(Kind::Colony, "Colony1"));
+	record.portlessDays = colony.portGraceDays;
+	record.shortDays = colony.failDays - 1;
+	failing.PassTo(failing.world.Clock().Step() + failing.DaySteps());
+	CHECK(record.phase == World::ColonyPhase::Failed);
+	const World::Region &left =
+	    failing.world.Registry().get<const World::Region>(failing.Find(Kind::Region, region));
+	CHECK(left.population == 0.0);
+	CHECK(left.governorId == governor);
+	CHECK(
+	    failing.Run(
+	        kAda, Company::kStartColony, Company::StartColony{region, "Company1", "Ithaca Again"}) ==
+	    Result::Succeeded);
+
+	// Its port opens its market, as any colony's does.
+	hosted.OpenPort();
+	CHECK_FALSE(Content::FindVenue(hosted.Contents(), kFrontierPort)->market.empty());
+	CHECK(home.governorId == governor);
+	Hosted loaded{{"Ada", "Bea"}, {}};
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 }
 
 

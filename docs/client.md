@@ -938,7 +938,8 @@ It is built in every preset with the engine's presentation (`MANIFEST_BUILD_CLIE
 - The fleet screen tells when a cruise or a lane ends, not when a journey over several does: no snapshot has that.
 - An expedition is funded from three lists, not picked on the [galaxy panel](#the-galaxy-panel). A tender's bid cannot be withdrawn, nor an expedition cancelled, extended or its cap
   raised, nor a pair's bans and outages set, in the client; the console does those.
-- A homeworld cannot be founded in the client: a region is governed there by buying it.
+- A homeworld cannot be founded in the client: a region is governed there by buying it. Nor is one founded on a
+  generated world offered to be settled there: the console's `concession colony` starts it.
 - In French the station's name over the cabin's map can be missing until the page is turned away and back
   ([L124](kanban/03-done/graphical-client/p0-ft-l124-a-diegetic-cockpit.md#built)).
 - A hull's slide along a deck has no scrape, only the knock as they meet.

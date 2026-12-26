@@ -7,7 +7,8 @@
 # up at a step its journal had flushed, steps on and is stopped with SIGINT, which writes a snapshot
 # and its backup; the backup restores into a new directory at the step it stopped at, and not over the
 # world; started a third time, it is at the step it stopped at; and on a journal it cannot write to, it
-# names the file and exits 1. Each start names the key's public half.
+# names the file and exits 1. Each start names the key's public half. The new world is launched with the
+# generated regions its settings file asks for.
 # serve-smoke.sh <manifest> <manifest-token> <content directory>
 set -euo pipefail
 smoke=serve-smoke
@@ -55,6 +56,7 @@ refused() {
 }
 refused "$@" "$work/none" 'cannot be read'
 refused "$@" "$work/tokens.yaml" 'holds no secret key'
+printf 'version: 1\nlaunchRegions: 2\n' > "$work/config/manifest/server.yaml"
 serve "$@"
 [[ "$at" -eq 0 ]] || fail 'the world was not new'
 # Past three seconds the world has stepped with nobody connected, flushed and written a snapshot.
@@ -62,6 +64,7 @@ sleep 3.4
 kill -KILL "$server"
 wait "$server" 2>/dev/null || true
 [[ -n "$(ls "$work/world/snapshots")" ]] || fail 'no snapshot was written'
+grep -rq frontier-generated "$work/world/activity" || fail 'the world was not launched with its regions'
 
 serve "$@"
 # A flush at the least, and no more steps than the time it ran for.

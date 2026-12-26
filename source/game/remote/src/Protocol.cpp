@@ -314,7 +314,8 @@ void RegisterTypes()
 		    .Field<&ServerSettings::sessions>("sessions", kSaved)
 		    .Field<&ServerSettings::waiting>("waiting", kSaved)
 		    .Field<&ServerSettings::connectionsPerAddress>("connectionsPerAddress", kSaved)
-		    .Field<&ServerSettings::failedAttemptsPerMinute>("failedAttemptsPerMinute", kSaved);
+		    .Field<&ServerSettings::failedAttemptsPerMinute>("failedAttemptsPerMinute", kSaved)
+		    .Field<&ServerSettings::launchRegions>("launchRegions", kSaved);
 		return true;
 	}();
 	(void)registered;

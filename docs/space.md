@@ -176,7 +176,7 @@ is the world's state instead, by Jettison's frames defined while the world runs
 #### Systems generated while the world runs
 
 A star system the world generates as players crowd the map ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md),
-[D-167](decision-ledger.md#d-167)) is the world's state too, by the same frames:
+[D-167](decision-ledger.md#d-167)), or to keep regions open to founding ([region supply](governance.md#region-supply)), is the world's state too, by the same frames:
 
 - **Saved on its frame.** `Space::GeneratedSystem`, its definition as a system file gives one and its place in
   the galaxy in light years, is on the entity holding its frame as a `Physics::RunTimeFrame`, with any gate sites

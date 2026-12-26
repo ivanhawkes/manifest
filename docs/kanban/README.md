@@ -156,7 +156,7 @@ company-built ports ([L05](03-done/corporate-power/p1-ft-l05-corporate-port-cons
 proved ([L14](03-done/corporate-power/p3-ft-l14-government-and-media-influence.md)).
 
 <a id="region-supply"></a>A server keeps enough regions open to founding as players join, by
-generating new ones outward without moving established ones ([L42](01-to-do/corporate-power/p7-ft-l42-region-supply.md),
+generating new ones outward without moving established ones ([L42](03-done/corporate-power/p7-ft-l42-region-supply.md), done,
 [D-076](../decision-ledger.md#d-076)). The design is the [planetary development
 plan](../planetary-development-plan.md); what is built is [governance](../governance.md).
 

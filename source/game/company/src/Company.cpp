@@ -2183,6 +2183,8 @@ void RegisterTypes()
 		    .Field<&BidOperation::shareBps>("shareBps", kSaved);
 		RegisterType<ObserveRunning>("Manifest.Company.ObserveRunning")
 		    .Field<&ObserveRunning::milliseconds>("milliseconds", kSaved);
+		RegisterType<LaunchRegions>("Manifest.Company.LaunchRegions")
+		    .Field<&LaunchRegions::regions>("regions", kSaved);
 		RegisterType<StartExtraction>("Manifest.Company.StartExtraction")
 		    .Field<&StartExtraction::regionId>("regionId", kSaved)
 		    .Field<&StartExtraction::companyId>("companyId", kSaved)
@@ -2444,6 +2446,6 @@ void RegisterCommands(
 	    world, requests, identities, content,
 	    RegisterExpeditions(world, requests, identities, fleet, content));
 	RegisterLobbies(world, requests, identities, content);
-	RegisterFrontier(world, identities, fleet, content);
+	RegisterFrontier(world, requests, identities, fleet, content);
 }
 } // namespace Manifest::Company

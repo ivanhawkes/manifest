@@ -60,6 +60,10 @@ struct ServerSettings
 	// 0 is no bound in either, as for a load of bots on one machine.
 	std::size_t connectionsPerAddress{10};
 	std::size_t failedAttemptsPerMinute{4};
+
+	// The generated regions a new world is launched with (Company::LaunchRegions, L42); a world already
+	// made keeps its own.
+	std::uint32_t launchRegions{0};
 };
 
 // Throws std::runtime_error naming the file when it cannot be read or is not a settings file.

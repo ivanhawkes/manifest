@@ -411,12 +411,12 @@ once. Founding replaced the old home-region allocation: a player starts with a c
 starter ship at a neutral public spaceport and later founds a homeworld in an ungoverned region
 ([D-089](decision-ledger.md#d-089), [D-110](decision-ledger.md#d-110)). The server keeps a share of
 regions open to founding by generating more ([D-076](decision-ledger.md#d-076),
-[kanban](kanban/README.md#corporate-power-and-planetary-development)).
+[region supply](governance.md#region-supply)).
 
 Open:
 
-- The counts: regions open to founding, a reserve for late joiners, a protected AI economy and a
-  pool for acquisition are separate allocations, and none is chosen.
+- The counts: the share open to founding is chosen ([region supply](governance.md#region-supply)); a protected AI
+  economy and a pool for acquisition are separate allocations, and neither is.
 - `Found` checks only that the region is ungoverned and the company can pay. Whether founding
   should also need a reachable public station, as the starter venue does, is open.
 - Late joiners enter an evolved economy. Any catch-up help needs an authored source and limits;

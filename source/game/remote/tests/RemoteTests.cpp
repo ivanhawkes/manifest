@@ -355,10 +355,13 @@ TEST_CASE(
 
 TEST_CASE("a server's settings file sets what it names, and the rest keep their defaults")
 {
-	const Manifest::Test::TempFile file{"version: 1\nport: 47720\nconnectionsPerAddress: 0\n"};
+	const Manifest::Test::TempFile file{
+	    "version: 1\nport: 47720\nconnectionsPerAddress: 0\nlaunchRegions: 6\n"};
 	const ServerSettings settings = ReadServerSettings(file.Path());
 	CHECK(settings.port == 47720);
 	CHECK(settings.connectionsPerAddress == 0);
+	CHECK(settings.launchRegions == 6);
+	CHECK(ServerSettings{}.launchRegions == 0);
 	CHECK(settings.address == ServerSettings{}.address);
 	CHECK(settings.sessions == ServerSettings{}.sessions);
 	CHECK(settings.failedAttemptsPerMinute == ServerSettings{}.failedAttemptsPerMinute);

@@ -1693,12 +1693,13 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    FiniteWithin(frontier.peoplePerShip, 0.0, kMostFounders) && frontier.intervalDays > 0 &&
 		        frontier.intervalDays <= kMostPortDays && FinitePositive(frontier.edgeLightYears) &&
-		        frontier.mostPlanets > 0 && frontier.mostPlanets <= kMostFrontierPlanets,
+		        frontier.mostPlanets > 0 && frontier.mostPlanets <= kMostFrontierPlanets &&
+		        frontier.mostSystems > 0 && frontier.mostSystems <= kMostFrontierSystems,
 		    "frontier",
 		    std::format(
-		        "needs peoplePerShip of 0 or more, intervalDays and edgeLightYears above 0 and "
-		        "mostPlanets in [1, {}]",
-		        kMostFrontierPlanets));
+		        "needs peoplePerShip of 0 or more, intervalDays and edgeLightYears above 0, "
+		        "mostPlanets in [1, {}] and mostSystems in [1, {}]",
+		        kMostFrontierPlanets, kMostFrontierSystems));
 		CheckTotes(checker, registry, frontier.deposits, "frontier.deposits");
 		checker.Require(
 		    tuning.moongates.services > 0 && tuning.moongates.services <= Core::kMaxCredits / 2,
@@ -2297,6 +2298,11 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 		    !scenario.brokerTreasury ||
 		        (*scenario.brokerTreasury >= 0 && *scenario.brokerTreasury <= kMaxFunds),
 		    "brokerTreasury", "must be in [0, 2^62]");
+		checker.Require(
+		    !scenario.openShare || (FiniteWithin(scenario.openShare->least, 0.0, 1.0) &&
+		                            FiniteWithin(scenario.openShare->most, 0.0, 1.0) &&
+		                            scenario.openShare->least <= scenario.openShare->most),
+		    "openShare", "needs least and most in [0, 1], least no more than most");
 
 		const auto regions = ListIds(checker, scenario.regions, &RegionDefinition::regionId, "regions");
 		for (const RegionDefinition &region : scenario.regions)

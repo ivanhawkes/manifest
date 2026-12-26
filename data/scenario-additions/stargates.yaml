@@ -22,6 +22,12 @@ needsScale: 1.2
 # billions, so gold is still not bid for.
 brokerTreasury: 1000000000
 
+# The share of this world's regions kept open to founding (L42, D-076): one of its 22 is ungoverned as written, so
+# without more the second player to found would find none. Below least, new systems are generated outward as each
+# frontier interval ends; at most or over it a launch stops, while a crowded map grows whatever the share. One
+# region in ten leaves a few to choose from, and past half the map is mostly empty. Best guesses.
+openShare: {least: 0.1, most: 0.5}
+
 # The credits each of a region's people starts with for each rank it starts at, in place of its written
 # householdFunds: those came to 40 to 500 a head, where a day's essentials cost 0.4, so wages made no odds to what
 # people could buy (L80).

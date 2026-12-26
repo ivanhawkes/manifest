@@ -878,10 +878,13 @@ expiry (84% with L87's wages), the rest from extraction after it, shared with ri
 
 A company may found a [colony](glossary.md#colony) on a frontier region no one governs (L87,
 [D-161](decision-ledger.md#d-161)): its own people, governed by a [puppet government](glossary.md#puppet-government)
-its company controls, apart from its concession.
+its company controls, apart from its concession. It may settle its player's homeworld so too, one founded on a
+generated world where no one lives, whose government it keeps
+([founding a homeworld](governance.md#founding-a-homeworld)).
 
 - **Founding.** `Manifest.Company.StartColony{regionId, companyId, displayName}` makes a `Kind::Colony`
-  (`Colony<n>`), one a region, refused `Closed` off the frontier and `Governed` where someone governs.
+  (`Colony<n>`), one a region, refused `Closed` off the frontier and `Governed` where someone else governs or people already live
+  under the sender's own government.
   `DeliverColony{colonyId, shipId}` delivers `colony.inputs`, its equipment, life support and settlers, from a
   docked ship at a venue serving the region, as an extraction's equipment is. All in, in that step, they are
   consumed, `colony.founders` people, the settlers carried, join the region's, and a new polity of its name, directed by the

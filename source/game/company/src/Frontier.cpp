@@ -34,6 +34,8 @@ namespace Manifest::Company
 {
 namespace
 {
+using Command::Actor;
+using Command::Result;
 using Jettison::Sim::FrameId;
 using Jettison::Sim::SimWorld;
 using World::Kind;
@@ -70,6 +72,7 @@ struct FrontierRules
 	const Travel::Fleet &fleet;
 	const Content::ContentSet &content;
 	const Content::FrontierTuning &tuning;
+	std::optional<Content::OpenShare> openShare;
 	std::optional<Model> model;
 	std::uint64_t intervalSteps{0};
 };
@@ -164,20 +167,22 @@ Content::WorldKind KindFrom(
 
 // The next system, the count-th generated, from the world's generator as it stands (which nothing draws
 // on, so its seed) and the count, published in this step: its frame with its gate sites and their
-// gates (Jettison's frames defined while the world runs, J115), and on each of its planets a frontier
-// region no one lives in, of a kind of world (L33), and, where the scenario has port sites, one for a
-// colony's port (L90), half a turn from the gate, so a save holds all of it or none.
-void Generate(SimWorld &world, const FrontierRules &rules, std::uint64_t count)
+// gates (Jettison's frames defined while the world runs, J115), and on each of its planets, mostPlanets
+// of them at most, a frontier region no one lives in, of a kind of world (L33), and, where the scenario
+// has port sites, one for a colony's port (L90), half a turn from the gate, so a save holds all of it
+// or none. Gives how many regions it has.
+std::uint32_t Generate(SimWorld &world, const FrontierRules &rules, std::uint32_t mostPlanets)
 {
 	entt::registry &registry = world.Registry();
+	const std::uint64_t count = registry.view<const Space::GeneratedSystem>().size() + 1;
 	const Model &model = *rules.model;
 	Jettison::Math::Random random =
 	    Jettison::Math::Random::FromKeys(world.Random().State().state, count);
 	const std::string name = "Frontier" + std::to_string(count);
 	Space::StarSystem system{.name = "System" + name, .bodies = {}};
 	system.bodies.push_back(Made(model.star, "Star" + name, "", 0.0));
-	const auto planets = static_cast<std::uint32_t>(
-	    random.Range(1, static_cast<std::int32_t>(rules.tuning.mostPlanets)));
+	const auto planets =
+	    static_cast<std::uint32_t>(random.Range(1, static_cast<std::int32_t>(mostPlanets)));
 	double distance =
 	    model.planet.orbit.semiMajorAxis * (kInnermost + (kInnermostSpread * random.NextDouble()));
 	std::vector<Content::RegionDefinition> regions;
@@ -230,16 +235,26 @@ void Generate(SimWorld &world, const FrontierRules &rules, std::uint64_t count)
 		}
 	world.Events().Emit(
 	    World::Activity{.what = "frontier-generated", .companyId = {}, .placeId = "System" + name});
+	return planets;
 }
 
 
-// At an interval's end, a system generated if the world has fewer people than the tuning's for each
-// ship: people summed in region ID order, so the sum is the same after a load.
-void Grow(SimWorld &world, const FrontierRules &rules)
+// The share of the world's regions a player may found a homeworld in: those no one governs, as
+// Company::Found takes them.
+double ShareOpen(const entt::registry &registry)
 {
-	if (!rules.model || !World::EndsPeriod(world.Clock().Step(), rules.intervalSteps))
-		return;
-	const entt::registry &registry = world.Registry();
+	const auto regions = registry.view<const World::Region>();
+	const auto open = std::ranges::count_if(
+	    regions, [&](entt::entity region)
+	    { return regions.get<const World::Region>(region).governorId.empty(); });
+	return static_cast<double>(open) / static_cast<double>(regions.size());
+}
+
+
+// Whether the world has fewer people than the tuning's for each ship: people summed in region ID
+// order, so the sum is the same after a load.
+bool Crowded(const entt::registry &registry, const FrontierRules &rules)
+{
 	const std::size_t ships = registry.view<const World::Ship>().size();
 	std::vector<std::pair<std::string, double>> regions;
 	for (const auto [entity, identity, region] :
@@ -249,9 +264,42 @@ void Grow(SimWorld &world, const FrontierRules &rules)
 	double people = 0.0;
 	for (const auto &[id, population] : regions)
 		people += population;
-	if (ships == 0 || people >= rules.tuning.peoplePerShip * static_cast<double>(ships))
+	return ships > 0 && people < rules.tuning.peoplePerShip * static_cast<double>(ships);
+}
+
+
+// At an interval's end, a system generated if the world is crowded, however many regions are open, then
+// more while the share open to founding is below the scenario's least, the tuning's mostSystems in all.
+void Grow(SimWorld &world, const FrontierRules &rules)
+{
+	if (!rules.model || !World::EndsPeriod(world.Clock().Step(), rules.intervalSteps))
 		return;
-	Generate(world, rules, registry.view<const Space::GeneratedSystem>().size() + 1);
+	const entt::registry &registry = world.Registry();
+	std::uint32_t made = 0;
+	if (Crowded(registry, rules))
+	{
+		(void)Generate(world, rules, rules.tuning.mostPlanets);
+		++made;
+	}
+	for (; rules.openShare && made < rules.tuning.mostSystems &&
+	       ShareOpen(registry) < rules.openShare->least;
+	     ++made)
+		(void)Generate(world, rules, rules.tuning.mostPlanets);
+}
+
+
+// The regions asked for, or fewer once the share open to founding is at the scenario's most.
+Result Launched(SimWorld &world, const FrontierRules &rules, const LaunchRegions &launch)
+{
+	if (launch.regions == 0 || launch.regions > kMostLaunchRegions)
+		return Result::InvalidQuantity;
+	const entt::registry &registry = world.Registry();
+	if (!rules.model || !registry.view<const Space::GeneratedSystem>().empty())
+		return Result::Closed;
+	const double most = rules.openShare ? rules.openShare->most : 1.0;
+	for (std::uint32_t made = 0; made < launch.regions && ShareOpen(registry) < most;)
+		made += Generate(world, rules, std::min(rules.tuning.mostPlanets, launch.regions - made));
+	return Result::Succeeded;
 }
 
 
@@ -265,14 +313,19 @@ std::uint64_t GrowNext(const SimWorld &world, const FrontierRules &rules)
 
 
 void RegisterFrontier(
-    SimWorld &world, World::Identities &identities, const Travel::Fleet &fleet,
-    const Content::ContentSet &content)
+    SimWorld &world, Command::Requests &requests, World::Identities &identities,
+    const Travel::Fleet &fleet, const Content::ContentSet &content)
 {
 	auto rules = std::make_shared<FrontierRules>(identities, fleet, content, content.tuning.frontier);
+	rules->openShare = Content::SelectedScenario(content).openShare;
 	rules->model = ModelOf(content);
 	rules->intervalSteps =
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds).daySteps *
 	    content.tuning.frontier.intervalDays;
+	requests.Register<LaunchRegions>(
+	    std::string{kLaunchRegions}, kVersion, Command::ActorKind::Administrator,
+	    [rules](SimWorld &target, const Actor &, const LaunchRegions &launch)
+	    { return Launched(target, *rules, launch); });
 
 	world.RegisterSystem(
 	    {.name = std::string{kFrontierSystem},

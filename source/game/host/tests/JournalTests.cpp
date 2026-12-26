@@ -1599,3 +1599,35 @@ TEST_CASE("A frontier system generated as the map crowds is recovered from the j
 	REQUIRE(pRecovered);
 	CHECK(*pRecovered == generated);
 }
+
+
+TEST_CASE("The regions a world is launched with are recovered from its journal as they were made")
+{
+	const Scratch scratch;
+	constexpr std::uint32_t kLaunched = 5;
+	std::uint64_t hash = 0;
+	std::size_t regions = 0;
+	{
+		Hosted hosted;
+		regions = hosted.world.Registry().view<const Manifest::World::Region>().size() + kLaunched;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		Host::Journal journal{directory, hosted.Identity()};
+		REQUIRE(
+		    hosted.requests
+		        .Submit(
+		            hosted.world, kOperator, Company::kLaunchRegions, Company::kVersion,
+		            Company::LaunchRegions{kLaunched})
+		        .receipt.status == Receipt::Status::Queued);
+		journal.Advance(hosted.world, 1);
+		CHECK(hosted.world.Registry().view<const Manifest::World::Region>().size() == regions);
+		journal.Flush();
+		hash = hosted.world.StateHash();
+	}
+
+	Hosted again;
+	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+	Host::Journal journal{directory, again.Identity()};
+	journal.Recover(again.world);
+	CHECK(again.world.StateHash() == hash);
+	CHECK(again.world.Registry().view<const Manifest::World::Region>().size() == regions);
+}
