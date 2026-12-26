@@ -24,7 +24,7 @@ parts and owns the rules a game adds: who may send a ship, what the journey cost
 | Acceleration | How hard the engines thrust, in thousandths of standard gravity (`accelerationMilliG`), from 0.1 g to the most the ship's [cruise profile](glossary.md#cruise-profile) sustains. |
 | [Torch](glossary.md#torch) | The clean fusion drive every hull flies today: an exhaust of 10% of light speed, burning reaction mass and pellets. It may thrust anywhere outside a station's reach. |
 | [Reaction mass](glossary.md#reaction-mass) | `ItemReactionMass`, purified water ice, the mass the torch throws out behind it. Cheap and made at every station. Held in the ship's tanks. |
-| [Fusion pellets](glossary.md#fusion-pellets) | `ItemFusionPellets`, deuterium and helium-3, the torch's energy. Dear and refined at one station a planet, so a cargo worth carrying. Held in the drive's magazine. |
+| [Fusion pellets](glossary.md#fusion-pellets) | `ItemFusionPellets`, deuterium and helium-3, the torch's energy. Dear and refined at one station a planet, the others keeping a [reserve](#pellets-at-every-station) to sell ships, so a cargo worth carrying. Held in the drive's magazine. |
 | Tanks and magazine | Fuel storage apart from the cargo hold (`World::Fuel`, in kilograms). The tanks hold the hull's `FuelCapacity` in tonnes; the magazine holds its `pelletMagazine` in kilograms. Provisioning fills both once. |
 | Refuelling | A purchase of fuel at the venue a journey leaves, made automatically unless the ship's owner turns it off (`World::Refuel`, set by `Manifest.Company.SetRefuel`). |
 
@@ -544,7 +544,7 @@ the docking fee and arrears the journey still pays:
 2. It buys the totes of pellets that fit the magazine whole, less the pellets already in the hold, as far as
    the hold has room for them, where the venue offers them. With less than `fuel.magazineFillShare` (a half) of
    the magazine's fill in it and the hold, it buys as many as fill it, opening the last for what is left
-   (`Company::PelletTotes`). So the starter, whose 12.5 kg magazine is one tote, some 7,000 credits, buys one
+   (`Company::PelletTotes`). So the starter, whose 12.5 kg magazine is one tote, some 6,500 credits where they are refined, buys one
    only once it is half empty, some 200 trips; the medium freighter's 100 kg of deuterium takes up to eight.
 3. It fills the magazine from the pellets in the hold, opening a tote at a time. A pellet item
    traded by the unit, as pulse units are, goes in by whole units of its kilograms.
@@ -576,6 +576,18 @@ stateDiagram-v2
     Arrived --> [*]
     Failed --> [*]
 ```
+#### Pellets at every station
+
+One station a planet refines fusion pellets, 8 kg a day with eight totes on its shelf. Every other station with a market
+keeps a reserve of two totes ([D-224](decision-ledger.md#d-224)): the first sells at some 14,100 credits and the last at
+26,200, against 6,500 at a refinery, so a ship can always refuel and is better off having done so sooner. A station
+that has sold one bids for another, at some 12,750 credits for one missing and 23,700 for a tote on a bare shelf. That
+standing bid is its offer to whoever brings some, a trader on a policy or a player, whom the market screen's
+[*Fuel wanted*](client.md#screens) tells of it. No tender is called.
+
+A reserve is a market row of no region (`{itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}`), as a region's
+households would buy one of theirs. In `stargates` its scale makes the reserves ten totes and the refineries' shelves forty.
+
 
 | Leg | What `manifest.travel` does |
 | --- | --- |

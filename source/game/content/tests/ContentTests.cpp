@@ -998,7 +998,8 @@ TEST_CASE("The fixtures are the trading and governance scenarios their plans des
 	// A torch's fuels are the ships' (D-108): every station of both scenarios makes reaction mass,
 	// 10,000 kg a day, its broker seeded with 800 totes, about nine days, and deuterium for the hauler,
 	// 200 kg a day with 16 totes, two medium freighters' magazines (W22b); one station of each planet
-	// refines the torch's pellets, 2 kg a day; no household wants any of them.
+	// refines the torch's pellets, 8 kg a day, and every other keeps two totes to sell ships (L132); no
+	// household wants any of them.
 	const auto yards = [](const VenueDefinition &venue) { return venue.layout == "drydock"; };
 	for (const ScenarioDefinition *scenario : {&trading, &content.scenarios.at("governance")})
 		for (const VenueDefinition &venue : scenario->venues)
@@ -1023,12 +1024,10 @@ TEST_CASE("The fixtures are the trading and governance scenarios their plans des
 			    std::ranges::find(venue.market, "ItemFusionPellets", &MarketEntry::itemId);
 			const bool refinery = venue.venueId == "VenueHiminbjorg" || venue.venueId == "VenueGimle" ||
 			                      venue.venueId == "VenueDyflinn";
-			CHECK((pellets != venue.market.end()) == refinery);
-			if (pellets != venue.market.end())
-			{
-				CHECK(pellets->production == 2.0);
-				CHECK(pellets->demand == 0.0);
-			}
+			REQUIRE(pellets != venue.market.end());
+			CHECK(pellets->production == (refinery ? 8.0 : 0.0));
+			CHECK(pellets->stock == (refinery ? 8 : 2));
+			CHECK(pellets->regionId.empty() == !refinery);
 		}
 	for (const ItemSelection &item : trading.items)
 	{

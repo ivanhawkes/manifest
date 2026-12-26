@@ -156,6 +156,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionGlaukosNorth, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 2.5, stock: 2}
   # A private dock, on its owner's terms.
   - venueId: VenueDyflinn
     systemId: SystemCales
@@ -188,7 +189,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionCassiopeaLowlands, production: 200, demand: 0,
         stock: 16}
-      - {itemId: ItemFusionPellets, regionId: RegionCassiopeaLowlands, production: 2, demand: 0, stock: 2}
+      - {itemId: ItemFusionPellets, regionId: RegionCassiopeaLowlands, production: 8, demand: 0, stock: 8}
   # Port sites (L05): one a Glaukos region, for a company to build a private port on. Until one is
   # built a site has no station, operator or trade; its market makes, wants and holds nothing, and its
   # rows are the essentials a venue serving a region trades.

@@ -110,8 +110,11 @@ each venue's market row gets a native price in two steps, each quantised to a mi
 made:
 
 1. **The market price**, `MarketPrice` (`Pricing.h`): the base price times
-   `sqrt(demand / supply)`, clamped to 0.2 to 5, where supply and demand are the good's production
-   and demand summed over every venue of the scenario.
+   `sqrt(demand / supply)`, clamped to 0.25 to 5, where supply and demand are the good's production
+   and demand summed over every venue of the scenario. The 0.25 is what lets a good nobody is laid out to want be
+   sold at all: a broker's most, at a bare shelf, is then 0.51 to 0.56 of the base price on a shelf of five totes or more, over the wages (0.45) its
+   maker will not sell under ([L132](kanban/03-done/economy/p2-is-l132-ships-out-of-pellets.md)). The `trade` suite
+   holds every good a station makes to it.
 2. **The venue's bias**: the market price times
    `1 + 0.3 (demand - production) / (demand + production)` for the venue's own row
    (`kVenueBiasBps`). A venue that only makes a good prices it at 0.7 of the market, one that only

@@ -140,8 +140,9 @@ TEST_CASE(
 	CHECK(registry.get<Broker>(broker).operatorId == "OrganisationAlbaPortAuthority");
 	const Stock &stock = registry.get<Stock>(broker);
 
-	// Twenty goods, the ships' reaction mass (D-108) and the hauler's deuterium (W22b).
-	CHECK(stock.holdings.size() == 22);
+	// Twenty goods, the ships' reaction mass (D-108), the hauler's deuterium (W22b) and the torch's
+	// pellets (L132).
+	CHECK(stock.holdings.size() == 23);
 	CHECK(!Broken(stock));
 	const auto furs = std::ranges::find(stock.holdings, std::string{"ItemFurs"}, &Holding::itemId);
 	REQUIRE(furs != stock.holdings.end());

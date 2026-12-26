@@ -627,6 +627,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionAriadneBifrost, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   - venueId: VenueBirka
     systemId: SystemTiryns
     planetId: PlanetAriadne
@@ -657,7 +658,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionAriadneBirka, production: 200, demand: 0,
         stock: 16}
-      - {itemId: ItemFusionPellets, regionId: RegionAriadneBirka, production: 2, demand: 0, stock: 2}
+      - {itemId: ItemFusionPellets, regionId: RegionAriadneBirka, production: 8, demand: 0, stock: 8}
   - venueId: VenueBrokkr
     systemId: SystemTiryns
     planetId: PlanetBrontes
@@ -686,7 +687,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionBrontesBrokkr, production: 200, demand: 0,
         stock: 16}
-      - {itemId: ItemFusionPellets, regionId: RegionBrontesBrokkr, production: 2, demand: 0, stock: 2}
+      - {itemId: ItemFusionPellets, regionId: RegionBrontesBrokkr, production: 8, demand: 0, stock: 8}
   - venueId: VenueHolmgardr
     systemId: SystemTiryns
     planetId: PlanetCirce
@@ -716,6 +717,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionCirceHolmgardr, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   - venueId: VenueHvammr
     systemId: SystemTiryns
     planetId: PlanetCirce
@@ -743,6 +745,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionCirceHvammr, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   - venueId: VenueJotunheimr
     systemId: SystemTiryns
     planetId: PlanetElektra
@@ -773,7 +776,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionElektraJotunheimr, production: 200, demand: 0,
         stock: 16}
-      - {itemId: ItemFusionPellets, regionId: RegionElektraJotunheimr, production: 2, demand: 0, stock: 2}
+      - {itemId: ItemFusionPellets, regionId: RegionElektraJotunheimr, production: 8, demand: 0, stock: 8}
   - venueId: VenueMiklagardr
     systemId: SystemUndina
     planetId: PlanetKeleos
@@ -813,6 +816,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionKeleosMiklagardr, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   - venueId: VenueNidaros
     systemId: SystemUndina
     planetId: PlanetKeleos
@@ -841,6 +845,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionKeleosNidaros, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   - venueId: VenueSigtunir
     systemId: SystemUndina
     planetId: PlanetMegara
@@ -880,6 +885,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionMegaraSigtunir, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   - venueId: VenueSkalholt
     systemId: SystemUndina
     planetId: PlanetNefeli
@@ -909,6 +915,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionNefeliSkalholt, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   - venueId: VenueStraumfjordr
     systemId: SystemUndina
     planetId: PlanetNereida
@@ -937,6 +944,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionNereidaStraumfjordr, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   - venueId: VenueUppsalir
     systemId: SystemUndina
     planetId: PlanetOcypete
@@ -966,6 +974,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionOcypeteUppsalir, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
 
   # The port sites (L86): one a region, each its region's one opportunity (L05), its station body in the
   # system record on its own orbit between the stations' and the stargates'. Open until a company builds it.
@@ -1053,6 +1062,7 @@ venues:
       - {itemId: ItemTitanium, production: 0, demand: 0, stock: 40}
       - {itemId: ItemGold, production: 0, demand: 0, stock: 2}
       - {itemId: ItemDeuteriumPellets, production: 0, demand: 2, stock: 0}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
       - {itemId: ItemRice, production: 0, demand: 1, stock: 0}
       - {itemId: ItemDrinkingWater, production: 0, demand: 2, stock: 0}
   - venueId: VenueHolmgardrPort

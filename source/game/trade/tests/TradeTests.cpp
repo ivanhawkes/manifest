@@ -453,6 +453,49 @@ TEST_CASE("An order matches until the step it expires at, and that step's sweep 
 }
 
 
+TEST_CASE("Every good a station makes, its broker buys at its maker's wages once the shelf is bare")
+{
+	for (const std::string scenario : {"trading", "governance", "stargates"})
+	{
+		CAPTURE(scenario);
+		Hosted hosted{false, Manifest::Test::Scenario(scenario)};
+		entt::registry &registry = hosted.world.Registry();
+		for (const auto [entity, identity, stock] :
+		     registry.view<const World::Identity, World::Stock>().each())
+			if (identity.kind == Kind::Broker)
+			{
+				stock.holdings.clear();
+
+				// A tote of gold is past its purse, and no matter of price.
+				registry.get<World::Account>(hosted.identities.Find(Kind::BrokerAccount, identity.id))
+				    .balance = Manifest::Core::kMaxCredits;
+			}
+		Quote(hosted.world, hosted.identities, *hosted.pContent);
+
+		const Manifest::Content::ContentSet &content = *hosted.pContent;
+		for (const Manifest::Content::VenueDefinition &venue : content.scenarios.at(scenario).venues)
+			for (const Manifest::Content::MarketEntry &entry : venue.market)
+			{
+				if (entry.production <= 0.0)
+					continue;
+				std::int64_t bid = 0;
+				for (const entt::entity order : World::Listing(registry, venue.venueId, entry.itemId))
+					bid = std::max(bid, registry.get<const World::Order>(order).limit);
+				CAPTURE(venue.venueId);
+				CAPTURE(entry.itemId);
+				CHECK(
+				    static_cast<double>(bid) >=
+				    static_cast<double>(
+				        Manifest::Core::BasePrice(
+				            Manifest::Content::FindItem(content, entry.itemId)->basePrice)
+				            .value()
+				            .Raw()) *
+				        content.tuning.production.wageShare);
+			}
+	}
+}
+
+
 TEST_CASE("A tender is priced from the asks a buyer could take now, not from one at its expiry step")
 {
 	Hosted hosted;

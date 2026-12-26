@@ -675,7 +675,7 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves with
 	// what a save holds, the fixture's content or stream, or the engine's movement or save format.
-	CHECK(hosted.world.StateHash() == 0x14d5a597fd864a43ULL);
+	CHECK(hosted.world.StateHash() == 0x4851fbc5a4aad95bULL);
 }
 
 
@@ -728,7 +728,7 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	// Served on from the restore, through the journal, it reaches the loop's own world.
 	FromCruise(restored);
 	CheckLedger(restored);
-	CHECK(restored.world.StateHash() == 0x14d5a597fd864a43ULL);
+	CHECK(restored.world.StateHash() == 0x4851fbc5a4aad95bULL);
 }
 
 
@@ -915,7 +915,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0x1999adf6fdc96aefULL);
+	CHECK(hosted.world.StateHash() == 0xe6ed6af4e365fb12ULL);
 
 	// Loaded mid-job, it went on to the same world, but for how near the last ship to land at a pad now
 	// free came to it: a load drifts a ship near a station by a hair (docs/persistence.md).
@@ -1092,9 +1092,10 @@ void Arrive(Hosted &hosted, const Departed &departed)
 // The burn a hard run is a decision of (W21, D-107, D-108), on the manned drive rather than the
 // fixture's power law: Ada's policy carries two totes of copper from Phestos to Briseis, once with her
 // hold otherwise empty and once with it full, and, choosing the most an hour, flies the light lot
-// at full thrust and the heavy one at the little its tanks reach, each refuelled as it leaves, the
-// fuel it burns kept for the lot's charge and its time as long as its thrust makes it. Days of cruise
-// are passed over, so stepping is compared across each switch of thrust and a save mid-coast.
+// at half thrust, its pellets now sold there and so charged for (L132), and the heavy one at the little
+// its tanks reach, each refuelled as it leaves, the fuel it burns kept for the lot's charge and its
+// time as long as its thrust makes it. Days of cruise are passed over, so stepping is compared across
+// each switch of thrust and a save mid-coast.
 TEST_CASE(
     "On the manned drive a policy flies a light lot faster than a heavy one, fast-forwarded to "
     "the bytes stepping leaves")
@@ -1102,9 +1103,9 @@ TEST_CASE(
 	Hosted light{MANIFEST_MOD_DIRECTORY};
 	Manned(light, false);
 	const Departed fast = Depart(light);
-	CHECK(fast.job.thrustBps == World::kFullThrustBps);
+	CHECK(fast.job.thrustBps == World::kFullThrustBps / 2);
 
-	// Across its boost's end, at 2 g for its first hours and 1 g after.
+	// Across its boost's end, at twice the thrust it holds after.
 	const Jettison::Transit::ThrustSeconds fastThrust = Jettison::Transit::Thrust(
 	    *fast.cruising.profile, Jettison::Transit::Length(fast.cruising.course));
 	REQUIRE(fastThrust.boost > 0.0);
@@ -2631,7 +2632,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x982e9985d9483d5eULL);
+	CHECK(hosted.world.StateHash() == 0x76274598b8cf7985ULL);
 }
 
 
@@ -2990,7 +2991,7 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x3676d9a668ac5692ULL);
+	CHECK(hosted.world.StateHash() == 0x977a4bdc71ae4b56ULL);
 }
 
 

@@ -67,6 +67,12 @@ const Manifest::Content::ContentSet &Scenario(const std::string &name)
 		autopilot.goodTradeShare = 1.0;
 		autopilot.players = {.lotShare = 1.0};
 		autopilot.world = autopilot.players;
+
+		// Nor the stations' reserves of pellets (L132), the best haul of all as a world starts.
+		for (Manifest::Content::VenueDefinition &venue : found->second.scenarios.at(name).venues)
+			std::erase_if(
+			    venue.market, [](const Manifest::Content::MarketEntry &entry)
+			    { return entry.itemId == "ItemFusionPellets" && entry.regionId.empty(); });
 	}
 	return found->second;
 }

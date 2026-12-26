@@ -263,9 +263,9 @@ fuel:
   # seconds it allows each leg beside its cruise, for leaving and docking (W21).
   thrustSharesBps: [10000, 5000, 2500, 1000]
   legAllowanceSeconds: 1800
-  # A refuel buys pellets by the tote, dear ones: the starter's magazine is a whole tote, some 7,000 credits,
-  # and a trip burns about a 400th of it. So above this share of the magazine it buys only the totes that fit
-  # whole, and below it fills the magazine to the brim.
+  # A refuel buys pellets by the tote, dear ones: the starter's magazine is a whole tote, some 6,500 credits
+  # where they are refined and 14,100 elsewhere (L132), and a trip burns about a 400th of it. So above this share
+  # of the magazine it buys only the totes that fit whole, and below it fills the magazine to the brim.
   magazineFillShare: 0.5
 
 # How a ship trading on its own falls short of a diligent player (L76).

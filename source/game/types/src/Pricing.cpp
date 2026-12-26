@@ -15,7 +15,12 @@ namespace
 {
 // A scarce good costs more, capped so one shortage cannot make a price explode.
 constexpr double kPriceElasticity = 0.5;
-constexpr double kMinPriceFactor = 0.2;
+
+// A good nobody is laid out to want still fetches its maker's wages (production.wageShare, 0.45 of the
+// base price) once the shelf is bare, or it would never be restocked (L132): the most a broker bids,
+// some three times the native price, a venue that only makes the good pricing it at 0.7 of the
+// market's.
+constexpr double kMinPriceFactor = 0.25;
 constexpr std::int64_t kMaxPriceFactor = 5;
 
 // The most an ask's half spread multiplies the curve's price by, for a spread below kHalfSpreadScale.

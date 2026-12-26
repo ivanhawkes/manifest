@@ -2085,6 +2085,12 @@ TEST_CASE("An employer stops making, and paying for, what does not sell")
 	};
 	const auto working = [&]
 	{ return !hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.empty(); };
+
+	// Its first quotes' escrow is credits too.
+	for (const auto &selection : content.scenarios.at(content.scenario).items)
+		CancelAt(
+		    hosted.world, hosted.identities, Kind::Broker, std::string{kBriseis}, std::string{kBriseis},
+		    selection.itemId);
 	broke();
 	std::uint64_t batch = 0;
 	while (hosted.world.Clock().Step() < 7'200)

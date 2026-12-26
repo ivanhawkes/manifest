@@ -8,7 +8,9 @@ version: 1
 # its Vale oats and beans; its Deeps mine tin and gold. Briseis's Coast grows wheat and chickpeas and
 # makes the glassware, soap, wellness goods and medical supplies; its Delta barley and peas; its
 # Saltworks salt and lime. Every station makes reaction mass for the ships, 10,000 kg a day, and Phestos
-# Deeps and Briseis Saltworks refine fusion pellets, 2 kg a day (D-108). A station makes what its
+# Deeps and Briseis Saltworks refine fusion pellets, 8 kg a day (D-108); the others keep a reserve of two
+# totes to sell ships dear (L132, D-224), a row of no region, as no household wants them, whose demand sets
+# their price everywhere. A station makes what its
 # region makes and its essentials' demand is its region's need, which set its prices; a row's region
 # is the employer that makes it, and the households that want it when no need names it. Market rates
 # are per simulation day, in the item's unit (docs/content.md, "Units and storage"); stock is in
@@ -249,6 +251,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosHighlands, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   # Phestos's dry dock (W22b), the yards: the Port Authority's, so it may sell pulse units, serving Phestos's
   # port region as the highport does. It makes the ships' fuels, its region's employer's, and keeps
   # stores of the rest, which its region neither makes nor wants here, so that the region's economy
@@ -282,6 +285,7 @@ venues:
       - {itemId: ItemCarbonScrubberCartridge, production: 0, demand: 0, stock: 100}
       - {itemId: ItemReactionMass, regionId: RegionPhestosHighlands, production: 100000, demand: 0, stock: 8000}
       - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosHighlands, production: 200, demand: 0, stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
       - {itemId: ItemPulseUnits, regionId: RegionPhestosHighlands, production: 10000, demand: 0, stock: 30000}
   # PhestosVale's station: developed.
   - venueId: VenueThingvellir
@@ -312,6 +316,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosVale, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   # PhestosDeeps's station: a mining colony, importing its food and the little water it cannot recycle.
   - venueId: VenueHiminbjorg
     systemId: SystemAlba
@@ -343,7 +348,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosDeeps, production: 200, demand: 0,
         stock: 16}
-      - {itemId: ItemFusionPellets, regionId: RegionPhestosDeeps, production: 2, demand: 0, stock: 2}
+      - {itemId: ItemFusionPellets, regionId: RegionPhestosDeeps, production: 8, demand: 0, stock: 8}
   # PhestosFells's station: undeveloped, short of its staples and water.
   - venueId: VenueHlidskjalf
     systemId: SystemAlba
@@ -372,6 +377,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosFells, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   # PhestosSteppe's station: advanced and ruined, its eroded, depleted soil and polluted water short.
   - venueId: VenueNoatun
     systemId: SystemAlba
@@ -402,6 +408,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosSteppe, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   # BriseisCoast's station: developed.
   - venueId: VenueBreidablik
     systemId: SystemAlba
@@ -442,6 +449,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisCoast, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   # Briseis's dry dock (W22b), the yards: as Phestos's, with Briseis Coast's bulk goods.
   - venueId: VenueHeidabaer
     systemId: SystemAlba
@@ -471,6 +479,7 @@ venues:
       - {itemId: ItemCarbonScrubberCartridge, production: 0, demand: 0, stock: 100}
       - {itemId: ItemReactionMass, regionId: RegionBriseisCoast, production: 100000, demand: 0, stock: 8000}
       - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisCoast, production: 200, demand: 0, stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
       - {itemId: ItemPulseUnits, regionId: RegionBriseisCoast, production: 10000, demand: 0, stock: 30000}
   # BriseisDelta's station: developed.
   - venueId: VenueAndvari
@@ -502,6 +511,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisDelta, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   # BriseisReach's station: advanced and ruined, its polluted, eroded land and water short.
   - venueId: VenueFensalir
     systemId: SystemAlba
@@ -531,6 +541,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisReach, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   # BriseisShoals's station: undeveloped, short of its staples and water.
   - venueId: VenueGrimsey
     systemId: SystemAlba
@@ -560,6 +571,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisShoals, production: 200, demand: 0,
         stock: 16}
+      - {itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}
   # BriseisSaltworks's station: a mining colony, importing its food and the little water it cannot recycle.
   - venueId: VenueGimle
     systemId: SystemAlba
@@ -589,4 +601,4 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisSaltworks, production: 200, demand: 0,
         stock: 16}
-      - {itemId: ItemFusionPellets, regionId: RegionBriseisSaltworks, production: 2, demand: 0, stock: 2}
+      - {itemId: ItemFusionPellets, regionId: RegionBriseisSaltworks, production: 8, demand: 0, stock: 8}
