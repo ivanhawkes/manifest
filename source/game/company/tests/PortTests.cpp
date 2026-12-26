@@ -886,10 +886,14 @@ std::int64_t SupplyByTender(
 			}
 		if (open.empty())
 		{
+			// The next lots called for, or the last ones brought down to the port and its work begun
+			// (L128).
 			RunUntil(
 			    hosted,
 			    [&]
 			    {
+				    if (PublicProject(hosted, regionId).phase != World::ProjectPhase::Tendering)
+					    return true;
 				    for (const auto [entity, tender] : registry.view<const World::Tender>().each())
 					    if (ours(tender))
 						    return true;
