@@ -5,7 +5,7 @@ Worlds produce and consume goods, scarcity changes prices, and progression chang
 markets and civilisations that trade them.
 
 Manifest follows Jettison's `feature-base` SDK, pinned to commit
-`bc4facbf8cbe5128a1ad1a6dd42dc7b114868faa` (engine 0.1.0). `main` is not the SDK reference.
+`471d6a0f7aa526dae819c1a9b762a26567364e85` (engine 0.1.0). `main` is not the SDK reference.
 `devenv.nix`, `devenv.yaml` and `devenv.lock` match that commit byte for byte, and CI checks it
 with `scripts/check-env-parity.sh`. Shared libraries such as EnTT, yaml-cpp and doctest come from
 the engine's targets, including their compile definitions.

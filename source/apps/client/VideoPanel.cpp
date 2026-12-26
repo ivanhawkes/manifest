@@ -28,25 +28,26 @@ constexpr std::string_view kOn = "true";
 constexpr std::string_view kOff = "false";
 
 // What ray tracing draws.
-constexpr std::array kRayParts{App::kRayShadowsKey, App::kRayOcclusionKey, App::kRayReflectionsKey};
+constexpr std::array kRayParts{
+    App::kRayShadowsKey, App::kRayOcclusionKey, App::kRayReflectionsKey, App::kSoftShadowsKey};
 
 // The heading each setting is first under, by its key; one the engine adds goes under the last.
 constexpr std::array<std::pair<std::string_view, std::string_view>, 11> kHeadings{
     {{App::kFullscreenKey, "manifest.video.heading.monitor"},
      {App::kVsyncKey, "manifest.video.heading.monitor"},
      {App::kFrameLimitKey, "manifest.video.heading.monitor"},
-     {App::kAntialiasingKey, "manifest.video.heading.picture"},
      {App::kRayTracingKey, "manifest.video.heading.rays"},
      {App::kRayShadowsKey, "manifest.video.heading.rays"},
      {App::kRayOcclusionKey, "manifest.video.heading.rays"},
      {App::kRayReflectionsKey, "manifest.video.heading.rays"},
+     {App::kSoftShadowsKey, "manifest.video.heading.rays"},
      {App::kMeshletsKey, "manifest.video.heading.detail"},
      {App::kGeometryBudgetKey, "manifest.video.heading.detail"},
      {App::kTextureBudgetKey, "manifest.video.heading.detail"}}};
 
 // The presets, each in the order its settings are set: ray tracing before what is drawn by it, and
-// shadows before reflections. High is the engine's own defaults on a graphics card. The memory is a
-// best guess.
+// shadows before reflections. High is the engine's own defaults on a graphics card, soft shadows off
+// among them, which no preset turns on. The memory is a best guess.
 struct Wanted
 {
 	std::string_view key;
@@ -55,15 +56,16 @@ struct Wanted
 	bool operator==(const Wanted &) const = default;
 };
 
-constexpr std::array kLow{Wanted{App::kRayTracingKey, kOff}, Wanted{App::kTextureBudgetKey, "1024"}};
+constexpr std::array kLow{
+    Wanted{App::kRayTracingKey, kOff}, Wanted{App::kSoftShadowsKey, kOff},
+    Wanted{App::kTextureBudgetKey, "1024"}};
 constexpr std::array kMedium{
-    Wanted{App::kRayTracingKey, kOn}, Wanted{App::kRayShadowsKey, kOn},
+    Wanted{App::kRayTracingKey, kOn},   Wanted{App::kRayShadowsKey, kOn},
     Wanted{App::kRayOcclusionKey, kOn}, Wanted{App::kRayReflectionsKey, kOff},
-    Wanted{App::kTextureBudgetKey, "2048"}};
-constexpr std::array kHigh{
-    Wanted{App::kRayTracingKey, kOn}, Wanted{App::kRayShadowsKey, kOn},
-    Wanted{App::kRayOcclusionKey, kOn}, Wanted{App::kRayReflectionsKey, kOn},
-    Wanted{App::kTextureBudgetKey, "2048"}};
+    Wanted{App::kSoftShadowsKey, kOff}, Wanted{App::kTextureBudgetKey, "2048"}};
+constexpr std::array kHigh{Wanted{App::kRayTracingKey, kOn},   Wanted{App::kRayShadowsKey, kOn},
+                           Wanted{App::kRayOcclusionKey, kOn}, Wanted{App::kRayReflectionsKey, kOn},
+                           Wanted{App::kSoftShadowsKey, kOff}, Wanted{App::kTextureBudgetKey, "2048"}};
 
 struct Preset
 {
@@ -88,7 +90,8 @@ const App::DisplayChoice *ChoiceOf(const App::DisplaySetting &setting, std::stri
 }
 
 
-// What the shell lists, but for hair at its best, which no model of the game's has. On a processor the
+// What the shell lists, but for hair at its best, which no model of the game's has, and with soft
+// shadows under the shadows they soften. On a processor the
 // engine refuses each part of ray tracing, whatever the file has, and leaves the whole on with nothing
 // drawn by it: all four are then off, for the one reason, and no restart changes that.
 Settings Listed(const App::Shell &shell)
@@ -96,6 +99,10 @@ Settings Listed(const App::Shell &shell)
 	Settings settings = shell.DisplaySettings();
 	std::erase_if(
 	    settings, [](const App::DisplaySetting &each) { return each.key == App::kCinematicHairKey; });
+	const auto shadows = std::ranges::find(settings, App::kRayShadowsKey, &App::DisplaySetting::key);
+	const auto soft = std::ranges::find(settings, App::kSoftShadowsKey, &App::DisplaySetting::key);
+	if (shadows < soft && soft != settings.end())
+		std::rotate(shadows + 1, soft, soft + 1);
 	const auto refused = [&settings](std::string_view key)
 	{
 		const App::DisplaySetting *pPart = Find(settings, key);

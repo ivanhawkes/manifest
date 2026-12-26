@@ -5,10 +5,13 @@ open work, in order, is the [task queue](kanban/README.md).
 
 ## Where things stand — 2026-12-25
 
-Both repositories' `feature-base` are pushed after full gates, Manifest pinned at Jettison `d041296f`
-(`source/external/CMakeLists.txt`). No lane holds unmerged work. The entries below are not every card closed since
+Manifest is pinned at Jettison `471d6a0f`
+(`source/external/CMakeLists.txt`), which was not yet on GitHub when the pin moved (2026-12-26). The entries below are not every card closed since
 2026-12-13: `03-done` in the [kanban](kanban/README.md) is.
 
+- **Done 2026-12-26 (lane B, `jettison-pin-temporal`):** the pin moved to `471d6a0f`. Temporal anti-aliasing is the only
+  one, so the video screen's choice of it is gone, and it offers soft shadows, off in every preset. To do before a push:
+  `scripts/check-env-parity.sh`, which fetches the pin from GitHub.
 - **Done 2026-12-25 (lane C, `l130-landing-gear`):** [L130](kanban/03-done/space/p1-ft-l130-landing-gear-on-our-ships.md), landing
   gear on the starter, the trader and the freighter ([D-221](decision-ledger.md#d-221)), worked by the pilot or the docks.
   Five pins moved: a save holds the gear, and ships touch down on feet.

@@ -60,9 +60,7 @@ class VideoShell final : public Manifest::Test::TestShell
 			return found->second;
 		if (key == App::kVsyncKey)
 			return "mailbox";
-		if (key == App::kAntialiasingKey)
-			return "msaa";
-		if (key == App::kFullscreenKey || key == App::kCinematicHairKey)
+		if (key == App::kFullscreenKey || key == App::kCinematicHairKey || key == App::kSoftShadowsKey)
 			return "false";
 		if (key == App::kTextureBudgetKey)
 			return "2048";
@@ -76,8 +74,8 @@ class VideoShell final : public Manifest::Test::TestShell
 	{
 		if (key == App::kRayTracingKey)
 			return true;
-		return Value(key == App::kRayReflectionsKey ? App::kRayShadowsKey : App::kRayTracingKey) ==
-		       "true";
+		const bool onShadows = key == App::kRayReflectionsKey || key == App::kSoftShadowsKey;
+		return Value(onShadows ? App::kRayShadowsKey : App::kRayTracingKey) == "true";
 	}
 
 
@@ -105,30 +103,31 @@ class VideoShell final : public Manifest::Test::TestShell
 		    {{"on", "display.value.vsync_on", {}, {}},
 		     {"mailbox", "display.value.vsync_mailbox", {}, {}},
 		     {"off", "display.value.vsync_off", {}, {}}});
-		add(App::kAntialiasingKey, "display.setting.antialiasing",
-		    {{"msaa", "display.value.antialiasing_msaa", {}, {}},
-		     {"temporal", "display.value.antialiasing_temporal", {}, {}}});
-		listed.back().restart = true;
-		if (listed.back().value != "msaa")
-		{
-			listed.back().current = "msaa";
-			listed.back().why = App::kWhyRestart;
-		}
 		for (const auto &[key, name] : std::array{
 		         std::pair{App::kRayTracingKey, "display.setting.ray_tracing"},
 		         std::pair{App::kRayShadowsKey, "display.setting.ray_shadows"},
 		         std::pair{App::kRayOcclusionKey, "display.setting.ray_occlusion"},
-		         std::pair{App::kRayReflectionsKey, "display.setting.ray_reflections"}})
+		         std::pair{App::kRayReflectionsKey, "display.setting.ray_reflections"},
+		         std::pair{App::kSoftShadowsKey, "display.setting.soft_shadows"}})
 		{
 			const bool cpu = gpu == Gpu::Processor && key != App::kRayTracingKey;
-			const std::string_view why = gpu == Gpu::NoRays               ? App::kWhyDevice
-			                             : cpu                            ? App::kWhyCpu
-			                             : Under(key)                     ? std::string_view{}
-			                             : key == App::kRayReflectionsKey ? App::kWhyRayShadows
-			                                                              : App::kWhyRayTracing;
+			const std::string_view why = gpu == Gpu::NoRays ? App::kWhyDevice
+			                             : cpu              ? App::kWhyCpu
+			                             : Under(key)       ? std::string_view{}
+			                             : key == App::kRayReflectionsKey || key == App::kSoftShadowsKey
+			                                 ? App::kWhyRayShadows
+			                                 : App::kWhyRayTracing;
 			add(key, name,
 			    {{"true", "display.value.on", std::string{why}, {}},
 			     {"false", "display.value.off", {}, {}}});
+		}
+		// Soft shadows, turned on in a run made without them, wait for the next.
+		App::DisplaySetting &soft = listed.back();
+		soft.restart = true;
+		if (soft.value == "true" && soft.why.empty())
+		{
+			soft.current = "false";
+			soft.why = App::kWhyRestart;
 		}
 		add(App::kCinematicHairKey, "display.setting.cinematic_hair",
 		    {{"true", "display.value.on", {}, {}}, {"false", "display.value.off", {}, {}}});
@@ -444,33 +443,40 @@ TEST_CASE("A change on trial goes back by itself, and the player's file never ha
 }
 
 
-TEST_CASE("Anti-aliasing is chosen by the keyboard and a gamepad, and waits for the next start")
+TEST_CASE("Soft shadows are under ray-traced shadows, and wait for the next start")
 {
 	Client client{Gpu::Rays};
 	client.game.TurnWindow(ClientGame::kVideo);
 	client.Frame();
 	client.Frame();
-	CHECK(client.Has("video-antialiasing-msaa", "chosen"));
+	CHECK(client.Has("video-softShadows-false", "chosen"));
 	CHECK(client.Element("video-pending") == nullptr);
 
-	// The row under vertical sync's in this shell, which has no frame limit.
+	// The row under ray-traced shadows', though the engine lists it after the reflections.
+	REQUIRE(client.Element("video-rayShadows-true")->Focus());
 	client.Key(Rml::Input::KI_DOWN);
-	client.Key(Rml::Input::KI_DOWN);
-	REQUIRE(client.Focus().starts_with("video-antialiasing-"));
-	REQUIRE(client.Element("video-antialiasing-temporal")->Focus());
+	REQUIRE(client.Focus().starts_with("video-softShadows-"));
+	REQUIRE(client.Element("video-softShadows-true")->Focus());
 	client.Key(Rml::Input::KI_RETURN);
-	CHECK(client.shell.Kept(App::kAntialiasingKey) == "temporal");
-	CHECK(client.Has("video-antialiasing-temporal", "chosen"));
-	CHECK(client.Text("video-antialiasing-note") == "Now MSAA: it takes a restart");
+	CHECK(client.shell.Kept(App::kSoftShadowsKey) == "true");
+	CHECK(client.Has("video-softShadows-true", "chosen"));
+	CHECK(client.Text("video-softShadows-note") == "Now Off: it takes a restart");
 	CHECK(client.Element("video-pending") != nullptr);
+	CHECK(client.Element("video-custom") != nullptr);
 
 	// No picture is at stake before then, so nothing is on trial.
 	CHECK(client.Element("video-keep") == nullptr);
-	client.Tap(Jettison::Input::Gamepad::DpadLeft);
-	CHECK(client.Focus() == "video-antialiasing-msaa");
+	client.Tap(Jettison::Input::Gamepad::DpadRight);
+	CHECK(client.Focus() == "video-softShadows-false");
 	client.Tap(Jettison::Input::Gamepad::A);
-	CHECK(client.shell.Kept(App::kAntialiasingKey) == "msaa");
+	CHECK(client.shell.Kept(App::kSoftShadowsKey) == "false");
 	CHECK(client.Element("video-pending") == nullptr);
+
+	// No preset has them on.
+	REQUIRE(client.Press("video-softShadows-true"));
+	REQUIRE(client.Press("video-high"));
+	CHECK(client.shell.Kept(App::kSoftShadowsKey) == "false");
+	CHECK(client.Has("video-high", "chosen"));
 
 	// Hair at its best is the engine's to list and not yet the game's to offer.
 	CHECK(client.Element("video-cinematicHair-true") == nullptr);
@@ -484,7 +490,8 @@ TEST_CASE("A processor is offered no ray tracing, and is told why")
 	processor.game.TurnWindow(ClientGame::kVideo);
 	processor.Frame();
 	processor.Frame();
-	for (const std::string name : {"rayTracing", "rayShadows", "rayOcclusion", "rayReflections"})
+	for (const std::string name :
+	     {"rayTracing", "rayShadows", "softShadows", "rayOcclusion", "rayReflections"})
 	{
 		CAPTURE(name);
 		CHECK(processor.Has("video-" + name + "-false", "chosen"));

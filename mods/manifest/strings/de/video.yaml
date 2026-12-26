@@ -20,7 +20,6 @@ manifest:
       custom: "Eigene: von Hand geändert"
     heading:
       monitor: "Der Bildschirm"
-      picture: "Das Bild"
       rays: "Raytracing"
       detail: "Details und Speicher"
 
@@ -29,9 +28,9 @@ manifest:
       fullscreen: "Das Spiel füllt den Bildschirm. In einem Fenster teilt es ihn sich mit Ihren anderen Programmen."
       vsync: "Ein: Das Bild reißt nie, die Steuerung reagiert etwas später (Doppelpufferung). Neuestes Bild: Es reißt nie und reagiert schneller, kostet aber mehr Strom und Wärme (Dreifachpufferung). Aus: Es reagiert am schnellsten, kann aber bei Bewegung reißen."
       frameLimit: "Eine Grenze hält die Grafikkarte kühler und leiser. Unter der Bildrate Ihres Bildschirms werden Bewegungen weniger flüssig."
-      antialiasing: "Glättet gezackte Kanten. MSAA hält kleine Schrift auch beim Drehen scharf, doch Glanzlichter und dünne Streben flimmern. Temporal beruhigt auch diese, macht kleine Schrift beim Drehen aber weicher."
-      rayTracing: "Verfolgt das Licht, wie es wirklich läuft, für die drei Effekte darunter. Das ist hier die schwerste Arbeit: Ruckelt das Bild, schalten Sie dies zuerst aus."
+      rayTracing: "Verfolgt das Licht, wie es wirklich läuft, für die Effekte darunter. Das ist hier die schwerste Arbeit: Ruckelt das Bild, schalten Sie dies zuerst aus."
       rayShadows: "Genaue Schatten, nah und fern. Aus: Die Ränder sind gröber, und es kostet weniger."
+      softShadows: "Sonnenschatten werden weicher, je weiter sie von dem entfernt fallen, was sie wirft, wie in Wirklichkeit. Kostet etwas mehr Zeit der Grafikkarte."
       rayOcclusion: "Ecken und Fugen werden dunkler wie in Wirklichkeit. Aus: Das wird aus dem Sichtbaren geschätzt und kostet weniger."
       rayReflections: "Glatte Flächen spiegeln, was wirklich um sie ist. Aus: Sie spiegeln nur den Himmel, fast ohne Aufwand."
       meshlets: "Zeichnet feine Modelle in kleinen Stücken und lässt verdeckte aus, das ist schneller. Schalten Sie es aus, wenn Modelle flackern oder fehlen."

@@ -21,7 +21,6 @@ manifest:
       custom: "Custom: changed by hand"
     heading:
       monitor: "The monitor"
-      picture: "The picture"
       rays: "Ray tracing"
       detail: "Detail and memory"
 
@@ -30,9 +29,9 @@ manifest:
       fullscreen: "The game fills the monitor. In a window it shares the screen with your other programs."
       vsync: "On never tears, and answers the controls a little late (double buffering). Latest frame never tears and answers sooner, for more power and heat (triple buffering). Off answers soonest, but the picture can tear as it moves."
       frameLimit: "A limit keeps the graphics card cooler and quieter. One below your monitor's own rate makes motion less smooth."
-      antialiasing: "Smooths jagged edges. MSAA keeps small lettering sharp as the view turns, but glints and thin struts shimmer. Temporal steadies those too, and softens small lettering while the view turns."
-      rayTracing: "Follows light as it really travels, for the three effects below. The heaviest work here: if the picture is slow, turn this off first."
+      rayTracing: "Follows light as it really travels, for the effects below. The heaviest work here: if the picture is slow, turn this off first."
       rayShadows: "Exact shadows, near and far. Off, they are coarser at the edges and cost less."
+      softShadows: "Shadows from the sun soften the farther they fall from what casts them, as in life. Costs some more of the graphics card's time."
       rayOcclusion: "Corners and joins darken as they do in life. Off, this is guessed from what is on the screen, for less work."
       rayReflections: "Smooth surfaces mirror what is really around them. Off, they mirror the sky alone, almost for free."
       meshlets: "Draws detailed models in small pieces and skips those out of sight, which is faster. Turn it off if models flicker or go missing."
