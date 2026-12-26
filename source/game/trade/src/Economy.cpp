@@ -267,11 +267,6 @@ std::int64_t Earned(std::int64_t wages, double progress, double duration)
 }
 
 
-// Within one binary exponent's range a double's values are a grid of one spacing, so adding the same
-// work to a point of it moves it by the same whole number of spacings each time, the work rounded to
-// the grid, unless the work is exactly half a spacing over a whole number of them, when the rounding
-// to even depends on the point. Those additions are made at once; a tie, an addition leaving the
-// range and a subnormal progress are made one at a time.
 std::uint64_t DrawsKept(double periodSeconds, double hours)
 {
 	return Jettison::Math::SaturatingCast<std::uint64_t>(
@@ -301,6 +296,11 @@ std::vector<std::uint64_t> Rationed(std::span<const std::uint64_t> wanted, std::
 }
 
 
+// Within one binary exponent's range a double's values are a grid of one spacing, so adding the same
+// work to a point of it moves it by the same whole number of spacings each time, the work rounded to
+// the grid, unless the work is exactly half a spacing over a whole number of them, when the rounding
+// to even depends on the point. Those additions are made at once; a tie, an addition leaving the
+// range and a subnormal progress are made one at a time.
 double Added(double progress, double work, std::uint64_t times)
 {
 	while (times > 0)
