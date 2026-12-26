@@ -69,7 +69,8 @@ it skips; the old code fails it at 2,210 for five looks. `policy` and every `fix
   seven days and fifteen established ships' first day print what the old code prints, with no ship dry; a day takes too long
   there to have gone further. A ship there that has fuel but finds no trade still prices some 150 cruises a look, as it did
   on day 1.
-- **Wall time on a quiet machine,** debug, is left to the lead's script.
+- **Wall time,** debug, the other lanes stopped (two frame captures ran on, 2026-12-26): day 1 took 9.7 s, day 22 30.4 s,
+  day 32 4.3 s, day 37 10.0 s and day 38 8.1 s. The code before did not finish day 22 in 40 s.
 - A dry ship's look still weighs each tender's sources, some 150 legs refused without an estimate, by day 50.
 
 ## Why

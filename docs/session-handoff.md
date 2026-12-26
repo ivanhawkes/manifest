@@ -16,7 +16,10 @@ Both repositories' `feature-base` are pushed after full gates, Manifest pinned a
   long it takes (2.5, 4 and 6 s, best guesses); and the trader and the freighter in the game, seen so far only in Blender.
 - **Done 2026-12-26 (lane B, `l131-traders-pace`):** [L131](kanban/03-done/economy/p7-is-l131-the-traders-tool-slows-past-day-19.md),
   the bots' run no longer slows past day 19.
-- **Found and not started:** bots out of pellets strand for good, all twelve of a `trading` run by day 44 (L131's record).
+- **Done 2026-12-26 (lane B, `l132-ships-out-of-pellets`):**
+  [L132](kanban/03-done/economy/p2-is-l132-ships-out-of-pellets.md), ships out of pellets: refineries sell again, every station
+  keeps a reserve, a stuck ship has fuel brought, and players are warned and told who is short
+  ([D-224](decision-ledger.md#d-224)). Hosted worlds made before it do not open under it, as for any change of content.
 
 - **Done (2026-12-10 and 11):**
   - [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md), piloting a ship by hand,
