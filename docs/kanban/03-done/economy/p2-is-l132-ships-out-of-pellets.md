@@ -86,8 +86,8 @@ all.
   refuses to open under other content, as it does for any change ([D-111](../../../decision-ledger.md#d-111)).
 - **[L128](p8-ft-l128-industry-on-the-ground.md)** moved none of these numbers: refineries work from the land, and no
   region has a fusion plant yet. One would draw 0.3 totes a day from its station's reserve.
-- **Five pinned hashes moved** with the prices (`fixture`, `fixture_alone`, `fixture_governance`,
-  `fixture_development`), and `fixture_burn`'s light lot flies at half thrust.
+- **Six pinned hashes moved** with the prices (`fixture`, `fixture_alone`, `fixture_governance`,
+  `fixture_development`, `company`'s over `governance`, which has its old value with the old data), and `fixture_burn`'s light lot flies at half thrust.
 
 ## Exit criterion
 
