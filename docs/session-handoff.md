@@ -14,8 +14,9 @@ Both repositories' `feature-base` are pushed after full gates, Manifest pinned a
   Five pins moved: a save holds the gear, and ships touch down on feet.
 - **To be tried by hand, L130:** the gear on a real gamepad, whose PS button it took from the lamps; its sound, by ear; how
   long it takes (2.5, 4 and 6 s, best guesses); and the trader and the freighter in the game, seen so far only in Blender.
-- **Found and not started:** [L131](kanban/01-to-do/economy/p7-is-l131-the-traders-tool-slows-past-day-19.md), the bots' run
-  that slows past day 19.
+- **Done 2026-12-26 (lane B, `l131-traders-pace`):** [L131](kanban/03-done/economy/p7-is-l131-the-traders-tool-slows-past-day-19.md),
+  the bots' run no longer slows past day 19.
+- **Found and not started:** bots out of pellets strand for good, all twelve of a `trading` run by day 44 (L131's record).
 
 - **Done (2026-12-10 and 11):**
   - [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md), piloting a ship by hand,

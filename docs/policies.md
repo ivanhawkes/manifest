@@ -127,6 +127,10 @@ a job first refills the tanks once they are under half full and replaces each ca
 the venue's asks through its owner's own commands, where the venue sells them and the account covers them. A trade is kept only when
 its estimate is above the policy's `targetProfit`.
 
+A blocked job looks again every turn, so a ship that cannot leave is told so cheaply: tanks that cover no burn at all
+refuse a leg with no cruise estimated, a route is priced no further than the first leg they cannot fly, and a ship that
+reaches no venue weighs no trade.
+
 **Margins.** Prices move before a ship lands, by some 5%, so a thin trade often ends in a loss. The job takes
 a trade estimated to make 10% of what its lot costs if there is one, else 5% (`autopilot.margins`), else any
 its ship's own `leastMarginBps` allows. That limit is the owner's, whatever they like, ship by ship. Bots and
@@ -585,6 +589,9 @@ free for a player, or validation refuses the scenario ([content](content.md)).
 - The estimate flies each leg round the bodies its ends orbit, not all that is in the way as travel settles
   it (a `shortcut:` in `Policy.cpp`), and holds the tanks to 1% more than it burns so
   ([travel](travel.md#limits-and-open-work)).
+- A ship can strand itself: flown at the most thrust its tanks can, it lands all but dry, and at a station that sells
+  no pellets it stays, whatever its company's credits. Nothing brings it any
+  ([L131](kanban/03-done/economy/p7-is-l131-the-traders-tool-slows-past-day-19.md)).
 - The estimate takes the hold's room and the pellets aboard as they are now for every leg of a
   route, not as an earlier leg's refuel leaves them (a `shortcut:` in `Policy.cpp`).
 - No policy carries [passengers](travel.md#passengers).
