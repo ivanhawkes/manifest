@@ -1891,12 +1891,11 @@ std::string ManifestConsole::CommandCancel(Arguments arguments)
 
 std::string ManifestConsole::CommandLeaveGate(Arguments arguments)
 {
-	const Arguments operands = Operands(
-	    arguments, 0, 1, m_pRemote ? "leave <ship>" : "leave <principal> <ship>");
+	const Arguments operands =
+	    Operands(arguments, 0, 1, m_pRemote ? "leave <ship>" : "leave <principal> <ship>");
 	using Jettison::Serialise::BinaryArchive;
 	const std::vector<std::byte> payload = BinaryArchive::Write(
-	    Travel::LeaveGate{operands[0]},
-	    Jettison::Serialise::FormatVersion{Travel::kLeaveGateVersion});
+	    Travel::LeaveGate{operands[0]}, Jettison::Serialise::FormatVersion{Travel::kLeaveGateVersion});
 	return Queue(arguments, 0, Travel::kLeaveGate, Travel::kLeaveGateVersion, payload);
 }
 

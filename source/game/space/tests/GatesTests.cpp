@@ -3,8 +3,8 @@
 #include <jettison/ai/Steering.h>
 #include <jettison/physics/Flight.h>
 #include <jettison/physics/PhysicsWorld.h>
-#include <jettison/sim/Controller.h>
 #include <jettison/reflect/Reflect.h>
+#include <jettison/sim/Controller.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/spatial/FrameIndices.h>
@@ -565,8 +565,7 @@ entt::entity Autopiloted(Fixture &fixture, double behind, double side)
 
 void Steer(Fixture &fixture)
 {
-	Ai::Steering::Attach(
-	    fixture.world, fixture.physics, Spatial::FrameIndices::Attach(fixture.world));
+	Ai::Steering::Attach(fixture.world, fixture.physics, Spatial::FrameIndices::Attach(fixture.world));
 }
 
 double Apart(const Fixture &fixture, entt::entity one, entt::entity other)
@@ -624,8 +623,7 @@ TEST_CASE("Gates: waiting ships hold places of their own clear of the ring, and 
 
 	// Flown by hand, it is told and left where it is.
 	CHECK_FALSE(registry.all_of<Ai::Destination>(byHand));
-	CHECK(glm::distance(placeOf(byHand), flown) <
-	      Manifest::Space::LaneTravel::kArrivalClearance + 1.0);
+	CHECK(glm::distance(placeOf(byHand), flown) < Manifest::Space::LaneTravel::kArrivalClearance + 1.0);
 
 	// The holder gives up: the second is cleared in that step and flown through, the third moves up.
 	fixture.world.Events().Take();

@@ -63,7 +63,8 @@ Jettison::Sim::ReasonArgument Named(const entt::registry &registry, entt::entity
 // Stands down a ship's flight to the gate or to wait by it, which it no longer has business with.
 void StandDown(entt::registry &registry, entt::entity ship, entt::entity gate)
 {
-	if (const auto *flight = registry.try_get<const Destination>(ship); flight && flight->entity == gate)
+	if (const auto *flight = registry.try_get<const Destination>(ship);
+	    flight && flight->entity == gate)
 		Jettison::Ai::StopSteering(registry, ship);
 }
 } // namespace
@@ -415,10 +416,7 @@ void Gates::Release(Jettison::Sim::SimWorld &world, const ReleaseTransit &comman
 	entt::registry &registry = world.Registry();
 	const entt::entity ship = command.ship;
 	const auto refuse = [&](Reason reason)
-	{
-		world.Events().Emit(
-		    TransitRefused{ship, entt::null, Jettison::Sim::MakeReason(reason, {})});
-	};
+	{ world.Events().Emit(TransitRefused{ship, entt::null, Jettison::Sim::MakeReason(reason, {})}); };
 	if (!registry.valid(ship))
 		return refuse(Reason::NoSuchEntity);
 	if (!Jettison::Sim::MayCommand(registry, ship, command.sender))
@@ -446,7 +444,8 @@ void Gates::Place(entt::registry &registry, entt::entity gate) const
 	double out = jumpPoint->radius;
 	for (const entt::entity ship : queue)
 	{
-		const double radius = m_physics.ShapeRadius(registry.get<const Jettison::Physics::Body>(ship).shape);
+		const double radius =
+		    m_physics.ShapeRadius(registry.get<const Jettison::Physics::Body>(ship).shape);
 		out += kWaitingClearance + radius;
 		const glm::dvec3 offset{out, -kWaitingStandoff, 0.0};
 		out += radius;

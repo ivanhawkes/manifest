@@ -176,10 +176,11 @@ class Gates
 	// and a pilot flying by hand has more than three times that.
 	static constexpr double kClearanceSeconds = 120.0;
 
-	// Where ships wait their turn: in a line out from the ring's side, a queue position each, behind the
-	// ring (ships come out of a lane ahead of it), this far in metres along its axis, and this far in
-	// metres between the ring's edge, one hull and the next. The gap is more than arrivals' clearance
-	// (LaneTravel::kArrivalClearance) and steering's separation, which would push them off their places.
+	// Where ships wait their turn: in a line out from the ring's side, a queue position each, behind
+	// the ring (ships come out of a lane ahead of it), this far in metres along its axis, and this far
+	// in metres between the ring's edge, one hull and the next. The gap is more than arrivals'
+	// clearance (LaneTravel::kArrivalClearance) and steering's separation, which would push them off
+	// their places.
 	static constexpr double kWaitingStandoff = 300.0;
 	static constexpr double kWaitingClearance = 50.0;
 

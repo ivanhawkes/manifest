@@ -2357,7 +2357,8 @@ Result GateGivenUp(SimWorld &world, const Rules &rules, const Actor &actor, cons
 	    Space::ReleaseTransit{ControllerOf(registry.get<const World::Ship>(ship).companyId), ship});
 
 	// Or the journey would ask again next step.
-	if (auto *pJourney = registry.try_get<World::Journey>(ship); pJourney && pJourney->leg == Leg::Transiting)
+	if (auto *pJourney = registry.try_get<World::Journey>(ship);
+	    pJourney && pJourney->leg == Leg::Transiting)
 		Fail(*pJourney, Failure::GateLeft);
 	return Result::Succeeded;
 }
