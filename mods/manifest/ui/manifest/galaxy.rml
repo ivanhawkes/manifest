@@ -56,6 +56,7 @@
 				<h2>[[manifest.galaxy.journey]]</h2>
 				<div id="galaxy-refused" class="warning" data-if="route.refusal != ''"><p>[[manifest.galaxy.cannot]]</p><p id="galaxy-reason">{{route.reason}}</p></div>
 				<p id="galaxy-short" class="warning" data-if="route.airShort">[[manifest.galaxy.airShort]]</p>
+				<p id="galaxy-fuel-short" class="warning" data-if="route.fuelShort">[[manifest.galaxy.fuelShort]]</p>
 				<p id="galaxy-contraband" class="warning" data-if="route.contraband.size > 0">[[manifest.customs.contraband]]<span data-for="lot, j : route.contraband"><span data-if="j > 0">,</span> {{lot.totes}} [[manifest.totes]] {{lot.itemId | name}}</span>. [[manifest.customs.risk]]</p>
 				<p id="galaxy-bans" class="muted" data-if="route.banned.size > 0">[[manifest.customs.bannedThere]]<span data-for="itemId, j : route.banned"><span data-if="j > 0">,</span> {{itemId | name}}</span></p>
 				<p id="galaxy-riders" class="riders" data-if="route.passengers > 0">[[manifest.passengers.going]]</p>

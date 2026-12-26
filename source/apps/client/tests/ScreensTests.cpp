@@ -2151,7 +2151,15 @@ TEST_CASE("The helm's panel shows the ship's speed and berth while the player ho
 	const std::vector<double> full = tanks;
 	std::ranges::fill(tanks, 0.0);
 	tanks.front() = 2.0;
+
+	// And that it is all but out of pellets, and what having some brought costs (L132).
+	CHECK_FALSE(shown("fuel-low"));
+	registry.get<Manifest::World::Fuel>(ship).pellets = 0.0;
 	redraw();
+	CHECK(ui.ElementText(travel, "fuel-low")
+	          .starts_with(
+	              "The ship has less than a quarter of its fuel pellets. Fuel can be brought to it at "
+	              "once, for 8,750 credits: "));
 	CHECK(
 	    ui.ElementText(travel, "travel-air") ==
 	    "The ship has air for 2.0 days. If it runs out in space, a tug takes the ship to the nearest "
@@ -2170,7 +2178,7 @@ TEST_CASE("The helm's panel shows the ship's speed and berth while the player ho
 		CheckNamed(ui);
 		for (const std::string_view id :
 		     {"helm-contact", "helm-repairs", "helm-owed", "travel-contact", "travel-repairs",
-		      "travel-owed", "travel-air"})
+		      "travel-owed", "travel-air", "fuel-low"})
 		{
 			CAPTURE(id);
 			CHECK(shown(id));
@@ -2180,14 +2188,21 @@ TEST_CASE("The helm's panel shows the ship's speed and berth while the player ho
 		CHECK(pPanel->GetAbsoluteTop() >= 0.0f);
 		CHECK(ui.Problems() == 0);
 	}
+	REQUIRE(game.Press("call-fuel"));
+	redraw();
+	CHECK(registry.get<const Manifest::World::Fuel>(ship).pellets == doctest::Approx(3.125));
 	REQUIRE(game.Press("turn-screen"));
 	ui.SetSize(kWidth, kHeight);
 	registry.remove<Manifest::World::Damage, Manifest::World::Arrears, Manifest::World::HardContact>(
 	    ship);
 	tanks = full;
 	redraw();
-	for (const std::string_view id : {"helm-contact", "helm-repairs", "helm-owed", "travel-air"})
+	for (const std::string_view id :
+	     {"helm-contact", "helm-repairs", "helm-owed", "travel-air", "fuel-low"})
+	{
+		CAPTURE(id);
 		CHECK_FALSE(shown(id));
+	}
 
 	// Let go of its pad, then the helm left: the HUD goes with it.
 	REQUIRE(game.Press("undock"));

@@ -918,6 +918,14 @@ void RegisterTypes()
 		    .Field<&FreightRow::bidRevision>("bidRevision", kSaved)
 		    .Field<&FreightRow::bidEdited>("bidEdited", kSaved)
 		    .Field<&FreightRow::shipperId>("shipperId", kSaved);
+		RegisterType<FuelWantedRow>("Manifest.Client.FuelWantedRow")
+		    .Field<&FuelWantedRow::venueId>("venueId", kSaved)
+		    .Field<&FuelWantedRow::itemId>("itemId", kSaved)
+		    .Field<&FuelWantedRow::pays>("pays", kSaved)
+		    .Field<&FuelWantedRow::sellerId>("sellerId", kSaved)
+		    .Field<&FuelWantedRow::costs>("costs", kSaved)
+		    .Field<&FuelWantedRow::hours>("hours", kSaved)
+		    .Field<&FuelWantedRow::ageMinutes>("ageMinutes", kSaved);
 		RegisterType<ReportRow>("Manifest.Client.ReportRow")
 		    .Field<&ReportRow::venueId>("venueId", kSaved)
 		    .Field<&ReportRow::ageMinutes>("ageMinutes", kSaved)
@@ -930,6 +938,7 @@ void RegisterTypes()
 		    .Field<&RouteRow::fuelPercent>("fuelPercent", kSaved)
 		    .Field<&RouteRow::hours>("hours", kSaved)
 		    .Field<&RouteRow::airShort>("airShort", kSaved)
+		    .Field<&RouteRow::fuelShort>("fuelShort", kSaved)
 		    .Field<&RouteRow::gates>("gates", kSaved)
 		    .Field<&RouteRow::raidPercent>("raidPercent", kSaved)
 		    .Field<&RouteRow::premium>("premium", kSaved)
@@ -981,6 +990,8 @@ void RegisterTypes()
 		    .Field<&Screen::stopSharePercent>("stopSharePercent", kSaved)
 		    .Field<&Screen::policyScripts>("policyScripts", kSaved)
 		    .Field<&Screen::reports>("reports", kSaved)
+		    .Field<&Screen::fuelWanted>("fuelWanted", kSaved)
+		    .Field<&Screen::fuelCall>("fuelCall", kSaved)
 		    .Field<&Screen::reportPrice>("reportPrice", kSaved)
 		    .Field<&Screen::readId>("readId", kSaved)
 		    .Field<&Screen::readGoods>("readGoods", kSaved)
@@ -1676,6 +1687,8 @@ void ClientModel::MakeScreen()
 	screen.goods.clear();
 	screen.tendersKnown = false;
 	screen.tenders.clear();
+	screen.fuelWanted.clear();
+	screen.fuelCall = 0;
 	screen.freight.clear();
 	screen.rides = false;
 	screen.waiting.clear();
@@ -2057,6 +2070,7 @@ void ClientModel::MakeScreen()
 			    loan.borrowerId == company.companyId ? loan.lenderId : loan.borrowerId);
 	}
 	MakeRoutes();
+	MakeFuelWanted(step);
 	MakeOwned(step);
 	MakeFrontier(step);
 	for (const World::Loose &loose : company.loose)
@@ -2650,6 +2664,84 @@ void ClientModel::MakeStopChoices()
 }
 
 
+void ClientModel::MakeFuelWanted(double step)
+{
+	const Content::ContentSet *pContent = Loaded();
+	const Query::ShipView *pShip = Ship();
+	if (pContent == nullptr || pShip == nullptr)
+		return;
+	std::set<std::string> pellets;
+	for (const auto &[driveId, drive] : pContent->driveClasses)
+		pellets.insert(drive.pelletItemId);
+	for (const std::string &itemId : pellets)
+	{
+		const Core::ItemNode *pItem = Content::FindItem(*pContent, itemId);
+		if (pItem == nullptr)
+			continue;
+		const auto tote = [&](std::int64_t raw)
+		{ return std::llround(Price(raw) * Content::UnitsPerTote(*pItem)); };
+		const auto lineOf = [&](const Query::MarketView &market) -> const World::Line *
+		{
+			const auto line = std::ranges::find(market.report.lines, itemId, &World::Line::itemId);
+			return line == market.report.lines.end() ? nullptr : &*line;
+		};
+		for (const Query::MarketView &market : m_snapshot.markets)
+		{
+			const World::Line *pLine = lineOf(market);
+			const Content::VenueDefinition *pVenue =
+			    Content::FindVenue(*pContent, market.report.venueId);
+			if (pLine == nullptr || pVenue == nullptr)
+				continue;
+
+			// The least asked about its own planet, or else anywhere, under what it bids.
+			std::tuple<bool, std::int64_t, std::string> seller{true, pLine->Bid(), {}};
+			for (const Query::MarketView &other : m_snapshot.markets)
+			{
+				const World::Line *pOther = lineOf(other);
+				const Content::VenueDefinition *pAt =
+				    Content::FindVenue(*pContent, other.report.venueId);
+				if (pOther != nullptr && pAt != nullptr && pOther->Ask() > 0 &&
+				    pOther->Ask() < pLine->Bid())
+					seller = std::min(
+					    seller,
+					    {pAt->planetId != pVenue->planetId, pOther->Ask(), other.report.venueId});
+			}
+			const auto &[farther, asked, sellerId] = seller;
+			if (sellerId.empty())
+				continue;
+			const auto entry = std::ranges::find(pVenue->market, itemId, &Content::MarketEntry::itemId);
+			std::uint64_t offered = 0;
+			for (const World::Level &ask : pLine->asks)
+				offered += ask.totes;
+
+			// A report cut at its most prices may leave out what makes up the reserve.
+			if (entry == pVenue->market.end() || entry->production > 0.0 || offered >= entry->stock ||
+			    pLine->asks.size() == World::kReportLevels)
+				continue;
+			FuelWantedRow &row = m_screen.fuelWanted.emplace_back();
+			row.venueId = market.report.venueId;
+			row.itemId = itemId;
+			row.pays = tote(pLine->Bid());
+			row.sellerId = sellerId;
+			row.costs = tote(asked);
+			row.ageMinutes = static_cast<std::uint64_t>(
+			    static_cast<double>(m_snapshot.step - market.report.observed) * step /
+			    kSecondsPerMinute);
+			if (m_snapshot.tripsOf == pShip->shipId)
+				if (const auto trip = std::ranges::find(
+				        m_snapshot.trips, row.venueId, &Manifest::Travel::Trip::venueId);
+				    trip != m_snapshot.trips.end())
+					row.hours = trip->seconds / kSecondsPerHour;
+		}
+	}
+	std::ranges::stable_sort(m_screen.fuelWanted, std::greater{}, &FuelWantedRow::pays);
+	if (!pShip->dockedAt.empty())
+		if (const auto call =
+		        Manifest::Travel::FuelCallOf(*pContent, pShip->hullId, pShip->fuel, pShip->fuelTanks))
+			m_screen.fuelCall = call->credits;
+}
+
+
 void ClientModel::MakeRoutes()
 {
 	const Query::ShipView *pShip = Ship();
@@ -2674,6 +2766,22 @@ void ClientModel::MakeRoutes()
 
 	if (pHull != nullptr && pHull->occupants.value_or(0) > 0 && std::isfinite(airSeconds))
 		m_screen.airDays = airSeconds / Jettison::Time::kSecondsPerDay;
+
+	// Whether the latest report of the venue shows pellets for the ship's drive on sale.
+	const Content::DriveDefinition *pDrive =
+	    pContent != nullptr ? Content::DriveOf(*pContent, pShip->hullId) : nullptr;
+	const auto sellsPellets = [&](const std::string &venueId)
+	{
+		return std::ranges::any_of(
+		    m_snapshot.markets,
+		    [&](const Query::MarketView &market)
+		    {
+			    return market.report.venueId == venueId &&
+			           std::ranges::any_of(
+			               market.report.lines, [&](const World::Line &line)
+			               { return line.itemId == pDrive->pelletItemId && line.Ask() > 0; });
+		    });
+	};
 
 	// Each with how it is ordered: how far off it is, whether no way leads there, and its lanes.
 	using Order = std::tuple<Manifest::Travel::Reach, bool, std::uint32_t>;
@@ -2704,6 +2812,10 @@ void ClientModel::MakeRoutes()
 		row.gates = trip.gates;
 		row.hours = trip.seconds / kSecondsPerHour;
 		row.airShort = trip.result == Result::Succeeded && trip.seconds > airSeconds;
+		row.fuelShort =
+		    trip.result == Result::Succeeded && trip.seconds > 0.0 && pDrive != nullptr &&
+		    Manifest::Travel::FuelCallOf(*pContent, pShip->hullId, trip.left, pShip->fuelTanks) &&
+		    !sellsPellets(trip.venueId);
 		row.raidPercent = static_cast<double>(trip.raidBps) / kBpsPerPercent;
 		row.premium = trip.premium;
 		row.insured = trip.insured;
@@ -3322,6 +3434,16 @@ Receipt ClientModel::ClaimInsurance(std::string shipId)
 	return Send(
 	    Manifest::Travel::kClaimInsurance, Manifest::Travel::kInsuranceVersion,
 	    Manifest::Travel::ClaimInsurance{std::move(shipId)});
+}
+
+
+Receipt ClientModel::CallFuel()
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Manifest::Travel::kCallFuel, Manifest::Travel::kCallFuelVersion,
+	    Manifest::Travel::CallFuel{ChosenShip(m_screen)->shipId});
 }
 
 

@@ -37,7 +37,7 @@
 		<p class="ships" data-if="fleet.ships.size > 1">[[manifest.fleet.ship]] <span data-for="ship : fleet.ships"><button data-attr-id="'with-' + ship.shipId" data-class-selected="ship.chosen" data-class-warning="ship.needs.size > 0" data-event-click="chooseShip(ship.shipId)">{{ship.displayName}}<span data-if="ship.needs.size > 0"> !</span></button></span></p>
 		<div id="tabs">
 			<button id="tab-goods" data-class-selected="marketTab == 'goods'" data-event-click="showTab('goods')">[[manifest.market.goods]]</button>
-			<button id="tab-tenders" data-class-selected="marketTab == 'tenders'" data-event-click="showTab('tenders')">[[manifest.market.tenders]] <span data-if="screen.tenders.size > 0">({{screen.tenders.size}})</span></button>
+			<button id="tab-tenders" data-class-selected="marketTab == 'tenders'" data-event-click="showTab('tenders')">[[manifest.market.tenders]] <span data-if="screen.tenders.size + screen.fuelWanted.size > 0">({{screen.tenders.size + screen.fuelWanted.size}})</span></button>
 			<button id="tab-forwards" data-class-selected="marketTab == 'forwards'" data-event-click="showTab('forwards')">[[manifest.market.forwards]] <span data-if="screen.forwards.size > 0">({{screen.forwards.size}})</span></button>
 			<button id="tab-receipts" data-class-selected="marketTab == 'receipts'" data-event-click="showTab('receipts')">[[manifest.market.receiptsAndLoans]] <span data-if="screen.receipts.size > 0">({{screen.receipts.size}})</span></button>
 			<button id="tab-auctions" data-class-selected="marketTab == 'auctions'" data-event-click="showTab('auctions')">[[manifest.market.auctions]] <span data-if="screen.auctions.size > 0">({{screen.auctions.size}})</span></button>
@@ -90,6 +90,28 @@
 				</table>
 			</div>
 			<div data-if="marketTab == 'tenders'">
+				<h2>[[manifest.market.fuelWanted]]</h2>
+				<p id="no-fuel-wanted" data-if="screen.fuelWanted.size == 0">[[manifest.market.noFuelWanted]]</p>
+				<p id="fuel-wanting" data-if="screen.fuelWanted.size > 0">[[manifest.market.fuelWanting]]</p>
+				<table data-if="screen.fuelWanted.size > 0">
+					<tr>
+						<td>[[manifest.travel.station]]</td>
+						<td>[[manifest.market.good]]</td>
+						<td class="number">[[manifest.market.fuelPays]]</td>
+						<td class="number">[[manifest.travel.time]]</td>
+						<td>[[manifest.market.fuelFrom]]</td>
+						<td class="number">[[manifest.market.fuelReport]]</td>
+					</tr>
+					<tr data-for="route, i : screen.fuelWanted">
+						<td data-attr-id="'fuel-wanted-' + i">{{route.venueId | name}}</td>
+						<td>{{route.itemId | name}}</td>
+						<td class="number" data-attr-id="'fuel-pays-' + i">{{route.pays | thousands}}</td>
+						<td class="number"><span data-if="route.hours > 0 && route.hours < 48">[[manifest.travel.hours]]</span><span data-if="route.hours >= 48">[[manifest.travel.days]]</span></td>
+						<td data-attr-id="'fuel-from-' + i">[[manifest.market.fuelSeller]]</td>
+						<td class="number">[[manifest.market.fuelAge]]</td>
+					</tr>
+				</table>
+				<h2>[[manifest.market.tenders]]</h2>
 				<p id="no-tenders" data-if="screen.tendersKnown && screen.tenders.size == 0">[[manifest.market.noTenders]]</p>
 				<table data-if="screen.tenders.size > 0">
 					<tr>

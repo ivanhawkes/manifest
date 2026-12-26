@@ -45,6 +45,7 @@
 #include <manifest/remote/Keys.h>
 #include <manifest/remote/Server.h>
 #include <manifest/remote/Tokens.h>
+#include <manifest/trade/Trade.h>
 
 using Manifest::Client::ClientModel;
 using Manifest::Command::Receipt;
@@ -3054,4 +3055,80 @@ TEST_CASE("The client's model bids for a public port's operation, its bid sealed
 			world.Step();
 	ada.Refresh();
 	CHECK(Answer(ada, world, ada.BidOperation(std::string{kNorth})) == Result::Closed);
+}
+
+
+TEST_CASE(
+    "The player is told of a trip that strands the ship, the stations short of fuel and a call for "
+    "some")
+{
+	namespace World = Manifest::World;
+	constexpr const char *kPellets = "ItemFusionPellets";
+	constexpr const char *kShort = "VenueNoatun";
+	constexpr const char *kRefinery = "VenueHiminbjorg";
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	World::Identities &identities = Manifest::Host::HostedServices(*session).identities;
+	ClientModel model{world, Manifest::Host::HostedServices(*session)};
+	CHECK(Answer(model, world, model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	const Manifest::Client::Screen &view = model.View();
+	CHECK(view.fuelWanted.empty());
+	CHECK(view.fuelCall == 0);
+
+	// Noatun's two totes gone, the player learns of it as its report is published.
+	entt::registry &registry = world.Registry();
+	Manifest::Trade::CancelAt(world, identities, World::Kind::Broker, kShort, kShort, kPellets);
+	std::erase_if(
+	    registry.get<World::Stock>(identities.Require(World::Kind::Broker, kShort)).holdings,
+	    [&](const World::Holding &holding) { return holding.itemId == kPellets; });
+	const std::uint64_t minute = std::uint64_t{60} * 60;
+	const std::uint64_t published = world.Clock().Step() + 35 * minute;
+	while (world.Clock().Step() < published)
+		if (world.FastForward(published) == 0)
+			world.Step();
+	model.WatchRoutes(true);
+	model.Refresh();
+	REQUIRE(view.fuelWanted.size() == 1);
+	const Manifest::Client::FuelWantedRow &wanted = view.fuelWanted.front();
+	CHECK(wanted.venueId == kShort);
+	CHECK(wanted.itemId == kPellets);
+	CHECK(wanted.sellerId == kRefinery);
+	CHECK(wanted.pays > 2 * wanted.costs);
+	CHECK(wanted.hours > 0.0);
+	CHECK(wanted.hours < 2.0);
+	CHECK(wanted.ageMinutes >= 10);
+
+	// Just over a quarter of its magazine left and no credits for a tote, it lands under one.
+	const entt::entity ship = identities.Require(World::Kind::Ship, "Ship1");
+	registry.get<World::Fuel>(ship).pellets = 3.1251;
+	registry.get<World::Account>(identities.Require(World::Kind::CompanyAccount, "Company1")).balance =
+	    1'000;
+	world.Step();
+	model.Refresh();
+	CHECK(view.fuelCall == 0);
+	const auto fuelShort = [&](std::string_view venueId)
+	{
+		for (const Manifest::Client::RouteGroup &group : view.routes)
+			for (const Manifest::Client::RouteRow &route : group.venues)
+				if (route.venueId == venueId)
+				{
+					CHECK(route.refusal.empty());
+					return route.fuelShort;
+				}
+		FAIL("no such route");
+		return false;
+	};
+	CHECK(fuelShort(kShort));
+	CHECK_FALSE(fuelShort(kRefinery));
+
+	// Under a quarter, it may call: for the 5,000 credits of a rescue and a quarter's pellets.
+	registry.get<World::Fuel>(ship).pellets = 0.0;
+	world.Step();
+	model.Refresh();
+	CHECK(view.fuelCall == 5'000 + 3'750);
+	CHECK(Answer(model, world, model.CallFuel()) == Result::Succeeded);
+	CHECK(registry.get<const World::Fuel>(ship).pellets == doctest::Approx(3.125));
+	CHECK(view.fuelCall == 0);
+	CHECK(view.fuelWanted.size() == 1);
 }

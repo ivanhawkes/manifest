@@ -585,6 +585,7 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    });
 	act("claimInsurance",
 	    [](ClientModel &model, Arguments arguments) { model.ClaimInsurance(Text(arguments)); });
+	act("callFuel", [](ClientModel &model, Arguments /*arguments*/) { model.CallFuel(); });
 	act("thrust",
 	    [](ClientModel &model, Arguments arguments)
 	    {
@@ -1669,7 +1670,8 @@ void ClientGame::Present()
 	if (!m_model || m_pUi == nullptr)
 		return;
 	m_model->WatchMarket(m_shown == kMarket || m_shown == kFreight);
-	m_model->WatchRoutes(m_shown == kTravel || m_shown == kGalaxy);
+	m_model->WatchRoutes(
+	    m_shown == kTravel || m_shown == kGalaxy || (m_shown == kMarket && m_marketTab == "tenders"));
 	m_model->WatchRegions(m_shown == kRegions);
 	m_model->WatchTrees(m_treesShown);
 	Screen screen = m_model->View();

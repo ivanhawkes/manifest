@@ -160,6 +160,14 @@ manifest:
     unload: Unload
     tenders: Tenders
     noTenders: No open tenders here.
+    fuelWanted: "Fuel wanted"
+    noFuelWanted: "No station is known to be short of fuel."
+    fuelWanting: "These stations are short of fuel for ships, by their latest published reports. Bring it and sell it on their market: the first tote fetches what is shown, each one after it less."
+    fuelPays: "Pays a tote"
+    fuelFrom: "Buy it at"
+    fuelSeller: "{{route.sellerId | name}}, {{route.costs | thousands}} a tote"
+    fuelReport: "Report"
+    fuelAge: "{{route.ageMinutes}} min old"
     goods: Goods
     budget: Budget
     bidHours: Hours to bid
@@ -220,6 +228,9 @@ manifest:
     claim: "The insurer owes you {{ship.claim | thousands}} credits."
     claimButton: "Claim"
     airShort: "Not enough air"
+    fuelShort: "Lands low on fuel, none on sale"
+    fuelLow: "The ship has less than a quarter of its fuel pellets. Fuel can be brought to it at once, for {{screen.fuelCall | thousands}} credits: enough for a quarter of its magazine and tanks. What the company cannot pay, it owes."
+    callFuel: "Have fuel brought"
     raidRisk: "Raid risk"
     premium: "Insurance"
   helm:
@@ -420,6 +431,7 @@ manifest:
     air: "Air needed"
     airDays: "{{galaxy.days | decimal(1)}} of {{screen.airDays | decimal(1)}} days aboard"
     airShort: "The ship’s air would run out on the way."
+    fuelShort: "The ship would land low on fuel, at a station with none on sale by its latest report."
     setOut: "Set out"
     scale: "Star systems are to scale; their planets are drawn larger."
     legend:

@@ -366,6 +366,24 @@ struct ReportRow
 	bool operator==(const ReportRow &) const = default;
 };
 
+// A station whose reserve of a drive's pellets is down (L132), as its latest published report shows it,
+// and that bids over what another asks: what it pays for the next tote, the station asking the least
+// about its own planet, or else anywhere, and what it asks a tote, both in whole credits; how long the
+// chosen ship's trip to it lasts, in hours, 0 where the trips are not known or none is needed; and the
+// report's age, in whole simulation minutes.
+struct FuelWantedRow
+{
+	std::string venueId;
+	std::string itemId;
+	std::int64_t pays{0};
+	std::string sellerId;
+	std::int64_t costs{0};
+	double hours{0.0};
+	std::uint64_t ageMinutes{0};
+
+	bool operator==(const FuelWantedRow &) const = default;
+};
+
 // A fine owed to a region or forgiven by it, of the company, in whole credits.
 struct FineRow
 {
@@ -712,6 +730,10 @@ struct RouteRow
 	// Whether that is longer than the ship's air lasts, so that it is rescued on the way (D-209).
 	bool airShort{false};
 
+	// Whether it would land with fuel to be called for (Travel::FuelCallOf) where no report shows any
+	// of its pellets on sale (L132).
+	bool fuelShort{false};
+
 	// The gates it enters by, in order (Travel::Trip::gates).
 	std::vector<std::string> gates;
 
@@ -821,6 +843,11 @@ struct Screen
 	// The reports of the other venues, and the price of buying one in credits (market.reportPrice).
 	std::vector<ReportRow> reports;
 	std::int64_t reportPrice{0};
+
+	// The stations wanting pellets, the dearest bid first; and what bringing the ship fuel where it is
+	// docked costs (Travel::FuelCallOf), in whole credits, 0 for none to bring.
+	std::vector<FuelWantedRow> fuelWanted;
+	std::int64_t fuelCall{0};
 
 	// The venue whose report the player reads (ReadReport), none for none, and its goods.
 	std::string readId;
@@ -1267,6 +1294,9 @@ class ClientModel
 
 	Command::Receipt ClaimInsurance(std::string shipId);
 
+	// Has fuel brought to the ship the player is with (Travel::CallFuel).
+	Command::Receipt CallFuel();
+
 	// The ship's helm taken or left (Travel::Helm); the pilot's controls, the ship's ID filled in
 	// (Travel::Fly), which a client at the helm sends at least once a second to keep its lease
 	// (Travel::kHelmLeaseSeconds); and the ship let go of its pad for its pilot to fly
@@ -1680,6 +1710,7 @@ class ClientModel
 
 	// The routes, made from the snapshot's trips.
 	void MakeRoutes();
+	void MakeFuelWanted(double step);
 
 	// The freight rows, made from the snapshot at its step; and the ship that collects or delivers a
 	// contract, the one the first collection fixed, else the one chosen, empty for no contract or ship.
