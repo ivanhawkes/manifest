@@ -95,12 +95,11 @@ row's batch (`Produce` in `source/game/trade/src/Trade.cpp`).
   in whole credits, raised by what its workers or its governor have [forced](#wages-forced-up). The bill is reserved from the employer's account as the batch starts. An
   employer that cannot fund it starts none until sales refill its account.
 - **What does not sell is not made** ([D-144](decision-ledger.md#d-144)). An employer starts no batch of a good while
-  it holds more than five batches of it unsold (`production.unsoldBatches`), about five days' output, its own
-  recipes' next inputs aside (`Glutted`). So a few days without a ship send no one home; past that its makers earn
+  it has more than five batches of it unsold (`production.unsoldBatches`), about five days' output, at the station or
+  waiting to go up; [its store](#an-employers-store) is not counted. So a few days without a ship send no one home; past that its makers earn
   nothing for it until some sells.
-- **Finishing.** A finished batch's totes go into the employer's holding at its venue where a
-  [recipe](#recipes) made them, in the station's works, and onto the region's ground where they were made from
-  the land, to be [hauled up](#the-haul). The rest of its wages are paid, and the next batch starts with the
+- **Finishing.** A finished batch's totes go onto the region's ground, to be [hauled up](#the-haul). The rest of its
+  wages are paid, and the next batch starts with the
   work left over, in the same step. A finished batch whose totes would overfill either waits, finished, for room.
 - **A reserve apart from its rate** ([D-220](decision-ledger.md#d-220)). Where the region's
   [deposits](#deposits) name a good its employer makes from the land, each batch is taken from the reserve as it
@@ -125,22 +124,46 @@ from the land.
   project's facility operational. One no project unlocks is known to all. One with a `facility` of its own also waits
   for that to stand in the region ([industry](#industry)), and one with a `skillId` for its region to know the skill.
 - **A batch** is whole runs of the recipe, at least one. It starts only with its wages and the inputs of
-  its runs, which the employer owns and holds at the row's venue and are used up as it starts: the batch
-  planned, or as many whole runs of it as the inputs held cover.
+  its runs landed in the [employer's store](#an-employers-store), which are used up as it starts: the batch
+  planned, or as many whole runs of it as the inputs there cover. So a recipe short of an input the station holds
+  waits for it to come down.
 - **Wages** are `production.recipeWageShare` (0.25) of the value the batch adds: its output's base price less its
   inputs'.
 - **Buying the inputs** (`Supply`). After the households, on the turn's last step, the employer buys what
-  its next batch of each row lacks, all of it at once or none. It walks the asks resting at the venue now,
+  the batches it keeps inputs for lack, a row at a time and the next batch first, each batch's all at once or none. It walks the asks resting at the venue now,
   best first, as the matcher does, and the bids there at or over its sale floor for the batch's output.
   It buys only when the asks supply every input it lacks, and what they cost with their fees, in the
-  whole credits settlement charges, and the wages are no more than the output would fetch from
+  whole credits settlement charges, the wages, and the [haul](#the-haul) of the inputs down and the output up are no
+  more than the output would fetch from
   those bids now, net of fees. Output the bids cannot take is worth nothing to it. Runs it holds every
   input of already cost nothing more and have the best of the bids: buying for more of them is judged by
   what the added output would fetch after theirs and by the added wages. So no input waits on a deeper book, and no batch's inputs cost more than a sale
   it could make covers. Where the asks or bids are too thin for the batch planned, it buys for fewer of its
   runs, down to one: a broker's ladder shows half its target stock, so a batch bigger than that would
   otherwise never start. It keeps back the wages of the batches under way and the next one's, so a dear
-  input never stops the food or the water. Its next batches' inputs are not sold.
+  input never stops the food or the water.
+
+### An employer's store
+
+What an employer uses, it uses on the ground ([L128](kanban/03-done/economy/p8-ft-l128-industry-on-the-ground.md),
+[D-223](decision-ledger.md#d-223)): its recipes' inputs, its ranks' [upkeep](#ranks), its plants' [fuel](#power) and
+what its server farms [wear out](#compute) all come out of its store (`World::Production::store`), into which
+[the haul](#the-haul) brings what it has bought at the station.
+
+- **How much it keeps** (`Trade::DrawsKept`). A tote bought just after a round waits an hour for the next and
+  another to land. So of each thing it keeps what it uses at once, a batch's inputs, a day's upkeep or a turn's fuel at
+  its plants' full power, and as much again for each time it could need more within `haulage.pantryHours` (3): one
+  batch's inputs where a batch takes over three hours, two where it takes two, three hours' and a turn's fuel. Validation
+  holds `pantryHours` to 3 or more, over the two hours' wait, so nothing stops for the haul while its station has the
+  goods.
+- **Buying.** Each turn it buys what the store, the way down and its warehouse lack of that: upkeep, fuel and wear first,
+  at up to `ranks.upkeepMarkup` (2) times the going ask, keeping back its batches' wages; then its recipes'
+  [inputs](#recipes). None of it is sold.
+- **What the region makes itself** is kept on the ground as far as the store lacks it, and pays no haul.
+- **In a shortage** a good that both a recipe and a plant use goes to whichever draws it first.
+- **A new world** starts with its plants' fuel and its farms' wear in store, as its people start with food. Its recipes
+  wait two hours for their first inputs, but for the batches it starts part done.
+
 
 ### Ranks
 
@@ -152,8 +175,8 @@ A region's [ranks](glossary.md#rank) raise what it makes, and cost it goods to k
   at. `happinessPerRank` raises its people's [happiness](#happiness).
 - **Upkeep.** On each day's last step (`Upkeep`) a rank uses its own project's inputs, spread over
   `upkeepDays` (60), less what is recycled of the metals: 30% at the first rank of smelting to 90% at the
-  fifth. The employer buys whole totes at the region's venue, at up to `upkeepMarkup` (2) times the going
-  ask, keeping back its batches' wages, and what is left of an opened tote waits for the next day.
+  fifth. They come from the [employer's store](#an-employers-store), and what is left of an opened tote waits for
+  the next day.
 - **Unpaid, a rank stagnates.** How well it is kept up, 0 to 1, moves a fifth of the way a day to the share
   of its upkeep it had. Its goods are made at 75% of their rate with none paid (`upkeepFloor`), and below
   one half (`climbKept`) the next rank cannot be built. The rank is never lost, and the rest comes back as
@@ -199,7 +222,8 @@ posted, and the console's `tax` command sends the player's.
 
 ### The employer's sales
 
-After payroll, each employer offers every tote it holds into the bids at its venue; what does not
+After payroll, each employer offers every tote it holds, but what it [keeps for its own use](#an-employers-store), into
+the bids at its venue; what does not
 fill at once stays in its warehouse, for no employer order rests. Its floor is its wages per unit, the base
 price times `wageShare`, raised as [they are](#wages-forced-up). It never sells below what the goods cost it in wages, and keeps unsold
 goods to offer again next turn. A glut fills the broker and lowers its bids, so the maker sells
@@ -207,22 +231,29 @@ less, later ([prices](pricing.md)).
 
 ### The haul
 
-An employer's goods made from the land and a household's goods bought are carried between the ground and the
-venue's warehouse by the station's shuttles (`Haul` in `Trade.cpp`;
-[L49](kanban/03-done/economy/p7-ft-l49-the-physical-chain.md), [D-220](decision-ledger.md#d-220)). Once an hour,
+Whatever a region makes, and whatever its people, its industry and its public projects use, is carried between the
+ground and the venue's warehouse by the station's shuttles (`Haul` in `Trade.cpp`;
+[L49](kanban/03-done/economy/p7-ft-l49-the-physical-chain.md),
+[L128](kanban/03-done/economy/p8-ft-l128-industry-on-the-ground.md), [D-220](decision-ledger.md#d-220),
+[D-223](decision-ledger.md#d-223)). Once an hour,
 on the hour's last step, after the payroll and before the sales, each venue has a round:
 
-1. **Landing.** What set out the hour before lands: up, in its employer's holding; down, with its households. So a
-   tote takes from one to two hours.
-2. **Room.** The round has room for `haulage.headroom` times what the venue's market is laid out to make from the
-   land and to eat in an hour, and at least `leastTotesPerHour`. The households' goods go first, then what
-   companies' [extraction projects](#extraction) have waiting, in ID order, then the employers', whose batch is a
+1. **Landing.** What set out the hour before lands: up, in its employer's holding; down, with its households, in its
+   [employer's store](#an-employers-store) or at its project (`World::Project::store`). So a tote takes from one to
+   two hours.
+2. **Room.** The round has room for `haulage.headroom` times what the venue's market is laid out to make, to use in
+   recipes and to eat in an hour, and at least `leastTotesPerHour`. The households' goods go first, then what the
+   employers' stores lack, then what [public projects](governance.md#projects-and-the-queue) have been delivered, then
+   what companies' [extraction projects](#extraction) have waiting, in ID order, then what the employers have made, whose
+   batch is a
    day's goods at once and may take hours. Where there is not room for all, each load has a like share (`Rationed`).
    The rest waits where it is, its owner's still.
 3. **Paying.** Each owner pays `haulBps` of the base worth of what sets out, once, as it sets out: the venue's
    [fee](stations.md#setting-fees-the-operators-command). Of it, `crewBps` are the crew's wages, paid to the region's
-   people less the wage tax, whatever the operator charges. A region's people and its employer pay as far as they
-   can and are carried anyway; a company pays in full or its goods wait.
+   people less the wage tax, whatever the operator charges. A region's people, its employer and, for its projects, its
+   treasury pay as far as they can and are carried anyway; a company pays in full or its goods wait. An employer counts
+   the haul before it buys a recipe's [inputs](#recipes), so an operator who charges too much idles the factories and
+   loses their trade.
 
 `World::Haulage`, on the venue's market, keeps the last round's figures: its room, the totes up and down, and the
 totes left waiting. Goods on the ground and on their way are saved with their owner (`World::Hauled`).
@@ -385,9 +416,8 @@ A region with a power plant has a grid (`World::Grid`; [D-103](decision-ledger.m
 - **What it draws.** `power.householdWatts` (200) for each of its people, and `industryWattsPerCredit` (200) for each
   credit of a day's normal wages its batches under way pay, more where its ranks have it work faster and `drawTimes` as
   much for a [recipe](#recipes) that has it. A strike draws none.
-- **What it makes.** Its operational plants run in `power.plants`' order until the draw is met. The region's employer buys
-  their fuel at the region's venue as it buys the [ranks' upkeep](#ranks), and a plant that cannot get its fuel leaves
-  the rest to the next.
+- **What it makes.** Its operational plants run in `power.plants`' order until the draw is met. Their fuel comes from the
+  region's [employer's store](#an-employers-store), and a plant short of it leaves the rest to the next.
 - **Who has it.** Its people first, then its industry, then its [data centres](#compute) (`Trade::Shared`). Industry works at 1.25 times (`poweredWork`)
   the rate of a region without power when it has all it draws, and at 0.75 (`unpoweredWork`) with none. People with none
   of theirs lose 20 points of [happiness](#happiness).
@@ -512,8 +542,8 @@ A region's server farms make compute and its AI lab turns it into AI capability 
   thousand. A region with no lab wants none, and its farms stand idle.
 - **What its farms make** is as much of that as they can, 1 each (`farmCompute`). One at full work draws 5 MW, the lab 1 MW,
   and they have their [power](#power) after the people and the industry: a region with no plant makes no compute. Working, a farm wears
-  out the servers and the cooling it was built of over 120 days (`worn`, `wearDays`), which the region's employer buys as it buys
-  the plants' fuel, and it makes no more than the share of each it could buy.
+  out the servers and the cooling it was built of over 120 days (`worn`, `wearDays`), which come from the region's
+  [employer's store](#an-employers-store), and it makes no more than the share of each that is there.
 - **Its AI capability** moves toward the share of what the lab wants that is made, most of the way in ten days
   (`capabilityDays`), and falls back as it came when the compute stops.
 
@@ -617,7 +647,7 @@ Between turns the economy only adds the same work to each batch every step, so i
 steps [quiet](glossary.md#quiet-step) to the engine; see
 [Jettison: quiet steps and fast-forward](../../jettison/docs/simulation.md#quiet-steps-and-fast-forward).
 Its `next` names the first step it must run: the turn's or the day's last, or sooner a batch
-finishing, a batch that can start, or a finished batch with room. Its `skip` adds the passed steps' work with
+finishing, a batch that can start on what has landed, or a finished batch with room. Its `skip` adds the passed steps' work with
 `Trade::Added`, which gives to the bit what adding it a step at a time gives. So a
 [fast-forwarded](glossary.md#fast-forward) world saves the same bytes as a stepped one.
 
@@ -970,8 +1000,10 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 - Money is fixed: only declared starting balances and each new company's `company.startingCredits`
   enter the world. Circulation is shown over the fixture's eight days (`fixture_prices`), not
   over months.
-- What a recipe uses, a rank's upkeep, a plant's fuel and a project's goods are taken at the venue's warehouse, not
-  hauled down, and what a recipe makes is not hauled up ([the economy's open plans](economy-and-development-plan.md)).
+- What a company's own works use, a [port](companies.md)'s or an [extraction project](#extraction)'s equipment and a
+  [colony](#a-companys-colony)'s goods, is taken at the venue's warehouse, not hauled down
+  ([D-223](decision-ledger.md#d-223)).
+- The shuttles' room does not count what projects are delivered, which waits its turn where a station is busy.
 - Players can see a region's condition but not its shortages.
 - Wages are the only base taxed; a sales or property tax would be a row of its own
   ([D-120](decision-ledger.md#d-120)). An AI governor's commitments are a reserve a head, not the
@@ -986,7 +1018,8 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 ## Decisions
 
 The economy's decisions are in [the decision ledger](decision-ledger.md#the-regional-economy). The
-key ones: the haul between ground and warehouse ([D-220](decision-ledger.md#d-220)); aggregate population, with rates per 1,000 people a day
+key ones: the haul between ground and warehouse ([D-220](decision-ledger.md#d-220),
+[D-223](decision-ledger.md#d-223)); aggregate population, with rates per 1,000 people a day
 ([D-022](decision-ledger.md#d-022)); condition, severity, the work rate and the turn's order
 ([D-024](decision-ledger.md#d-024) to [D-027](decision-ledger.md#d-027)); the employer, its batches
 and the households' buying ([D-092](decision-ledger.md#d-092)); drinking water at a credit a tote

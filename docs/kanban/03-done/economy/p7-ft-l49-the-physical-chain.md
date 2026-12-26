@@ -45,7 +45,7 @@ payer.
 How it works: [the haul](../../../economy.md#the-haul), [fees](../../../stations.md#fees-by-fee-class).
 
 **Split off:** industry on the ground, a recipe's inputs and outputs, a rank's upkeep, a plant's fuel and a project's goods,
-[L128](../../01-to-do/economy/p8-ft-l128-industry-on-the-ground.md). They still change hands at the station.
+[L128](p8-ft-l128-industry-on-the-ground.md), done since.
 
 ## Decided ([D-220](../../../decision-ledger.md#d-220))
 

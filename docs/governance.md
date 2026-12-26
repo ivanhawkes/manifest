@@ -24,7 +24,7 @@ tenders and works its contracts is in [policies](policies.md#contracts).
 | [Buying a region](glossary.md#buying-a-region) | A company paying an AI-run region's treasury for its decision rights, the buyer's polity governing it from then on. |
 | [Knowledge](glossary.md#knowledge) | `World::Knowledge`: the [skills](glossary.md#skill-node) a region knows and the [recipes](glossary.md#recipe) unlocked there. |
 | [Facility](glossary.md#facility) | One of a region's facilities, `World::Facility` in its `World::Facilities`: a `Workshop`, a [power plant](economy.md#power), one of [industry's](economy.md#industry) or a ruined world's [remediation](economy.md#kinds-of-world), operational or not. |
-| [Project](glossary.md#project) | `World::Project`: a region's public work, a tuning project by ID. Its delivered inputs are its own `World::Stock`; once it holds them all it works for some days, then unlocks a recipe, teaches a skill or builds a port or a facility in its region. |
+| [Project](glossary.md#project) | `World::Project`: a region's public work, a tuning project by ID. Its delivered inputs are its own, at the station (`World::Stock`) and then on the ground; once they have all landed it works for some days, then unlocks a recipe, teaches a skill or builds a port or a facility in its region. |
 | [Development queue](glossary.md#development-queue) | A region's projects in order. Only the head, the first not done, tenders and works. |
 | [Tender](glossary.md#tender) | `World::Tender`: a region's public call for a number of [totes](glossary.md#tote) of one item, delivered to one venue, within a budget in whole [credits](glossary.md#credit). Its terms are posted to every player. |
 | [Bid](glossary.md#bid) | `World::Bid`: a company's sealed offer to deliver a tender's totes for a total, with the influence it has paid on it. Only its own company sees it. |
@@ -177,8 +177,11 @@ stateDiagram-v2
 - **The head.** Each region has at most one project under way (`Tendering`, `Working` or
   `Paused`), the lowest `queued` place. As it is done or cancelled, the next `Queued` one
   becomes the head, `Tendering`.
-- **Starting.** `manifest.projects` starts a `Tendering` project the step its `Stock` holds every
-  input, its region knows each required skill at its rank, the project's facility is operational and the region has the AI capability it takes. The
+- **Coming down.** What is delivered to a project waits at the station for [the haul](economy.md#the-haul), an hour or
+  two, and lands in its `store`. The region's treasury pays, as far as it goes. A cancelled project's goods stay where
+  they are.
+- **Starting.** `manifest.projects` starts a `Tendering` project the step every input has landed in its `store`,
+  its region knows each required skill at its rank, the project's facility is operational and the region has the AI capability it takes. The
   inputs are consumed all at once, and it works from that step.
 - **Working.** It works one step at a time while its facility stays operational and its region's AI capability is enough, and is `Paused`
   while not. A region's AI capability adds to a day's work on one that teaches a skill ([compute](economy.md#compute)). `workDays` are whole days at the fixed step.
@@ -196,7 +199,7 @@ needs the region's port site, `UnknownTarget` with none and `SiteTaken` where a 
 `Cancelled` one is taken up again at the back, with what it holds.
 `Manifest.Procurement.CancelProject` takes out a `Queued` or `Tendering` project (`Closed` once
 it is working, paused or done). Its open tenders are cancelled, their budgets returned. Its awarded
-contracts run on and deliver into its `Stock`, which it keeps. There is no reordering: cancel and
+contracts run on and deliver into its `Stock`, which it keeps, with what has come down. There is no reordering: cancel and
 queue again.
 
 ### A tender's life

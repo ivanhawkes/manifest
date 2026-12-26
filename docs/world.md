@@ -141,7 +141,7 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | an account | `Account` | whole credits | this document |
 | a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Insurance`, `Systems`, `Arrears`, `Policy`, `Job`, `StandingRoute`, `HelmLease`, `Damage`, `Booking`, `Parties` | hull and dock; journey leg, the fuel it paid, an override's fine, its docking fee and whether it is paid, and the gates of the route it was admitted on; lots and opened totes; tanks, cartridges, connection and a tank exchange's end; fuel; the refuel choice; systems bought; berth debt; standing policy and job; its standing route and where it is on it; the step its player's helm is left at; the repair bill not yet docked; its latest booking at a private venue, its price, windows, cap and what it took | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
 | a broker | `Broker`, `Stock` | the venue's operator; the broker's goods | [trading](trading.md) |
-| an employer, a household | `Stock`, `Production`, `Pantry` | goods; batches under way and the tax carry; opened totes, unmet needs and pressure | [economy](economy.md) |
+| an employer, a household | `Stock`, `Production`, `Pantry` | goods; batches under way, goods on the ground and on their way up or down, and the tax carry; opened totes, unmet needs and pressure | [economy](economy.md) |
 | a market | `Sales`, `Fees`, `Pricing`, `Terms`, `Construction`, `Operation`, `Stock`, `Parties` | ships' recent trades and last sales; posted charges; the fee level; a private venue's booking terms, once its owner sets them; a port site's construction, and the goods delivered to it while they are gathered; a public port's operation, its contract and its operating tender's bids | [trading](trading.md), [stations](stations.md) |
 | the published reports, one entity of no ID ([D-131](decision-ledger.md#d-131)) | `Reports` | every market's report as published, those waiting out the delay and the older ones, and the steps a sales window spans | [trading](trading.md) |
 | an order | `Order` | its terms, what remains, its escrow, its expiry and the request that placed it | [trading](trading.md) |
@@ -149,7 +149,7 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | a forward contract | `Forward`, with its margins' `BondAccount` | its seller, buyer, venue, item, totes, price, margin and due step | [trading](trading.md#forward-contracts) |
 | a loan | `Loan` | its borrower, lender, receipt, principal, interest, days and due step | [trading](trading.md#loans-against-receipts) |
 | an auction | `Auction`, with its leading bid's `BondAccount` | its debtor, the ship seized from, venue, item, totes, the storage owed, bidder, bid, least next bid and last step | [trading](trading.md#auctions) |
-| a project, a tender, a bid | `Project`, `Stock`, `Tender`, `Bid` | phase, work and queue place, and delivered inputs; terms, closes, award and deliveries; a sealed total, revision and influence paid | [governance](governance.md) |
+| a project, a tender, a bid | `Project`, `Stock`, `Tender`, `Bid` | phase, work and queue place, and delivered inputs, at the station and brought down; terms, closes, award and deliveries; a sealed total, revision and influence paid | [governance](governance.md) |
 
 Goods are counted in whole [totes](glossary.md#tote) and money in whole credits; a price is a
 [decimal price](glossary.md#decimal-price) saved as its raw microcredits, never as a `double`.

@@ -2413,7 +2413,7 @@ bool Workable(
 // The batch the row starts with what has landed of each input in its employer's store (L128): the
 // planned one, or the whole runs of its recipe those cover, none with none. shortcut: in a shortage of
 // a good a recipe takes and a plant burns, it may take the plant's reserve too; keep them apart once a
-// region with such a plant works such a recipe (none in the content does).
+// region with such a plant works such a recipe (none in the content starts so).
 std::optional<World::Batch> Startable(
     const Rules &rules, const Row &row, const std::vector<World::Hauled> &store)
 {

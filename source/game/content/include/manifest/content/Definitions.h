@@ -712,8 +712,8 @@ struct ExtractionTuning
 // to the ships that load from its warehouse and unload into it; and haulBps, from crewBps to
 // mostHaulBps, for the haul between it and the ground it serves, of which crewBps are its crew's wages.
 // Its shuttles carry headroom times the totes an hour its market is laid out for, and leastTotesPerHour
-// at the least. A region's people keep pantryHours of each good they use, delivered or on its way to
-// them.
+// at the least. A region's people and its employer keep pantryHours of each good they use, delivered or
+// on its way to them.
 struct HaulageTuning
 {
 	int handlingBps{0};

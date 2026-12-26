@@ -54,13 +54,14 @@ flowchart LR
 
 Goods in Manifest are physical: they exist somewhere, and moving them takes a ship, time and
 capacity. Credits are not: an authorised payment settles at once, at any distance
-([D-020](decision-ledger.md#d-020)). What is made from the land or mined, and what households buy, goes
+([D-020](decision-ledger.md#d-020)). What is made or mined, and what households, industry and public projects use, goes
 between the ground and the station by [the haul](economy.md#the-haul), companies carry goods between venues
-([companies](companies.md)), and a warehouse charges for [handling](stations.md#fees-by-fee-class). Industry on the ground is still served at the
-station. Built:
-[L49](kanban/03-done/economy/p7-ft-l49-the-physical-chain.md); next, L128 below.
+([companies](companies.md)), and a warehouse charges for [handling](stations.md#fees-by-fee-class). Built:
+[L49](kanban/03-done/economy/p7-ft-l49-the-physical-chain.md) and
+[L128](kanban/03-done/economy/p8-ft-l128-industry-on-the-ground.md).
 
-The diagram shows the whole selected chain. All of it is built but local delivery to industry and projects.
+The diagram shows the whole selected chain. All of it is built but local delivery to companies' own works
+([D-223](decision-ledger.md#d-223)).
 
 ```mermaid
 flowchart LR
@@ -100,8 +101,8 @@ flowchart LR
 
 **Open**
 
-- Industry on the ground ([L128](kanban/01-to-do/economy/p8-ft-l128-industry-on-the-ground.md)): a recipe's
-  inputs, a rank's upkeep, a plant's fuel and a project's goods hauled down, and what a recipe makes hauled up.
+- Companies' own works on the ground, their ports, extraction projects and colonies, whose goods are still taken at the
+  station ([D-223](decision-ledger.md#d-223)).
 - Third-party custody: one company's goods carried in another's ship (freight, built as
   [L18](#l18-freight-contracts)).
 
