@@ -50,6 +50,16 @@ struct Gate : Jettison::Transit::Slot
 	bool operator==(const Gate &) const = default;
 };
 
+// The command that gives up a ship's clearance, freeing its gate for the next in the same step, or its
+// place in the queue, those behind it moving up, raising a TransitLapsed. Refused, with a
+// TransitRefused, for a ship that is not there, a sender that does not command it, or one neither
+// cleared nor waiting. Registered with Reflect, every field Saved, by RegisterTypes.
+struct ReleaseTransit
+{
+	Jettison::Sim::Controller sender;
+	entt::entity ship{entt::null};
+};
+
 // A ship's business with a gate, its claim on the gate's slot: waiting in its queue, or cleared
 // through it (held). Registered with Reflect, every field Saved (the claim's as "gate" and
 // "cleared"), by RegisterTypes, and shown in snapshots.
@@ -144,6 +154,8 @@ struct TollRule
 //      step and was not sent passes through, saying why (GatePassed), and is charged nothing.
 //   3. Lapses each clearance whose step has come, freeing the gate.
 //   4. Serves each free gate's queue from the front, if it is in service.
+//   5. Flies each waiting ship that is steered (Jettison::Ai::Steered) and at no helm to its place
+//      (kWaitingClearance), where it holds; one cleared from there is flown into the ring.
 // A ring is placed, not swept, so it is kRingDepth deep along its axis: a ship crossing it at under
 // that many metres a step, 3.6 km/s at 60 steps a second, is seen.
 //
@@ -163,6 +175,13 @@ class Gates
 	// arrives 4.6 km off a gate, which the sample's traders fly through within 34 s of being cleared,
 	// and a pilot flying by hand has more than three times that.
 	static constexpr double kClearanceSeconds = 120.0;
+
+	// Where ships wait their turn: in a line out from the ring's side, a queue position each, behind the
+	// ring (ships come out of a lane ahead of it), this far in metres along its axis, and this far in
+	// metres between the ring's edge, one hull and the next. The gap is more than arrivals' clearance
+	// (LaneTravel::kArrivalClearance) and steering's separation, which would push them off their places.
+	static constexpr double kWaitingStandoff = 300.0;
+	static constexpr double kWaitingClearance = 50.0;
 
 	// Registers the components, the command and the "gates" system, ordered after the lanes'
 	// (LaneTravel::Attach), which have to be attached first, and given the physics world the rings
@@ -218,7 +237,12 @@ class Gates
 
 	void Request(Jettison::Sim::SimWorld &world, const RequestTransit &command);
 
+	void Release(Jettison::Sim::SimWorld &world, const ReleaseTransit &command);
+
 	void Step(Jettison::Sim::SimWorld &world);
+
+	// Steers the gate's waiting ships to their places.
+	void Place(entt::registry &registry, entt::entity gate) const;
 
 	// A gate for the jump point of the system, placed where the rails have it now.
 	entt::entity MakeGate(

@@ -5,6 +5,7 @@
 #include <jettison/physics/Components.h>
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/physics/Shape.h>
+#include <jettison/sim/Controller.h>
 #include <jettison/sim/Order.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
@@ -57,6 +58,14 @@ Jettison::Sim::ReasonArgument Named(const entt::registry &registry, entt::entity
 	const auto *found = registry.valid(gate) ? registry.try_get<Gate>(gate) : nullptr;
 	return Jettison::Sim::ReasonArgument::Identifier(found ? found->jumpPoint : std::string{});
 }
+
+
+// Stands down a ship's flight to the gate or to wait by it, which it no longer has business with.
+void StandDown(entt::registry &registry, entt::entity ship, entt::entity gate)
+{
+	if (const auto *flight = registry.try_get<const Destination>(ship); flight && flight->entity == gate)
+		Jettison::Ai::StopSteering(registry, ship);
+}
 } // namespace
 
 
@@ -74,6 +83,9 @@ Gates &Gates::Attach(
 	world.RegisterCommand<RequestTransit>(
 	    [gates](Jettison::Sim::SimWorld &target, const RequestTransit &command)
 	    { gates->Request(target, command); });
+	world.RegisterCommand<ReleaseTransit>(
+	    [gates](Jettison::Sim::SimWorld &target, const ReleaseTransit &command)
+	    { gates->Release(target, command); });
 	world.RegisterSystem(
 	    {std::string{kSystemName},
 	     Jettison::Ecs::TickPhase::Simulation,
@@ -335,7 +347,17 @@ void Gates::Clear(
 	                                                        kClearanceSeconds, world.FixedStep(),
 	                                                        Jettison::Time::StepRounding::Up, 1)
 	                                                        .value();
-	Jettison::Transit::Hold<Gate, Transit>(world.Registry(), gate, ship, lapses);
+	entt::registry &registry = world.Registry();
+	Jettison::Transit::Hold<Gate, Transit>(registry, gate, ship, lapses);
+
+	// From its waiting place into the ring.
+	if (auto *flight = registry.try_get<Destination>(ship);
+	    flight && flight->entity == gate && flight->offset != glm::dvec3{0.0})
+	{
+		Destination ring;
+		ring.entity = gate;
+		*flight = std::move(ring);
+	}
 	world.Events().Emit(TransitCleared{ship, gate, toll, lapses});
 }
 
@@ -378,10 +400,66 @@ void Gates::Serve(Jettison::Sim::SimWorld &world, entt::entity gate)
 		    if (std::optional<Jettison::Sim::Reason> reason =
 		            toll ? Refuses(registry, ship, *toll)
 		                 : Jettison::Sim::MakeReason(Reason::LeadsNowhere, {Named(registry, gate)}))
+		    {
+			    StandDown(registry, ship, gate);
 			    world.Events().Emit(TransitRefused{ship, gate, std::move(*reason)});
+		    }
 		    else
 			    Clear(world, gate, ship, *toll);
 	    });
+}
+
+
+void Gates::Release(Jettison::Sim::SimWorld &world, const ReleaseTransit &command)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = command.ship;
+	const auto refuse = [&](Reason reason)
+	{
+		world.Events().Emit(
+		    TransitRefused{ship, entt::null, Jettison::Sim::MakeReason(reason, {})});
+	};
+	if (!registry.valid(ship))
+		return refuse(Reason::NoSuchEntity);
+	if (!Jettison::Sim::MayCommand(registry, ship, command.sender))
+		return refuse(Reason::NotController);
+	const auto *claim = registry.try_get<Transit>(ship);
+	if (!claim)
+		return refuse(Reason::NotQueued);
+	const entt::entity gate = claim->slot;
+	Jettison::Transit::GiveUp<Gate, Transit>(registry, ship);
+	StandDown(registry, ship, gate);
+	world.Events().Emit(TransitLapsed{ship, gate});
+}
+
+
+void Gates::Place(entt::registry &registry, entt::entity gate) const
+{
+	const std::vector<entt::entity> &queue = registry.get<const Gate>(gate).queue;
+	const Space::Body *jumpPoint = queue.empty() ? nullptr : JumpPointOf(registry, gate);
+	if (!jumpPoint)
+		return;
+
+	// Out along the ring's X axis, its Y the way it faces (RingShape).
+	// shortcut: a place is not checked against what else is there, which steering holds it off; check
+	// it (Transit::ClearPlace) once a station or wreck stands beside a gate.
+	double out = jumpPoint->radius;
+	for (const entt::entity ship : queue)
+	{
+		const double radius = m_physics.ShapeRadius(registry.get<const Jettison::Physics::Body>(ship).shape);
+		out += kWaitingClearance + radius;
+		const glm::dvec3 offset{out, -kWaitingStandoff, 0.0};
+		out += radius;
+		if (!registry.all_of<Steered>(ship) || registry.all_of<Jettison::Sim::Helm>(ship))
+			continue;
+		if (const auto *flight = registry.try_get<const Destination>(ship);
+		    flight && flight->entity == gate && flight->offset == offset)
+			continue;
+		Destination place;
+		place.entity = gate;
+		place.offset = offset;
+		registry.emplace_or_replace<Destination>(ship, std::move(place));
+	}
 }
 
 
@@ -429,5 +507,9 @@ void Gates::Step(Jettison::Sim::SimWorld &world)
 	// 4. The next in each free gate's queue.
 	for (const entt::entity gate : gates)
 		Serve(world, gate);
+
+	// 5. The rest to their places.
+	for (const entt::entity gate : gates)
+		Place(registry, gate);
 }
 } // namespace Manifest::Space

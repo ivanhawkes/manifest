@@ -241,6 +241,18 @@ struct CallFuel
 inline constexpr std::string_view kCallFuel = "Manifest.Travel.CallFuel";
 inline constexpr std::uint32_t kCallFuelVersion = 1;
 
+// Its company gives up a ship's clearance or place at a stargate (L38, Space::ReleaseTransit), which
+// ends a journey waiting there (World::Failure::GateLeft), what it paid staying paid. Refused for a
+// ship the world does not have or that is neither cleared nor waiting (UnknownTarget), and one of
+// another company's (NotAuthorised).
+struct LeaveGate
+{
+	std::string shipId;
+};
+
+inline constexpr std::string_view kLeaveGate = "Manifest.Travel.LeaveGate";
+inline constexpr std::uint32_t kLeaveGateVersion = 1;
+
 inline constexpr std::string_view kSetInsurance = "Manifest.Travel.SetInsurance";
 inline constexpr std::string_view kClaimInsurance = "Manifest.Travel.ClaimInsurance";
 inline constexpr std::uint32_t kInsuranceVersion = 1;

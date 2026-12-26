@@ -1087,6 +1087,11 @@ void ManifestConsole::RegisterCommands()
 	    "cancel [principal] <order>: queues a player's cancel; the principal only when not connected",
 	    1, 2, [this](Arguments arguments) { return CommandCancel(arguments); });
 	RegisterCommand(
+	    "leave",
+	    "leave [principal] <ship>: queues a player's giving up of the ship's clearance or place at a "
+	    "stargate, which ends a journey waiting there; the principal only when not connected",
+	    1, 2, [this](Arguments arguments) { return CommandLeaveGate(arguments); });
+	RegisterCommand(
 	    "report",
 	    "report [principal] <venue>: queues a player's purchase of the venue's market report, as a "
 	    "ship docked there reads it, for the venue's price, which the player reads in place of the "
@@ -1881,6 +1886,18 @@ std::string ManifestConsole::CommandCancel(Arguments arguments)
 	const std::vector<std::byte> payload = BinaryArchive::Write(
 	    Trade::Cancel{operands[0]}, Jettison::Serialise::FormatVersion{Trade::kVersion});
 	return Queue(arguments, 0, Trade::kCancel, Trade::kVersion, payload);
+}
+
+
+std::string ManifestConsole::CommandLeaveGate(Arguments arguments)
+{
+	const Arguments operands = Operands(
+	    arguments, 0, 1, m_pRemote ? "leave <ship>" : "leave <principal> <ship>");
+	using Jettison::Serialise::BinaryArchive;
+	const std::vector<std::byte> payload = BinaryArchive::Write(
+	    Travel::LeaveGate{operands[0]},
+	    Jettison::Serialise::FormatVersion{Travel::kLeaveGateVersion});
+	return Queue(arguments, 0, Travel::kLeaveGate, Travel::kLeaveGateVersion, payload);
 }
 
 

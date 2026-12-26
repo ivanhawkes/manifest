@@ -2342,6 +2342,27 @@ Result Cancelled(SimWorld &world, const Rules &rules, const Actor &actor, const 
 }
 
 
+// LeaveGate, from the ship's company, checked before it writes (L38).
+Result GateGivenUp(SimWorld &world, const Rules &rules, const Actor &actor, const LeaveGate &leave)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = rules.identities.Find(Kind::Ship, leave.shipId);
+	if (ship == entt::null)
+		return Result::UnknownTarget;
+	if (!World::Owns(registry, rules.identities, actor.id, ship))
+		return Result::NotAuthorised;
+	if (!registry.all_of<Space::Transit>(ship))
+		return Result::UnknownTarget;
+	world.Apply(
+	    Space::ReleaseTransit{ControllerOf(registry.get<const World::Ship>(ship).companyId), ship});
+
+	// Or the journey would ask again next step.
+	if (auto *pJourney = registry.try_get<World::Journey>(ship); pJourney && pJourney->leg == Leg::Transiting)
+		Fail(*pJourney, Failure::GateLeft);
+	return Result::Succeeded;
+}
+
+
 // SetFareScale, from the principal directing the gate's operator, checked before it writes.
 Result FareScaleSet(SimWorld &world, const Rules &rules, const Actor &actor, const SetFareScale &set)
 {
@@ -2775,6 +2796,8 @@ void RegisterTypes()
 		    .Field<&Book::priority>("priority", Attribute::Saved)
 		    .Field<&Book::revision>("revision", Attribute::Saved)
 		    .Field<&Book::most>("most", Attribute::Saved);
+		RegisterType<LeaveGate>("Manifest.Travel.LeaveGate")
+		    .Field<&LeaveGate::shipId>("shipId", Attribute::Saved);
 		RegisterType<CancelBooking>("Manifest.Travel.CancelBooking")
 		    .Field<&CancelBooking::shipId>("shipId", Attribute::Saved);
 		return true;
@@ -3404,6 +3427,10 @@ Fleet &Register(
 	    std::string{kBook}, kBookingVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Book &book)
 	    { return BookingMade(target, *rules, actor, book); });
+	requests.Register<LeaveGate>(
+	    std::string{kLeaveGate}, kLeaveGateVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const LeaveGate &leave)
+	    { return GateGivenUp(target, *rules, actor, leave); });
 	requests.Register<CancelBooking>(
 	    std::string{kCancelBooking}, kBookingVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const CancelBooking &cancel)

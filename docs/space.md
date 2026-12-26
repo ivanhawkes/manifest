@@ -252,6 +252,11 @@ every lane is free.
 The service rule (`Gates::SetServiceRule`) says whether a gate is in service; without one, every gate
 is. One out of service clears and sends nobody, and a ship that asks for it waits in its queue.
 
+A ship gives up its clearance or its place with `Space::ReleaseTransit`, with its sender, which frees
+the gate for the next in the same step, or closes the gap in its queue (`Space::TransitLapsed`). A
+player sends it as `Manifest.Travel.LeaveGate` (`leave` in the [console](console.md)), which also ends
+a journey waiting at the gate, what it paid staying paid ([D-225](decision-ledger.md#d-225)).
+
 Each step, after the lanes' and the cruise's and before travel's, the `gates` system, in entity
 order:
 
@@ -265,6 +270,12 @@ order:
 3. Lapses each clearance unused for `Gates::kClearanceSeconds` (120 s), freeing the gate.
 4. Clears the next ship in the queue of each free gate in service (`Space::TransitCleared`, with the toll and the
    step it lapses at).
+5. Flies each waiting ship that is steered and at no helm to its place, a queue position each, where
+   it holds and moves up as the queue does: in a line out from the ring's side,
+   `Gates::kWaitingStandoff` (300 m) behind it, so clear of where ships arrive ahead of it, with
+   `Gates::kWaitingClearance` (50 m) from the ring's edge, one hull and the next. Cleared, it is flown
+   into the ring. A ship flown by hand is only told (`TransitQueued`, `TransitCleared`). A place is
+   not checked against anything else standing there, which steering holds the ship off.
 
 A ring is placed, not swept. A ship crossing it at under its depth a step, 60 m at 60 steps a
 second or 3.6 km/s, is seen.
@@ -530,8 +541,7 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
   is ([L35](kanban/03-done/space/p3-ft-l35-moongates.md); [travel: hauled moongates](travel.md#hauled-moongates)).
 - Station traffic lanes, for cruises sharing one line between a planet's stations (parked):
   [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
-- A ship waiting at a gate is not placed; no command gives up a clearance; no licence or standing
-  check: [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md).
+- No licence or standing check at a gate: [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md).
 - An arrival keeps clear of bounding spheres, not shapes
   ([Jettison's transit limits](../../jettison/docs/transit.md#limits-and-open-work)).
 - The drift's thrust and a bend's are priced, but not checked against the drive's keepouts, and may ask

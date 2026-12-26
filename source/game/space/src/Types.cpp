@@ -43,6 +43,7 @@ void RegisterTypes()
 		    .Value<Reason::InsideRadius>("inside_radius")
 		    .Value<Reason::NoSuchTarget>("no_such_target")
 		    .Value<Reason::NotCruising>("not_cruising")
+		    .Value<Reason::NotQueued>("not_queued")
 		    .ExpectCount(kReasonCount);
 		constexpr Attribute kDefined = Attribute::Saved;
 		RegisterType<OnLane>("Space.OnLane")
@@ -85,6 +86,9 @@ void RegisterTypes()
 		    .Field<&TransitCleared::gate>("gate", Attribute::Saved)
 		    .Field<&TransitCleared::toll>("toll", Attribute::Saved)
 		    .Field<&TransitCleared::lapses>("lapses", Attribute::Saved);
+		RegisterType<ReleaseTransit>("Space.ReleaseTransit")
+		    .Field<&ReleaseTransit::sender>("sender", Attribute::Saved)
+		    .Field<&ReleaseTransit::ship>("ship", Attribute::Saved);
 		RegisterType<TransitQueued>("Space.TransitQueued", Attribute::Script)
 		    .Field<&TransitQueued::ship>("ship", Attribute::Saved)
 		    .Field<&TransitQueued::gate>("gate", Attribute::Saved)

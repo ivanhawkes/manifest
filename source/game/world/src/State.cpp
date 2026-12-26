@@ -1246,6 +1246,7 @@ void RegisterTypes()
 		    .Value<Failure::DepartureStalled>("DepartureStalled")
 		    .Value<Failure::Denied>("Denied")
 		    .Value<Failure::QueueTimeout>("QueueTimeout")
+		    .Value<Failure::GateLeft>("GateLeft")
 		    .ExpectCount(kFailureCount);
 		RegisterType<Fuel>("Manifest.World.Fuel")
 		    .Field<&Fuel::reactionMass>("reactionMass", kSaved)

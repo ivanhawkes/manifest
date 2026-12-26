@@ -502,10 +502,12 @@ enum class Failure
 	// A private venue's owner refused its company (World::Terms) and it held no booking there.
 	Denied,
 	// It waited in a private venue's queue past its booking's queue window (L04).
-	QueueTimeout
+	QueueTimeout,
+	// Its company gave up its clearance or place at a stargate (L38).
+	GateLeft
 };
 
-inline constexpr std::size_t kFailureCount = 9;
+inline constexpr std::size_t kFailureCount = 10;
 
 // A ship's fuel (D-107, D-108), in kilograms, apart from its hold: the reaction mass in its tanks
 // and the fusion pellets in its drive's magazine, each at most what its hull and the systems fitted

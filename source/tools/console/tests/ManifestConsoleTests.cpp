@@ -1404,6 +1404,11 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Travel.SetFareScale: UnknownTarget");
 
+	// A gate given up by a ship at none.
+	Execute(session, "leave Ada Ship1");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Travel.LeaveGate: UnknownTarget");
+
 	// A hauled moongate, in a scenario with none.
 	Execute(session, "haul Ada Ship1 PlanetIphis PlanetAriadne");
 	MANIFEST_CHECK_CONTAINS(

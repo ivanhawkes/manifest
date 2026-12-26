@@ -18,7 +18,7 @@ A rule marked *selected* is the user's decision; everything else is a proposal o
 | [L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
 | [L35](kanban/03-done/space/p3-ft-l35-moongates.md) | Moongates |
 | [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md) | Station traffic lanes (parked) |
-| [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md) | Gate refinements |
+| [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md) | Gate licences and standing |
 
 ## Stargates (L09 to L12)
 
@@ -417,10 +417,6 @@ way in's corridor after. They are Manifest's `space`, on Jettison's
 
 What a gate does not do yet ([gates](space.md#gates) is what it does):
 
-- **A waiting ship is not placed.** A trader waits where its cruise left it, spread from the others
-  only as arrivals are.
-- **No command gives up a clearance.** A clearance ends only by lapsing or by its ship leaving the
-  gate's frame.
 - **No licence or standing check.** The clearance's check would take one when the game has
   factions (decided; perhaps as an input a script answers).
 - **No shortcut jump.** All travel is through gates (decided 2026-11-14). The retired space sample's

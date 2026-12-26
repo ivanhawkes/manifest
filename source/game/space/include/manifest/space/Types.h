@@ -45,12 +45,14 @@ enum class Reason : std::uint8_t
 	// A cruise's target ship that is the ship itself or not placed in its system.
 	NoSuchTarget,
 	// A cruise broken off of a ship not cruising.
-	NotCruising
+	NotCruising,
+	// A clearance or a place given up by a ship with neither.
+	NotQueued
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kReasonCount = 26;
+inline constexpr std::size_t kReasonCount = 27;
 
 // Registers the module's types with Reflect: its reasons, lane travel's (Lanes.h), the gates'
 // (Gates.h) and cruising's (Cruise.h), under the module's own names ("Space.OnLane"), and the AI's

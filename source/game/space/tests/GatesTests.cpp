@@ -1,9 +1,13 @@
 #include "Systems.h"
 
+#include <jettison/ai/Steering.h>
+#include <jettison/physics/Flight.h>
 #include <jettison/physics/PhysicsWorld.h>
+#include <jettison/sim/Controller.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
+#include <jettison/spatial/FrameIndices.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Gates.h>
 #include <manifest/space/Lanes.h>
@@ -542,4 +546,146 @@ TEST_CASE("Gates: a world saved with a ship cleared and one waiting goes on as t
 	again.world.Load(saved);
 	again.Run(1200);
 	CHECK(again.world.StateHash() == loaded.world.StateHash());
+}
+
+
+namespace
+{
+// A ship steering flies, at rest that far behind Halcyon Gate's ring and to one side.
+entt::entity Autopiloted(Fixture &fixture, double behind, double side)
+{
+	entt::registry &registry = fixture.world.Registry();
+	const entt::entity ship = fixture.Ship(behind, 0.0f);
+	registry.get<Sim::Transform>(ship).position += fixture.Facing() * glm::dvec3{side, 0.0, 0.0};
+	registry.emplace<Physics::FlightControls>(ship);
+	registry.emplace<Physics::Handling>(ship);
+	registry.emplace<Ai::Steered>(ship);
+	return ship;
+}
+
+void Steer(Fixture &fixture)
+{
+	Ai::Steering::Attach(
+	    fixture.world, fixture.physics, Spatial::FrameIndices::Attach(fixture.world));
+}
+
+double Apart(const Fixture &fixture, entt::entity one, entt::entity other)
+{
+	const entt::registry &registry = fixture.world.Registry();
+	const double hull = fixture.physics.ShapeRadius("hull");
+	return glm::distance(
+	           registry.get<const Sim::Transform>(one).position,
+	           registry.get<const Sim::Transform>(other).position) -
+	       2.0 * hull;
+}
+
+// Metres from the ring's axis.
+double Aside(const Fixture &fixture, entt::entity ship)
+{
+	const entt::registry &registry = fixture.world.Registry();
+	const glm::dvec3 off = registry.get<const Sim::Transform>(ship).position -
+	                       registry.get<const Sim::Transform>(fixture.Gate()).position;
+	const glm::dvec3 axis = fixture.Facing() * glm::dvec3{0.0, 0.0, -1.0};
+	return glm::length(off - glm::dot(off, axis) * axis);
+}
+} // namespace
+
+
+TEST_CASE("Gates: waiting ships hold places of their own clear of the ring, and move up")
+{
+	Fixture fixture;
+	Steer(fixture);
+	fixture.world.RegisterComponent<Sim::Helm>();
+	entt::registry &registry = fixture.world.Registry();
+	const entt::entity gate = fixture.Gate();
+	const entt::entity holder = fixture.Ship(3000.0, 0.0f);
+	const entt::entity second = Autopiloted(fixture, 900.0, 600.0);
+	const entt::entity third = Autopiloted(fixture, 900.0, 700.0);
+	const entt::entity byHand = Autopiloted(fixture, 900.0, -600.0);
+	registry.emplace<Sim::Helm>(byHand, Sim::Helm{kPilot});
+	// Against its frame, which moves round the system.
+	const auto placeOf = [&](entt::entity ship)
+	{
+		return registry.get<Sim::Transform>(ship).position -
+		       fixture.physics.FrameOrigin(kHalcyon, "Ostra Highport", fixture.world.Clock().Now());
+	};
+	const glm::dvec3 flown = placeOf(byHand);
+	for (const entt::entity ship : {holder, second, third, byHand})
+		fixture.world.Commands().Push(Manifest::Space::RequestTransit{kPilot, ship, gate});
+
+	// A minute to get there.
+	fixture.Run(3600);
+	const double secondAt = Aside(fixture, second);
+	CHECK(secondAt > 500.0);
+	CHECK(Aside(fixture, third) > secondAt);
+	CHECK(Apart(fixture, second, third) >= Manifest::Space::LaneTravel::kArrivalClearance);
+	CHECK(registry.get<Ai::Destination>(second).arrived);
+	CHECK(registry.get<Ai::Destination>(third).arrived);
+
+	// Flown by hand, it is told and left where it is.
+	CHECK_FALSE(registry.all_of<Ai::Destination>(byHand));
+	CHECK(glm::distance(placeOf(byHand), flown) <
+	      Manifest::Space::LaneTravel::kArrivalClearance + 1.0);
+
+	// The holder gives up: the second is cleared in that step and flown through, the third moves up.
+	fixture.world.Events().Take();
+	fixture.world.Commands().Push(Manifest::Space::ReleaseTransit{kPilot, holder});
+	fixture.Run(1);
+	CHECK(fixture.GateOf(gate).holder == second);
+	const std::vector<Sim::SimEvent> events = fixture.world.Events().Take();
+	CHECK(fixture.EventsOf<Manifest::Space::TransitLapsed>(events).size() == 1);
+	CHECK(fixture.EventsOf<Manifest::Space::TransitCleared>(events).size() == 1);
+
+	const std::vector<std::byte> saved = fixture.world.Save();
+	CHECK(fixture.RunUntilOnLane(second, 7200) < 7200);
+	CHECK(fixture.RunUntilOnLane(third, 7200) < 7200);
+
+	// Saved in the middle, it goes on the same way.
+	const auto replay = [&]
+	{
+		Fixture loaded;
+		Steer(loaded);
+		loaded.world.RegisterComponent<Sim::Helm>();
+		loaded.world.Load(saved);
+		CHECK(loaded.RunUntilOnLane(second, 7200) < 7200);
+		CHECK(loaded.RunUntilOnLane(third, 7200) < 7200);
+		return loaded.world.StateHash();
+	};
+	CHECK(replay() == replay());
+}
+
+
+TEST_CASE("Gates: giving up a place closes the gap, and only a ship's own commander may")
+{
+	Fixture fixture;
+	Steer(fixture);
+	entt::registry &registry = fixture.world.Registry();
+	const entt::entity gate = fixture.Gate();
+	const entt::entity holder = fixture.Ship(3000.0, 0.0f);
+	const entt::entity second = Autopiloted(fixture, 900.0, 600.0);
+	const entt::entity third = Autopiloted(fixture, 900.0, 700.0);
+	for (const entt::entity ship : {holder, second, third})
+		fixture.world.Commands().Push(Manifest::Space::RequestTransit{kPilot, ship, gate});
+	fixture.Run(1);
+	const glm::dvec3 place = registry.get<Ai::Destination>(second).offset;
+	fixture.world.Events().Take();
+
+	const auto refused = [&](const Manifest::Space::ReleaseTransit &command)
+	{
+		fixture.world.Commands().Push(command);
+		fixture.Run(1);
+		const auto found = fixture.Events<Manifest::Space::TransitRefused>();
+		return found.size() == 1 ? Sim::Describe(found[0].reason) : std::string{};
+	};
+	CHECK(refused({kPilot, entt::null}) == "reason.space.no_such_entity()");
+	CHECK(refused({{Sim::ControllerKind::Player, 2}, second}) == "reason.space.not_controller()");
+	CHECK(refused({kPilot, gate}) == "reason.space.not_queued()");
+	CHECK(refused({kPilot, fixture.Ship(5000.0, 0.0f)}) == "reason.space.not_queued()");
+
+	fixture.world.Commands().Push(Manifest::Space::ReleaseTransit{kPilot, second});
+	fixture.Run(1);
+	CHECK(fixture.GateOf(gate).holder == holder);
+	CHECK(fixture.GateOf(gate).queue == std::vector{third});
+	CHECK_FALSE(registry.all_of<Ai::Destination>(second));
+	CHECK(registry.get<Ai::Destination>(third).offset == place);
 }

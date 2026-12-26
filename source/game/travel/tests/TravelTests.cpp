@@ -528,6 +528,36 @@ TEST_CASE("A ship travels by a stargate and a moongate past it, its tolls paid, 
 }
 
 
+TEST_CASE("A ship's company gives up its clearance at a stargate, which ends its journey there")
+{
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Compressed, {}, "stargates"};
+	const auto leave = [&](const Actor &actor)
+	{
+		return hosted.Run(
+		    actor, Travel::kLeaveGate, Travel::kLeaveGateVersion, Travel::LeaveGate{"Ship1"});
+	};
+	CHECK(leave(kAda) == Result::UnknownTarget);
+	REQUIRE(
+	    hosted.Run(
+	        kHost, Company::kProvision, Company::kVersion,
+	        Company::Provision{"Bea", "Bea", "Bea Co", "Kestrel"}) == Result::Succeeded);
+	hosted.SetBalance(100'000);
+	REQUIRE(hosted.Go(kAda, "VenueStraumfjordr") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	for (int step = 0; step < 100'000 && !registry.all_of<Space::Transit>(hosted.Ship()); ++step)
+		hosted.Step();
+	REQUIRE(registry.all_of<Space::Transit>(hosted.Ship()));
+	CHECK(leave(kBea) == Result::NotAuthorised);
+	REQUIRE(leave(kAda) == Result::Succeeded);
+	CHECK_FALSE(registry.all_of<Space::Transit>(hosted.Ship()));
+	CHECK(hosted.Journey().leg == Leg::Failed);
+	CHECK(hosted.Journey().failure == Failure::GateLeft);
+	for (int step = 0; step < 100; ++step)
+		hosted.Step();
+	CHECK_FALSE(registry.all_of<Space::Transit>(hosted.Ship()));
+}
+
+
 TEST_CASE(
     "A ship travels between two planets of a system by their moongates, for what their distance costs")
 {

@@ -18,7 +18,7 @@ tests drive them as text with no screen at all.
 | The console | `Manifest::Tools::ManifestConsole`, a library of commands (`manifest_console`). It registers them with the engine's [console](../../jettison/docs/glossary.md#console) and draws nothing. |
 | The terminal UI | `manifest_tui`, an [FTXUI](https://github.com/ArthurSonzogni/FTXUI) program that shows the console, its scrollback and a status pane, and keeps a transcript. |
 | Sandbox commands | `generate`, `list`, `show`, `prices`, `plan`, `tick`, `skills`, `upgrade`. They play a local development simulation that no player shares ([the sandbox](sandbox.md)). |
-| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `report`, `travel`, `service`, `fit`, `policy`, `route`, `refuel`, `insure`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `freight`, `passengers`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
+| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `report`, `travel`, `leave`, `service`, `fit`, `policy`, `route`, `refuel`, `insure`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `freight`, `passengers`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
 | Connected | After `connect`, the players' commands and `observe` go to a server instead, as the [token](glossary.md#token)'s [actor](glossary.md#actor). |
 | A run | A `step` too long to finish at once. It goes on a slice at a time, beside the console, until it ends or `stop`. |
 | The transcript | The TUI's record of every command and every line it printed, appended to a file. |
@@ -117,6 +117,7 @@ sequenceDiagram
 | `ship moderate` | `Manifest.Company.ModerateShipName` (`ship moderate <ship> <name>`), any ship named as an administrator, and its name locked to them: as the host, or connected with an administrator's token |
 | `policy` | `Manifest.Policy.Set` |
 | `route` | `Manifest.Policy.SetRoute` |
+| `leave` | `Manifest.Travel.LeaveGate` (`leave <principal> <ship>`), a ship's clearance or place at a [gate](space.md#gates) given up |
 | `refuel` | `Manifest.Company.SetRefuel`, `Manifest.Travel.CallFuel` |
 | `insure` | `Manifest.Travel.SetInsurance`, `Manifest.Travel.ClaimInsurance` |
 | `fees` | `Manifest.Company.SetFees` |

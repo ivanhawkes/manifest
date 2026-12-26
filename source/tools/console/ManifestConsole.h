@@ -171,6 +171,7 @@ class ManifestConsole
 	std::string CommandTrade(Arguments arguments);
 
 	std::string CommandCancel(Arguments arguments);
+	std::string CommandLeaveGate(Arguments arguments);
 
 	std::string CommandReport(Arguments arguments);
 
