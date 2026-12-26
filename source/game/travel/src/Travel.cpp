@@ -51,6 +51,7 @@
 #include <manifest/travel/Customs.h>
 #include <manifest/travel/Passengers.h>
 #include <manifest/travel/Raids.h>
+#include <manifest/types/Pricing.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/Social.h>
@@ -1554,38 +1555,61 @@ void Inspected(SimWorld &world, const Rules &rules, entt::entity ship)
 }
 
 
-// A rescued ship docked (D-209): the fee charged as a planet's fine is (D-140), shared evenly among the
+// The charges of the hull's fee class, as the content authors them.
+const Content::ClassChargesTuning &ClassCharges(
+    const Content::ContentSet &content, std::string_view hullId)
+{
+	const auto fees = std::ranges::find(
+	    content.tuning.charges.padClasses, Content::FeeClass(content, hullId),
+	    &Content::ClassChargesTuning::padClass);
+	JETTISON_VERIFY(fees != content.tuning.charges.padClasses.end());
+	return *fees;
+}
+
+
+// Help brought to a ship at the venue, charged as a planet's fine is (D-140): shared evenly among the
 // regions on the station's planet, by region ID, or its venue's where none are, paid as far as its
-// company can and the rest owed; and the days of air it buys, its tanks and cartridges topped up to
-// them.
+// company can but for the credits kept, and the rest owed; raised as an Activity.
+void ChargeAid(
+    SimWorld &world, const Rules &rules, entt::entity ship, const Content::VenueDefinition &venue,
+    std::int64_t due, std::int64_t kept, std::string_view what)
+{
+	entt::registry &registry = world.Registry();
+	const std::string &companyId = registry.get<const World::Ship>(ship).companyId;
+	World::Account &account =
+	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, companyId));
+	const std::int64_t before = std::max<std::int64_t>(account.balance - kept, 0);
+	std::int64_t credits = before;
+	const auto regions = RegionsOn(registry, venue.planetId);
+	for (std::size_t at = 0; at < regions.size(); ++at)
+		(void)Levy(
+		    registry, rules.identities, companyId, Kind::PublicAccount, regions[at].first,
+		    registry.get<const World::Region>(regions[at].second).governorId,
+		    World::ShareOf(due, regions.size(), at), credits);
+	if (regions.empty())
+		(void)Levy(
+		    registry, rules.identities, companyId, Kind::VenueAccount, venue.venueId, venue.operatorId,
+		    due, credits);
+	account.balance -= before - credits;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = what,
+	        .companyId = companyId,
+	        .shipId = registry.get<const World::Identity>(ship).id,
+	        .placeId = venue.venueId,
+	        .credits = credits - before});
+}
+
+
+// A rescued ship docked (D-209): the fee charged (ChargeAid); and the days of air it buys, its tanks
+// and cartridges topped up to them.
 void Rescued(SimWorld &world, const Rules &rules, entt::entity ship, const World::Journey &journey)
 {
 	entt::registry &registry = world.Registry();
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, journey.venueId);
 	JETTISON_VERIFY(pVenue != nullptr);
-	World::Account &account =
-	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, record.companyId));
-	const std::int64_t before = account.balance;
-	std::int64_t credits = before;
-	const auto regions = RegionsOn(registry, pVenue->planetId);
-	for (std::size_t at = 0; at < regions.size(); ++at)
-		(void)Levy(
-		    registry, rules.identities, record.companyId, Kind::PublicAccount, regions[at].first,
-		    registry.get<const World::Region>(regions[at].second).governorId,
-		    World::ShareOf(journey.rescueFee, regions.size(), at), credits);
-	if (regions.empty())
-		(void)Levy(
-		    registry, rules.identities, record.companyId, Kind::VenueAccount, journey.venueId,
-		    pVenue->operatorId, journey.rescueFee, credits);
-	account.balance = credits;
-	world.Events().Emit(
-	    World::Activity{
-	        .what = "rescue",
-	        .companyId = record.companyId,
-	        .shipId = registry.get<const World::Identity>(ship).id,
-	        .placeId = journey.venueId,
-	        .credits = credits - before});
+	ChargeAid(world, rules, ship, *pVenue, journey.rescueFee, 0, "rescue");
 
 	auto *pLifeSupport = registry.try_get<World::LifeSupport>(ship);
 	const Content::ShipClassSpec *pHull = Content::FindHull(rules.content, record.hullId);
@@ -2442,6 +2466,34 @@ Result InsuranceClaimed(
 }
 
 
+Result FuelCalled(SimWorld &world, const Rules &rules, const Actor &actor, const CallFuel &call)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = rules.identities.Find(Kind::Ship, call.shipId);
+	if (ship == entt::null)
+		return Result::UnknownTarget;
+	if (!World::Owns(registry, rules.identities, actor.id, ship))
+		return Result::NotAuthorised;
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	if (record.dockedAt.empty())
+		return Result::NotDocked;
+	auto *pFuel = registry.try_get<World::Fuel>(ship);
+	const std::optional<World::Fuel> tanks =
+	    rules.identities.FuelTanks(record, registry.try_get<const World::Systems>(ship));
+	const std::optional<FuelCall> brought =
+	    pFuel && tanks ? FuelCallOf(rules.content, record.hullId, *pFuel, *tanks) : std::nullopt;
+	if (!brought)
+		return Result::CapacityExceeded;
+	const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, record.dockedAt);
+	JETTISON_VERIFY(pVenue != nullptr);
+	*pFuel = brought->fuel;
+	ChargeAid(
+	    world, rules, ship, *pVenue, brought->credits,
+	    ClassCharges(rules.content, record.hullId).dockingFee, "fuel-call");
+	return Result::Succeeded;
+}
+
+
 Result Undocked(SimWorld &world, const Rules &rules, const Actor &actor, const Undock &undock)
 {
 	entt::registry &registry = world.Registry();
@@ -2627,16 +2679,41 @@ std::int64_t RepairBill(const Content::DamageTuning &tuning, double kilograms, f
 
 std::int64_t RescueFee(const Content::ContentSet &content, std::string_view hullId)
 {
-	const auto fees = std::ranges::find(
-	    content.tuning.charges.padClasses, Content::FeeClass(content, hullId),
-	    &Content::ClassChargesTuning::padClass);
-	JETTISON_VERIFY(fees != content.tuning.charges.padClasses.end());
-
 	// At least a credit, as World::Journey tells a tow by its fee.
 	return std::max<std::int64_t>(
 	    1, Jettison::Math::MulDiv(
-	           fees->dockingFee, content.tuning.rescue.dockingFees, 1, Jettison::Math::Round::Down)
+	           ClassCharges(content, hullId).dockingFee, content.tuning.rescue.dockingFees, 1,
+	           Jettison::Math::Round::Down)
 	           .value_or(Core::kMaxCredits));
+}
+
+
+std::optional<FuelCall> FuelCallOf(
+    const Content::ContentSet &content, std::string_view hullId, const World::Fuel &fuel,
+    const World::Fuel &tanks)
+{
+	const Content::DriveDefinition *pDrive = Content::DriveOf(content, hullId);
+	const double share = content.tuning.rescue.fuelShare;
+	if (!pDrive || fuel.pellets >= share * tanks.pellets)
+		return std::nullopt;
+	FuelCall call{fuel, 0};
+	double worth = 0.0;
+	const auto fill = [&](const Core::ItemNode &item, double &held, double most)
+	{
+		const double kilogramsPerUnit = Content::KilogramsPerUnit(item);
+		double units = std::max(0.0, share * most - held) / kilogramsPerUnit;
+		if (item.unitType != Core::TradeUnit::Kilogram)
+			units = std::ceil(units);
+		held = std::min(most, held + units * kilogramsPerUnit);
+		worth += units * Core::BasePrice(item.basePrice).value().ToDouble();
+	};
+	fill(Content::PelletItem(content, *pDrive), call.fuel.pellets, tanks.pellets);
+	if (const Core::ItemNode *pMass =
+	        Content::FindItem(content, content.tuning.fuel.reactionMassItemId))
+		fill(*pMass, call.fuel.reactionMass, tanks.reactionMass);
+	call.credits = Jettison::Math::SaturatingAdd(
+	    RescueFee(content, hullId), Jettison::Math::SaturatingCast<std::int64_t>(std::ceil(worth)));
+	return call;
 }
 
 
@@ -2686,6 +2763,8 @@ void RegisterTypes()
 		    .Field<&SetInsurance::when>("when", Attribute::Saved);
 		RegisterType<ClaimInsurance>("Manifest.Travel.ClaimInsurance")
 		    .Field<&ClaimInsurance::shipId>("shipId", Attribute::Saved);
+		RegisterType<CallFuel>("Manifest.Travel.CallFuel")
+		    .Field<&CallFuel::shipId>("shipId", Attribute::Saved);
 		RegisterType<SetTerms>("Manifest.Travel.SetTerms")
 		    .Field<&SetTerms::venueId>("venueId", Attribute::Saved)
 		    .Field<&SetTerms::priorityBps>("priorityBps", Attribute::Saved)
@@ -3108,6 +3187,9 @@ std::vector<Trip> Trips(
 		    world, content, travel, reckoned, *pMode,
 		    TonnesAboard(registry, identities, content, ship) + refuelled.tonnes, burning);
 		trip.needed = burning.needed;
+		trip.left = {
+		    std::max(0.0, refuelled.fuel.reactionMass - burning.needed.reactionMass),
+		    std::max(0.0, refuelled.fuel.pellets - burning.needed.pellets)};
 		trip.seconds += burning.seconds;
 		if (trip.result == Result::Succeeded)
 			trip.result = flown != Result::Succeeded               ? flown
@@ -3310,6 +3392,10 @@ Fleet &Register(
 	    std::string{kClaimInsurance}, kInsuranceVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const ClaimInsurance &claim)
 	    { return InsuranceClaimed(target, *rules, actor, claim); });
+	requests.Register<CallFuel>(
+	    std::string{kCallFuel}, kCallFuelVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const CallFuel &call)
+	    { return FuelCalled(target, *rules, actor, call); });
 	requests.Register<SetTerms>(
 	    std::string{kSetTerms}, kBookingVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetTerms &set)

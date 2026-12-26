@@ -117,7 +117,7 @@ sequenceDiagram
 | `ship moderate` | `Manifest.Company.ModerateShipName` (`ship moderate <ship> <name>`), any ship named as an administrator, and its name locked to them: as the host, or connected with an administrator's token |
 | `policy` | `Manifest.Policy.Set` |
 | `route` | `Manifest.Policy.SetRoute` |
-| `refuel` | `Manifest.Company.SetRefuel` |
+| `refuel` | `Manifest.Company.SetRefuel`, `Manifest.Travel.CallFuel` |
 | `insure` | `Manifest.Travel.SetInsurance`, `Manifest.Travel.ClaimInsurance` |
 | `fees` | `Manifest.Company.SetFees` |
 | `terms` | `Manifest.Travel.SetTerms`, a private venue's [booking terms](glossary.md#booking-terms): `terms <principal> <venue> <priority bps> [company]...` |
@@ -301,7 +301,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `fit [principal] <ship> <offer> <tier>` | Queues the purchase of an offer's tier for a docked ship |
 | `policy [principal] <ship> on\|off <target> <allowance> [thrust%] [on\|off] [margin%] [influence] [on\|off] [script]` | Queues a ship's standing policy: the credits a trade must make above its cost, the credits a sale may lose, the thrust of every leg (0, the default, for the job to choose), whether it bids on tenders (off by default), the least a trade must make of what its lot costs (0 by default) and the credits of [influence](governance.md#corruption-and-influence) it may pay on each bid (0, the default, for none), whether it [scouts](policies.md#scouting) when it finds no trade (off by default), and the [policy script](policies.md#policy-scripts) that chooses its trades (none by default; `host` lists the content's) |
 | `route [principal] <ship> off\|<stops>` | Queues a ship's [standing route](policies.md#standing-routes), flown while its policy is on, or takes it away; each stop is `<venue> buy <item> <totes> <price>`, up to so many aboard at that price or less, or `<venue> sell <item> <price>`, all aboard at that price or more |
-| `refuel [principal] <ship> on\|off` | Queues whether a journey first refuels the ship |
+| `refuel [principal] <ship> on\|off\|call` | Queues whether a journey first refuels the ship, or has [fuel brought](travel.md#fuel-brought-to-a-ship) to it |
 | `insure [principal] <ship> never\|once\|always\|claim` | Queues when the ship's cargo is [insured](travel.md#raiders), or claims what the insurer owes |
 | `fees [principal] <venue> <occupant fee> <arrears bps> <upgrade share bps> <ship share bps> <handling bps> <haul bps> <class> <docking> <berth> ...` | Queues a venue operator's whole fees: the occupant's hourly fee, the arrears rate, their shares of ships' upgrades and of whole ships, what it takes of goods' base worth to handle and to haul them, then a class, its docking fee and its hourly berth fee for each of the venue's pad classes in name order, all whole credits |
 | `found [principal] <region> <company> <name>` | Queues the company's founding of a region no one governs |

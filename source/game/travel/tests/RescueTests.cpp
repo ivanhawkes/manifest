@@ -23,6 +23,7 @@
 #include <manifest/content/Content.h>
 #include <manifest/host/Start.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/types/Decimal.h>
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/State.h>
 
@@ -42,6 +43,9 @@ namespace
 const Actor kAda{ActorKind::Principal, "Ada"};
 constexpr std::string_view kPhestos = "VenueKaupangr";
 constexpr std::string_view kBriseis = "VenueBreidablik";
+
+// Another station of Phestos's.
+constexpr std::string_view kNeighbour = "VenueNoatun";
 
 // Fifty of the skiff's authored docking fee of 100 credits.
 constexpr std::int64_t kFee = 5'000;
@@ -449,4 +453,112 @@ TEST_CASE("Passed over, or saved part-way, air running out and the tow leave wha
 		}
 		CHECK(pEach->world.StateHash() == stepped.world.StateHash());
 	}
+}
+
+
+TEST_CASE(
+    "Fuel brought to a docked ship fills a quarter of its magazine and tanks, for a rescue's fee and "
+    "more")
+{
+	Hosted hosted{true};
+	const auto call = [&](const Actor &actor, std::string shipId = "Ship1")
+	{
+		return hosted.Run(
+		    actor, Travel::kCallFuel, Travel::kCallFuelVersion, Travel::CallFuel{std::move(shipId)});
+	};
+	World::Fuel &fuel = hosted.Get<World::Fuel>();
+
+	// Its magazine at a quarter already, its tanks dry or not.
+	fuel = {0.0, 3.125};
+	CHECK(call(kAda) == Result::CapacityExceeded);
+	CHECK(call(kAda, "NoShip") == Result::UnknownTarget);
+	const Actor bea{ActorKind::Principal, "Bea"};
+	REQUIRE(
+	    hosted.Run(
+	        {ActorKind::Administrator, "Host"}, Company::kProvision, Company::kVersion,
+	        Company::Provision{"Bea", "Bea", "Bea Co", "Kestrel"}) == Result::Succeeded);
+	CHECK(call(bea) == Result::NotAuthorised);
+
+	// 2.125 kg of pellets at 1,200 a kilogram and 1,000 kg of reaction mass at a quarter of a credit.
+	fuel = {0.0, 1.0};
+	const std::int64_t credits = hosted.Credits();
+	const std::int64_t treasuries = hosted.Treasuries(kPhestos);
+	CHECK(call(kAda) == Result::Succeeded);
+	CHECK(fuel == World::Fuel{1'000.0, 3.125});
+	CHECK(hosted.Credits() == credits - kFee - 2'550 - 250);
+	CHECK(hosted.Treasuries(kPhestos) == treasuries + kFee + 2'550 + 250);
+
+	// Only docked.
+	REQUIRE(hosted.Go(kNeighbour) == Result::Succeeded);
+	fuel.pellets = 0.0;
+	CHECK(call(kAda) == Result::NotDocked);
+}
+
+
+TEST_CASE("A company that cannot pay for fuel brought flies on what is, and owes every call it makes")
+{
+	Hosted hosted{true};
+	const auto owed = [&]
+	{
+		std::int64_t sum = 0;
+		if (const auto *pDebts = hosted.world.Registry().try_get<World::Debts>(
+		        hosted.services.identities.Find(Kind::Company, "Company1")))
+			for (const World::Debt &debt : pDebts->debts)
+				sum += debt.owed;
+		return sum;
+	};
+	const auto call = [&]
+	{
+		hosted.Get<World::Fuel>() = {};
+		CHECK(
+		    hosted.Run(kAda, Travel::kCallFuel, Travel::kCallFuelVersion, Travel::CallFuel{"Ship1"}) ==
+		    Result::Succeeded);
+	};
+	constexpr std::int64_t kCall = kFee + 3'750 + 250;
+
+	// It keeps the 100 credits its next docking costs.
+	hosted.Credits() = 400;
+	call();
+	CHECK(hosted.Credits() == 100);
+	CHECK(owed() == kCall - 300);
+
+	// None is free: a second is owed whole.
+	call();
+	CHECK(hosted.Credits() == 100);
+	CHECK(owed() == 2 * kCall - 300);
+
+	CHECK(hosted.Go(kNeighbour) == Result::Succeeded);
+	hosted.Forward();
+	CHECK(hosted.DockedAt() == kNeighbour);
+}
+
+
+TEST_CASE("Pellets brought to a ship cost it more than any station sells them for, whatever its hull")
+{
+	Hosted hosted;
+	const Manifest::Content::ContentSet &content = hosted.services.fleet.Content();
+	const entt::registry &registry = hosted.world.Registry();
+	int hulls = 0;
+	for (const Manifest::Content::ShipClassSpec &hull : content.hulls)
+	{
+		const Manifest::Content::DriveDefinition *pDrive =
+		    Manifest::Content::DriveOf(content, hull.hullId);
+		if (!pDrive || !hull.pelletMagazine)
+			continue;
+		const Manifest::Core::ItemNode &item = Manifest::Content::PelletItem(content, *pDrive);
+		std::int64_t dearest = 0;
+		for (const auto [entity, order] : registry.view<const World::Order>().each())
+			if (order.itemId == item.itemId && order.side == World::Side::Sell)
+				dearest = std::max(dearest, order.limit);
+		if (dearest == 0)
+			continue;
+		const auto brought = Travel::FuelCallOf(content, hull.hullId, {}, {0.0, *hull.pelletMagazine});
+		REQUIRE(brought);
+		CAPTURE(hull.hullId);
+		const double sold = Manifest::Core::Decimal::FromRaw(dearest).ToDouble() *
+		                    brought->fuel.pellets / Manifest::Content::KilogramsPerUnit(item);
+		CHECK(static_cast<double>(brought->credits) > sold);
+		++hulls;
+	}
+	CHECK(hulls >= 3);
 }

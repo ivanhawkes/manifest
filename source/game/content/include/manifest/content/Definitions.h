@@ -1172,12 +1172,14 @@ struct DamageTuning
 
 // A ship out of air towed to the nearest station (D-209): its fee, that many of its fee class's own
 // docking fees as the charges author them; the tug's acceleration, in thousandths of standard gravity;
-// and the days of air its fee leaves the ship with.
+// and the days of air its fee leaves the ship with. And the share of its magazine and of its tanks that
+// fuel brought to a ship docked with less than that in its magazine fills them to (Travel::CallFuel).
 struct RescueTuning
 {
 	std::int64_t dockingFees{0};
 	std::uint32_t accelerationMilliG{0};
 	double airDays{0.0};
+	double fuelShare{0.0};
 };
 
 // Customs (L120, D-214): the chance a ship docking with contraband aboard is searched, in basis points,

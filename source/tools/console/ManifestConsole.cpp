@@ -1141,8 +1141,9 @@ void ManifestConsole::RegisterCommands()
 	    2, kMostRouteWords, [this](Arguments arguments) { return CommandRoute(arguments); });
 	RegisterCommand(
 	    "refuel",
-	    "refuel [principal] <ship> on|off: queues whether a journey from a venue first refuels the "
-	    "player's ship; the principal only when not connected",
+	    "refuel [principal] <ship> on|off|call: queues whether a journey from a venue first refuels "
+	    "the "
+	    "player's ship, or has fuel brought to it; the principal only when not connected",
 	    2, 3, [this](Arguments arguments) { return CommandRefuel(arguments); });
 	RegisterCommand(
 	    "insure",
@@ -2122,8 +2123,12 @@ std::string ManifestConsole::CommandRoute(Arguments arguments)
 
 std::string ManifestConsole::CommandRefuel(Arguments arguments)
 {
-	constexpr std::array<std::string_view, 2> kNames{"ship", "on|off"};
+	constexpr std::array<std::string_view, 2> kNames{"ship", "on|off|call"};
 	const Arguments operands = Operands(arguments, 0, "refuel", kNames, 0);
+	if (operands[1] == "call")
+		return Queue(
+		    arguments, 0, Travel::kCallFuel, Travel::kCallFuelVersion,
+		    Encode(Travel::CallFuel{operands[0]}, Travel::kCallFuelVersion));
 	return Queue(
 	    arguments, 0, Company::kSetRefuel, Company::kVersion,
 	    Encode(Company::SetRefuel{operands[0], ParseSwitch(operands[1])}, Company::kVersion));

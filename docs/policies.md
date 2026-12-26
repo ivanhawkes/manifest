@@ -434,6 +434,11 @@ brokers have requoted. Nothing else wakes it, not a docking nor a new report. It
 `NoFuel`, `NoAir` and `NoFunds`; and `ScriptFailed`, its [policy script](#policy-scripts)) and `blockedSince` stay visible; `blockedSince` is kept
 across retries that block again for the same reason, so the owner sees how long it has waited.
 
+A docked ship that blocks **stranded** has [fuel brought](travel.md#fuel-brought-to-a-ship), and chooses again the next turn
+([D-224](decision-ledger.md#d-224), `Stranded` in `Policy.cpp`): less than a quarter of its magazine left, no station it may
+dock at within reach of full thrust on what it has, and no pellets it can buy here (none sold, its refuelling off, no room, or
+a tote that would leave its company less than the call's fee to trade with).
+
 ### The policy's quiet
 
 The world can [fast-forward](glossary.md#fast-forward) over steps no system needs
@@ -589,9 +594,8 @@ free for a player, or validation refuses the scenario ([content](content.md)).
 - The estimate flies each leg round the bodies its ends orbit, not all that is in the way as travel settles
   it (a `shortcut:` in `Policy.cpp`), and holds the tanks to 1% more than it burns so
   ([travel](travel.md#limits-and-open-work)).
-- A ship can strand itself: flown at the most thrust its tanks can, it lands all but dry, and at a station that sells
-  no pellets it stays, whatever its company's credits. Nothing brings it any
-  ([L131](kanban/03-done/economy/p7-is-l131-the-traders-tool-slows-past-day-19.md)).
+- A ship can still strand itself: flown at the most thrust its tanks can, it lands all but dry, and where the reserve is sold
+  out it pays for a call. Nothing in choosing a trade counts what the landing will cost it.
 - The estimate takes the hold's room and the pellets aboard as they are now for every leg of a
   route, not as an earlier leg's refuel leaves them (a `shortcut:` in `Policy.cpp`).
 - No policy carries [passengers](travel.md#passengers).

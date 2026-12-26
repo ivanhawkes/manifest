@@ -227,6 +227,20 @@ struct ClaimInsurance
 	std::string shipId;
 };
 
+// Fuel brought to a docked ship whose magazine is all but empty (L132, D-224): filled as FuelCallOf has
+// it as the command runs, whatever the venue sells. Charged as a rescue is (D-209), but that its
+// company keeps its class's docking fee, without which it could not use the fuel; the rest is owed
+// (World::Debts). Raised as an Activity, "fuel-call". Refused for a ship the world does not have
+// (UnknownTarget), one of another company's (NotAuthorised), one not docked (NotDocked) and one with
+// nothing to be brought (CapacityExceeded).
+struct CallFuel
+{
+	std::string shipId;
+};
+
+inline constexpr std::string_view kCallFuel = "Manifest.Travel.CallFuel";
+inline constexpr std::uint32_t kCallFuelVersion = 1;
+
 inline constexpr std::string_view kSetInsurance = "Manifest.Travel.SetInsurance";
 inline constexpr std::string_view kClaimInsurance = "Manifest.Travel.ClaimInsurance";
 inline constexpr std::uint32_t kInsuranceVersion = 1;
@@ -426,6 +440,20 @@ Jettison::Physics::FlightControls ControlsOf(const Fly &fly, entt::entity refere
 // its fee class's docking fee as the charges author it, whatever any venue posts.
 std::int64_t RescueFee(const Content::ContentSet &content, std::string_view hullId);
 
+// What a fuel call (CallFuel) leaves in a ship's tanks, and costs its company, in whole credits.
+struct FuelCall
+{
+	World::Fuel fuel{};
+	std::int64_t credits{0};
+};
+
+// The call for a ship of the hull with that fuel, and that its tanks hold: the magazine and the tanks
+// each filled to the tuning's rescue.fuelShare, for RescueFee and the fuel at its base price. None for
+// one whose magazine holds that share, or that has none.
+std::optional<FuelCall> FuelCallOf(
+    const Content::ContentSet &content, std::string_view hullId, const World::Fuel &fuel,
+    const World::Fuel &tanks);
+
 // The systems, by the names the step's table gives them: the journeys'; the one that leaves a helm
 // whose lease has run out (World::HelmLease); the one that has a tug take a ship whose oxygen or
 // scrubbing is spent to the nearest station (D-209), before manifest.lifeSupport draws the step's air;
@@ -495,8 +523,9 @@ struct CustomsRisk
 // A venue as a ship would travel to it now (Trips): its star system and planet, the planet empty for
 // one in open space, and how far off it is; what Travel would answer, Succeeded for a journey it would
 // start; the lanes it takes, and the gates it enters them by, in order; what is paid as it starts, in
-// whole credits, but for the fuel; the fuel its tanks must hold, and the seconds its cruises and lanes
-// last. The last four as far as they were reckoned before a refusal.
+// whole credits, but for the fuel; the fuel its tanks must hold, and what is left of them past that
+// once refuelled; and the seconds its cruises and lanes last. The last five as far as they were
+// reckoned before a refusal.
 struct Trip
 {
 	std::string venueId;
@@ -508,6 +537,7 @@ struct Trip
 	std::vector<std::string> gates{};
 	std::int64_t charges{0};
 	World::Fuel needed{};
+	World::Fuel left{};
 	double seconds{0.0};
 
 	// The chance raiders take cargo on the way (Travel::Underwrite), in basis points; what insuring the

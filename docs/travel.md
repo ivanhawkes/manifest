@@ -317,6 +317,29 @@ its cargo. The travel screen warns under five days of air and beside each trip t
 It is no cheap ferry: a ship that sets out with no air is towed back to the planet it left, its fare spent. A tow
 that fails on the way, as at a port that has come to deny the company, is begun again to the next nearest, for the one fee.
 
+### Fuel brought to a ship
+
+A docked ship with less than `rescue.fuelShare` (a quarter) of its magazine may have fuel brought to it
+([D-224](decision-ledger.md#d-224), `Travel::CallFuel`), whatever the station sells and whoever runs it. Its magazine
+and its tanks are filled to that share at once, with no tow and no wait.
+
+- **The cost** (`Travel::FuelCallOf`) is a [rescue's fee](#rescues) and the fuel at its base price: 9,000 credits for a
+  starter with nothing left, the pellets coming to over twice a tote's price at the dearest station. So it is a way out and
+  no way to fly; the `travel` suite holds every hull's to that.
+- **Who is paid, and debt.** As a rescue's, but that the company keeps the 100 credits (its class's docking fee) without
+  which it could not leave. The rest is owed as [a fine](companies.md#fines-owed), paid first from whatever its account
+  holds each hour, at interest. A company that owes may call again, or its ship would be stuck: each call is owed whole.
+- **In the game.** The travel screen offers it with its price, the console as `refuel <ship> call`, and a ship on a standing
+  policy calls when it is [stranded](policies.md#blocked-jobs-and-retries). Raised as the activity `fuel-call`.
+- **Refused** `NotDocked` off a pad and `CapacityExceeded` for a magazine a quarter full.
+
+A ship flown by hand burns no fuel ([flying by hand](#flying-by-hand)), so one out of pellets away from any dock can still be
+landed on any station its pilot can reach, and call there. One left out there is rescued when its air is spent, and calls where
+the tug leaves it.
+
+A trip that would land a ship under that quarter at a station whose latest report shows none of its pellets on sale is marked
+so on the travel screen and the galaxy panel (`Trip::left`). It is never refused.
+
 ### Passengers
 
 In a scenario with `passengers`, the trading worlds, stations list parties of people who want a ride and pay for it
@@ -553,6 +576,18 @@ Pellets stay a cargo: a ship can carry totes of them to sell, and the magazine d
 only as it needs. What a refuel buys stays bought even when the journey is then refused for its
 fuel. With refuelling off, nothing refuels the ship.
 
+#### Pellets at every station
+
+One station a planet refines fusion pellets, 8 kg a day with eight totes on its shelf. Every other station with a market
+keeps a reserve of two totes ([D-224](decision-ledger.md#d-224)): the first sells at some 14,100 credits and the last at
+26,200, against 6,500 at a refinery, so a ship can always refuel and is better off having done so sooner. A station
+that has sold one bids for another, at some 12,750 credits for one missing and 23,700 for a tote on a bare shelf. That
+standing bid is its offer to whoever brings some, a trader on a policy or a player, whom the market screen's
+[*Fuel wanted*](client.md#screens) tells of it. No tender is called.
+
+A reserve is a market row of no region (`{itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}`), as a region's
+households would buy one of theirs. In `stargates` its scale makes the reserves ten totes and the refineries' shelves forty.
+
 ### Flying the journey
 
 Each step, `manifest.travel` moves every journey under way one transition on, in entity order. It
@@ -576,18 +611,6 @@ stateDiagram-v2
     Arrived --> [*]
     Failed --> [*]
 ```
-#### Pellets at every station
-
-One station a planet refines fusion pellets, 8 kg a day with eight totes on its shelf. Every other station with a market
-keeps a reserve of two totes ([D-224](decision-ledger.md#d-224)): the first sells at some 14,100 credits and the last at
-26,200, against 6,500 at a refinery, so a ship can always refuel and is better off having done so sooner. A station
-that has sold one bids for another, at some 12,750 credits for one missing and 23,700 for a tote on a bare shelf. That
-standing bid is its offer to whoever brings some, a trader on a policy or a player, whom the market screen's
-[*Fuel wanted*](client.md#screens) tells of it. No tender is called.
-
-A reserve is a market row of no region (`{itemId: ItemFusionPellets, production: 0, demand: 0.5, stock: 2}`), as a region's
-households would buy one of theirs. In `stargates` its scale makes the reserves ten totes and the refineries' shelves forty.
-
 
 | Leg | What `manifest.travel` does |
 | --- | --- |
@@ -770,6 +793,8 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
   ([ships plan](ships-plan.md#the-exclusion-radius)). A [rescue](#rescues) crosses the radii about bodies freely, unfined.
 - A ship out of air in a system no station will take it from is not rescued until one will. Nothing puts one there
   today: a ship goes only to a system with a station that admits it.
+- Fuel brought to a ship is there at once: no craft is drawn, and nothing limits how often a company calls but what it comes to
+  owe. A company with no credits, no cargo and no work it can take is not helped by fuel.
 - Anyone near a rescue's last leg sees an ordinary ship: no tug is drawn.
 - A policy's estimate prices a leg round the bodies its ends orbit, not every body and sphere in the way
   (a `shortcut:` in `Policy.cpp`), and holds its tanks to 1% more. Between two low

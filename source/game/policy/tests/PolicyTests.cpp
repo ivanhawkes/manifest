@@ -2406,9 +2406,56 @@ TEST_CASE("A job whose ship's air would not last any trip stays where it is dock
 }
 
 
+TEST_CASE("A job with no pellets and none it can buy has fuel brought, and trades on")
+{
+	Manifest::Content::ContentSet content = Scenario("trading");
+	std::int64_t credits = 25'000;
+	bool calls = true;
+	SUBCASE("None sold where it is docked")
+	{
+	}
+	SUBCASE("Sold there, for more than its company has to spare")
+	{
+		content = Manifest::Test::Scenario("trading");
+		credits = 12'000;
+	}
+	SUBCASE("Sold there, and bought")
+	{
+		content = Manifest::Test::Scenario("trading");
+		calls = false;
+	}
+	Hosted hosted{content};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	const entt::entity ship = hosted.Ship("Ship1");
+	entt::registry &registry = hosted.world.Registry();
+	registry.get<World::Account>(hosted.Find(Kind::CompanyAccount, "Company1")).balance = credits;
+	registry.get<World::Fuel>(ship).pellets = 0.0;
+	int called = 0;
+	const auto count = [&]
+	{
+		for (const Jettison::Sim::SimEvent &raised : hosted.world.Events().Take())
+			if (const auto *pActivity = raised.event.try_cast<World::Activity>())
+				called += pActivity->what == "fuel-call" ? 1 : 0;
+	};
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+	count();
+	const std::uint64_t until = hosted.world.Clock().Step() + std::uint64_t{2} * 60 * 60 * 60;
+	while (!registry.all_of<World::Journey>(ship) && hosted.world.Clock().Step() < until)
+	{
+		hosted.world.Step();
+		count();
+	}
+	CHECK(registry.all_of<World::Journey>(ship));
+	CHECK(called == (calls ? 1 : 0));
+}
+
+
 TEST_CASE("A ship its tanks hold at its pad looks for a trade each turn without pricing every route")
 {
-	Hosted hosted;
+	// Of no fuel call to speak of, which would let it go.
+	Manifest::Content::ContentSet content = Scenario("trading");
+	content.tuning.rescue.fuelShare = 1e-9;
+	Hosted hosted{content};
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	entt::registry &registry = hosted.world.Registry();
 	const entt::entity ship = hosted.Ship("Ship1");
@@ -2873,7 +2920,10 @@ TEST_CASE("A route buys no dearer than its price, and its handicap's share of wh
 
 TEST_CASE("A route's ship stays at its pad, saying why, while it cannot fly its next leg")
 {
-	Routed hosted{{kLentilsAndBeans[1], kLentilsAndBeans[0]}};
+	// Of no fuel call to speak of, which would let it go.
+	Manifest::Content::ContentSet content = Scenario("trading");
+	content.tuning.rescue.fuelShare = 1e-9;
+	Routed hosted{{kLentilsAndBeans[1], kLentilsAndBeans[0]}, content};
 	entt::registry &registry = hosted.world.Registry();
 	const entt::entity ship = hosted.Ship("Ship1");
 	const auto held = [&](World::Blockage why)

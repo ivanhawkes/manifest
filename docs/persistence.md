@@ -359,6 +359,7 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `seized-by-customs` | [Customs](travel.md#customs) at `place` take `totes` of contraband `item` from a ship; its fine is a `fine`. |
 | `fare`, `passengers-put-off` | A party of [passengers](travel.md#passengers) leaves the ship at `place`: where it was going (`to`), for `credits`, or anywhere else, for none |
 | `tow`, `rescue` | A tug takes a ship out of air for the station `to` ([rescues](travel.md#rescues)); and what its company pays as it docks at `place`, in negative `credits`, the rest owed and later paid as a `fine`. |
+| `fuel-call` | [Fuel brought](travel.md#fuel-brought-to-a-ship) to a ship docked at `place`: what its company pays, in negative `credits`, the rest owed and later paid as a `fine`. |
 | `premium`, `uninsured`, `claim-paid` | A ship's cargo insured as it leaves `place` for `to`, in negative `credits`; one set to be insured whose company could not pay; and what the insurer pays for a raid. |
 | `report` | A company buys a venue `place`'s [market report](trading.md#market-observations): its price, in negative `credits`, paid to the venue. |
 | `storage` | A day's storage fee for a company's consignment or [warehouse receipt](trading.md#warehouse-receipts) at the venue `place`: its `totes` of an `item` left on sale or held, the fee in negative `credits`, paid to the venue. |

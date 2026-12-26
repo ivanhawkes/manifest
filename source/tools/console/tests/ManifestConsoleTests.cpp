@@ -1205,6 +1205,8 @@ TEST_CASE("Manifest console: a ship's policy and refuelling sent, its fuel, poli
 	Execute(session, "step");
 	Execute(session, "refuel Bea Ship1 on");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.SetRefuel: NotAuthorised");
+	Execute(session, "refuel Bea Ship1 call");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.CallFuel: NotAuthorised");
 	Execute(session, "policy Bea NoShip on 0 0");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Policy.Set: UnknownTarget");
 }

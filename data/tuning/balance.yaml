@@ -467,10 +467,14 @@ damage:
 # twice what a trip between planets burns. The tug pulls a quarter of a g with no boost, so a tow takes
 # twice as long as flying there at full thrust. The ten days of air it leaves are two trips between planets, enough
 # to reach a station that sells more.
+# A docked ship with less than fuelShare of its magazine may have fuel brought to it (L132, D-224), its magazine and
+# tanks filled to that share at once: for the same fee and the fuel at its base price, some 9,000 for the starter,
+# over twice what the same pellets cost at the dearest station, so that it is a way out and no way to fly.
 rescue:
   dockingFees: 50
   accelerationMilliG: 250
   airDays: 10
+  fuelShare: 0.25
 
 # Customs (L120, D-214): a station searches ships that dock with contraband. All best guesses. A tenth of the hold of a compact
 # (43 cubic metres, 32 totes) is found one time in twelve and a full one one in six; the starter's full 160

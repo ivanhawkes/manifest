@@ -607,7 +607,8 @@ void RegisterTypes()
 		RegisterType<RescueTuning>("Manifest.RescueTuning")
 		    .Field<&RescueTuning::dockingFees>("dockingFees", kDefined)
 		    .Field<&RescueTuning::accelerationMilliG>("accelerationMilliG", kDefined)
-		    .Field<&RescueTuning::airDays>("airDays", kDefined);
+		    .Field<&RescueTuning::airDays>("airDays", kDefined)
+		    .Field<&RescueTuning::fuelShare>("fuelShare", kDefined);
 		RegisterType<SocialTuning>("Manifest.SocialTuning")
 		    .Field<&SocialTuning::start>("start", kDefined)
 		    .Field<&SocialTuning::most>("most", kDefined)

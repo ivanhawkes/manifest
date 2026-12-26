@@ -506,12 +506,12 @@ bool AirLasts(
 // The route's legs flown at the thrust, as EstimateRoute is. lotTonnes is the mass of a lot not yet
 // bought; a lot already aboard is counted by Travel::TonnesAboard, so callers pass 0 for it. For a
 // caller with no use for a route its tanks cannot fly, not whole, it stops at the first leg they
-// cannot, its other fields then unset or short.
+// cannot, its other fields then unset or short. Not pelletsBought, its magazine is flown as it is.
 Route Priced(
     const entt::registry &registry, const World::Identities &identities,
     const Content::ContentSet &content, entt::entity ship, const World::Markets &markets, double now,
     const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes, Cruises &cruises,
-    bool whole = true)
+    bool whole = true, bool pelletsBought = true)
 {
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	const Content::FuelTuning &tuning = content.tuning.fuel;
@@ -611,7 +611,7 @@ Route Priced(
 			return pLine && !pLine->asks.empty() ? pLine : nullptr;
 		};
 		const World::Line *pMass = sold(tuning.reactionMassItemId);
-		const World::Line *pPellets = burns ? sold(pClass->pelletItemId) : nullptr;
+		const World::Line *pPellets = burns && pelletsBought ? sold(pClass->pelletItemId) : nullptr;
 
 		// A venue selling pellets fills the magazine from the pellets aboard and the totes its room
 		// needs past them, as far as the hold has room, as Company's refuel buys them; what the
@@ -768,12 +768,12 @@ struct Context
 	// What the route from where the ship is comes to at the thrust, with that many tonnes of lot, its
 	// seconds with the job's wait at each docking (L76).
 	Route Priced(
-	    const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes,
-	    bool whole = true) const
+	    const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes, bool whole = true,
+	    bool pelletsBought = true) const
 	{
 		Route route = ::Manifest::Policy::Priced(
 		    Registry(), rules.identities, rules.content, ship, Markets(), world.Clock().Now(), legs,
-		    thrustBps, lotTonnes, cruises, whole);
+		    thrustBps, lotTonnes, cruises, whole, pelletsBought);
 		route.seconds += static_cast<double>(std::ranges::count_if(legs, &Leg::docks)) *
 		                 static_cast<double>(Handicap().dockedSteps) * world.FixedStep();
 		return route;
@@ -2790,8 +2790,42 @@ bool Decide(Context &context)
 }
 
 
+// Whether the ship is docked with fuel to be brought (Travel::FuelCallOf), the pellets it has flying it
+// at full thrust to no venue, and none of them for it to buy here: nothing sold, its refuelling
+// off, no room, or a tote that would leave its company less than such help's fee to trade with.
+bool Stranded(const Context &context)
+{
+	const World::Ship &record = context.Record();
+	const entt::registry &registry = context.Registry();
+	const auto *pFuel = registry.try_get<const World::Fuel>(context.ship);
+	const std::optional<World::Fuel> tanks = context.rules.identities.FuelTanks(
+	    record, registry.try_get<const World::Systems>(context.ship));
+	if (record.dockedAt.empty() || !pFuel || !tanks ||
+	    !Travel::FuelCallOf(context.rules.content, record.hullId, *pFuel, *tanks))
+		return false;
+	const Core::ItemNode &pellets = Content::PelletItem(
+	    context.rules.content, *Content::DriveOf(context.rules.content, record.hullId));
+	const auto *pRefuel = registry.try_get<const World::Refuel>(context.ship);
+	const World::Line *pLine = LineOf(context.Markets(), record.dockedAt, pellets.itemId);
+	if ((!pRefuel || pRefuel->enabled) && pLine && !pLine->asks.empty() &&
+	    context.FreeHold(pellets.itemId) > 0 &&
+	    SaturatingAdd(
+	        Worth({{Content::UnitsPerTote(pellets), pLine->Ask()}}),
+	        Travel::RescueFee(context.rules.content, record.hullId)) <= context.Balance())
+		return false;
+	return std::ranges::none_of(
+	    context.rules.venues,
+	    [&](const std::string &venueId)
+	    {
+		    return venueId != record.dockedAt && context.Fits(venueId) &&
+		           context.Priced(context.Legs({}, venueId), World::kFullThrustBps, 0.0, false, false)
+		               .fuelled;
+	    });
+}
+
+
 // Every enabled job's decisions this step, ship by ship in entity order, but for a ship its player
-// has the helm of (D-155).
+// has the helm of (D-155). One that blocks stranded calls for fuel (L132), to choose again with it.
 void Run(SimWorld &world, const Rules &rules)
 {
 	entt::registry &registry = world.Registry();
@@ -2812,9 +2846,13 @@ void Run(SimWorld &world, const Rules &rules)
 		    {Command::ActorKind::Principal, registry.get<const World::Company>(company).principalId}};
 		// What left the lot since its last decision, by hand or for the ship's own use, leaves the job.
 		World::ReconcileLot(context.Job(), registry.get<const World::Cargo>(ship));
+		const World::Job was = context.Job();
 		int decisions = 0;
 		while (decisions < kMaxDecisions && Decide(context))
 			++decisions;
+		if (context.Job().phase == Phase::Blocked && context.Job() != was && Stranded(context))
+			(void)context.Act(
+			    Travel::kCallFuel, Travel::kCallFuelVersion, Travel::CallFuel{context.shipId});
 	}
 }
 

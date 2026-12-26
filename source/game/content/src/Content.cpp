@@ -1171,10 +1171,11 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    rescue.dockingFees > 0 && rescue.dockingFees <= kMostRescueFees &&
 		        rescue.accelerationMilliG >= kLeastTowMilliG &&
 		        rescue.accelerationMilliG <= kMostTowMilliG && FinitePositive(rescue.airDays) &&
-		        rescue.airDays <= kMostRescueAirDays,
+		        rescue.airDays <= kMostRescueAirDays && FinitePositive(rescue.fuelShare) &&
+		        rescue.fuelShare < 1.0,
 		    "rescue",
-		    "needs dockingFees in [1, 1000000], accelerationMilliG in [100, 1000] and airDays above 0 "
-		    "and at most 365");
+		    "needs dockingFees in [1, 1000000], accelerationMilliG in [100, 1000], airDays above 0 and "
+		    "at most 365 and fuelShare above 0 and below 1");
 		const CustomsTuning &customs = tuning.customs;
 		checker.Require(
 		    FinitePositive(customs.hullCubicMetres) && customs.hullBps >= 0 &&
